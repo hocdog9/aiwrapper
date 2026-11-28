@@ -5,6 +5,7 @@ import { generationDots, generationLabel, readGenerationResponse, type Generatio
 import { normalizeMarkdown } from "@/lib/markdown-format";
 import { ECONOMY_MODELS } from "@/lib/model-defaults";
 import { PREMIUM_PRICES, type BillingInterval } from "@/lib/billing-plans";
+import { hydrateLatestResult } from "@/lib/conversation-prompt";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
@@ -238,18 +239,7 @@ function getEnabledProviderLabel(settings: AppSettings): string {
 }
 
 function hydrateSessionResults(session: ChatSession): ChatSession {
-  if (!session.result) return session;
-
-  const nextResult = session.result;
-
-  return {
-    ...session,
-    chat: session.chat.map((message) => (
-      message.role === "assistant" && !message.result
-        ? { ...message, result: nextResult }
-        : message
-    )),
-  };
+  return { ...session, chat: hydrateLatestResult(session.chat, session.result) };
 }
 
 function ComparisonBreakdown({ comparison }: { comparison: AnswerComparison }) {

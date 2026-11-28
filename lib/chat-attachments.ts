@@ -1,3 +1,4 @@
+import { currentQuestion } from "./conversation-prompt";
 import { selectPdfContext, type PdfReference } from "./pdf-context";
 import { recentChatContext } from "./chat-context";
 import { validateAttachments, type AttachedImage } from "./file-attachments";
@@ -25,7 +26,7 @@ export function prepareChatMessages(messages: AttachmentTurn[]) {
   const documents = messages.filter(m => m.role === "user").flatMap(m => m.referenceDocuments ?? []);
   const latest = recent.at(-1);
   if (latest && documents.length) {
-    const query = recent.filter(m => m.role === "user").slice(-2).map(m => m.content).join("\n");
+    const query = currentQuestion(recent);
     const excerpts = selectPdfContext(documents, query, Math.min(80000, 100000 - latest.content.length));
     latest.content += excerpts;
   }

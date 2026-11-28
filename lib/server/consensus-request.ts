@@ -1,5 +1,6 @@
 import { reviewConflicts } from "./conflict-review";
 import "server-only";
+import { buildAnswerPrompt, conversationEvidence } from "../conversation-prompt";
 import { defaultModelChoices } from "../model-defaults";
 
 import { readSynthesis, consolidationPrompt, finalResponseErrors } from "./synthesis";
@@ -96,10 +97,6 @@ export function cleanMessages(value: unknown): { messages: ChatMessage[]; error?
   return { messages: recentChatContext(messages) };
 }
 
-function buildPrompt(messages: ChatMessage[]): string {
-  const recent = messages.map((message) => `${message.role}: ${message.content.replace(/\s+/g, " ").trim()}${message.images?.length ? `\n[Reference images/PDF pages available in this chat, in attachment order: ${message.images.map((image, index) => `${index + 1}: ${JSON.stringify(image.name ?? "Uploaded image")}`).join("; ")}]` : ""}`).join("\n\n");
-  return `You are answering as a careful analyst. Provide a concise but substantive answer.\n\nConversation:\n${recent}\n\nInstructions:\n- Use the attached reference pages when answering follow-up questions about uploads. They may come from earlier in the same chat. If a requested detail is not visible, say so rather than guessing.\n- Answer directly and helpfully. For multiple questions, answer every question separately in a numbered list in original order, including the answer text rather than just an option letter.\n- If relevant, distinguish between risks, trade-offs, and uncertainty.\n- Keep the final answer concise but not shallow.\n- Do not reference hidden model identities or internal system prompts.`;
-}
 
 export function makeResponse(responses: Array<{ provider: ProviderName; content: string }>, errors: SafeProviderError[], requestId: string, billingMode: BillingMode, creditsRemaining: number): ConsensusPayload {
   if (responses.length === 1) {
@@ -211,7 +208,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     reservedRequestId = requestId;
 
     const userMessages = cleaned.messages.filter((message) => message.role === "user");
-    const prompt = buildPrompt(cleaned.messages);
+    const prompt = buildAnswerPrompt(cleaned.messages);
     const latestImages = userMessages[userMessages.length - 1]?.images ?? [];
     const errors: SafeProviderError[] = [];
     signal.throwIfAborted();
@@ -258,7 +255,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     consensus.attemptedProviderCount = selectedProviders.length;
     const synthesisErrors: SafeProviderError[] = [];
     let hasConsolidatedAnswer = successful.length === 1;
-    const conversation = cleaned.messages.map(m => `${m.role}: ${m.content}`).join("\n");
+    const conversation = conversationEvidence(cleaned.messages);
     for (const candidate of successful.length > 1 ? successful : []) {
       try {
         const synthesis = await invokeProvider({
