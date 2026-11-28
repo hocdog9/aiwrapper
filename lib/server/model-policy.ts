@@ -1,4 +1,6 @@
 import "server-only";
+import { discoverModels } from "./model-discovery";
+import { resolveProviderCredential } from "./credentials";
 import { ECONOMY_MODELS } from "../model-defaults";
 
 import type { AuthenticatedContext } from "./auth";
@@ -50,5 +52,15 @@ export async function getModelAllowlist(
     .from("plan_catalog").select("allowed_models").eq("plan_id", billing.plan_id).maybeSingle();
   if (planError) throw new Error("Plan model access is unavailable. Apply the billing database migration.");
 
-  return resolveModelChoices(plan?.allowed_models);
+  const fallback = resolveModelChoices(plan?.allowed_models);
+  const configured = plan?.allowed_models as Partial<Record<ProviderName, string[]>> | undefined;
+  const entries = await Promise.all((["GPT", "Gemini", "Claude"] as ProviderName[]).map(async provider => {
+    // Explicit operator/plan restrictions always take precedence over discovery.
+    if (configured?.[provider]?.length || process.env[MODEL_LIST_ENV[provider]]?.trim()) return [provider, fallback[provider]];
+    try {
+      const { apiKey } = await resolveProviderCredential(context, provider, billingMode);
+      return [provider, await discoverModels(provider, apiKey)];
+    } catch { return [provider, fallback[provider]]; }
+  }));
+  return Object.fromEntries(entries);
 }

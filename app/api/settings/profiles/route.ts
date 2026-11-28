@@ -17,6 +17,7 @@ function sanitizeProfileSettings(value: unknown) {
       : {};
     safe[provider] = {
       enabled: providerSettings.enabled !== false,
+      manualModel: providerSettings.manualModel === true,
       model: typeof providerSettings.model === "string" ? providerSettings.model.slice(0, 160) : "",
     };
   }

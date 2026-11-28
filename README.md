@@ -126,3 +126,10 @@ Configured sandbox prices (verified):
 - `BILLING_PREMIUM_ANNUAL_PRICE_ID=price_1UeEL8GZBGrNJ51pe8qa8Lga` — CA$69/year.
 
 Copy these configuration variables to Vercel and redeploy after the migration. Live payment collection needs corresponding **live** Price IDs, a live secret key and live webhook signing secret. Existing subscriptions are not automatically repriced. The setup scripts verify and reuse the supplied sandbox prices instead of recreating the retired CA$9.99 price. The Stripe portal continues supporting payment details, invoices and cancellation; switching existing subscriptions between billing intervals is not enabled by these scripts.
+
+
+### Automatic model catalogs
+
+The model menu refreshes from each provider's Models API on sign-in and when opened. Server instances cache successful catalogs for one hour and reuse the last good catalog during temporary outages (retrying after one minute). Cold-start outages use the configured fallback catalog. Explicit plan `allowed_models` and `OPENAI_ALLOWED_MODELS` / `GEMINI_ALLOWED_MODELS` / `ANTHROPIC_ALLOWED_MODELS` remain operator restrictions; remove those overrides to enable discovery for that provider. Only general text-generation candidates are shown, excluding audio, image generation and specialized endpoints.
+
+Defaults choose the lowest estimated standard text-token cost among available models with verified prices in `lib/model-defaults.ts` (equal input/output weighting). Provider listing APIs do not supply prices: newly released models appear automatically, but their prices must be added before they can displace a known cheaper default. Actual costs depend on token mix, reasoning and context length. Manual selections persist; changing models only affects the next send. No database migration is required.

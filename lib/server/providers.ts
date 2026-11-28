@@ -17,7 +17,7 @@ export type ProviderResult = {
 };
 
 const TIMEOUT_MS = 45_000;
-const NON_TEXT_MODEL_TERMS = ["embedding", "moderation", "whisper", "tts", "transcribe", "realtime", "image", "audio"];
+const NON_TEXT_MODEL_TERMS = ["embedding", "moderation", "whisper", "tts", "transcribe", "realtime", "image", "audio", "live", "robotics", "computer-use", "deep-research", "codex", "search", "instruct"];
 
 export function safeProviderError(error: unknown): string {
   const candidate = error as { status?: number; statusCode?: number; name?: string } | null;
@@ -48,7 +48,7 @@ export async function invokeProvider(input: {
       input: images.length
         ? [{ role: "user", content: [{ type: "input_text", text: input.prompt }, ...images.map((image) => ({ type: "input_image" as const, image_url: image.dataUrl, detail: "low" as const }))] }]
         : input.prompt,
-      temperature: 0.4,
+      ...(/^(gpt-5|gpt-6|o[1-9])/.test(input.model) ? {} : { temperature: 0.4 }),
     });
     return {
       provider: input.provider, model: input.model, text: response.output_text || "",
@@ -105,18 +105,18 @@ export async function invokeProvider(input: {
 export async function listTextModels(provider: ProviderName, apiKey: string): Promise<string[]> {
   const models: string[] = [];
   if (provider === "GPT") {
-    const client = new OpenAI({ apiKey, timeout: TIMEOUT_MS, maxRetries: 0 });
+    const client = new OpenAI({ apiKey, timeout: 10_000, maxRetries: 0 });
     for await (const model of client.models.list()) {
       if (/^(gpt-|o[1-9](?:-|$)|chatgpt-)/i.test(model.id) && !NON_TEXT_MODEL_TERMS.some((term) => model.id.toLowerCase().includes(term))) models.push(model.id);
     }
   } else if (provider === "Gemini") {
-    const client = new GoogleGenAI({ apiKey, httpOptions: { timeout: TIMEOUT_MS, retryOptions: { attempts: 1 } } });
+    const client = new GoogleGenAI({ apiKey, httpOptions: { timeout: 10_000, retryOptions: { attempts: 1 } } });
     for await (const model of await client.models.list()) {
       const modelId = model.name?.replace(/^models\//, "");
-      if (modelId && !/^gemini-2\.5-/i.test(modelId) && model.supportedActions?.includes("generateContent")) models.push(modelId);
+      if (modelId?.startsWith("gemini-") && !NON_TEXT_MODEL_TERMS.some(term => modelId.toLowerCase().includes(term)) && model.supportedActions?.includes("generateContent")) models.push(modelId);
     }
   } else {
-    const client = new Anthropic({ apiKey, timeout: TIMEOUT_MS, maxRetries: 0 });
+    const client = new Anthropic({ apiKey, timeout: 10_000, maxRetries: 0 });
     for await (const model of client.models.list()) {
       if (model.id.startsWith("claude-") && !NON_TEXT_MODEL_TERMS.some((term) => model.id.toLowerCase().includes(term))) models.push(model.id);
     }

@@ -91,6 +91,7 @@ type UsageSummary = {
 };
 
 type ProviderSettings = {
+  manualModel?: boolean;
   enabled: boolean;
   model: string;
 };
@@ -193,14 +194,17 @@ function normalizeSettings(settings: Partial<AppSettings>): AppSettings {
     GPT: {
       enabled: stored.GPT?.enabled !== false,
       model: stored.GPT?.model || defaultSettings.GPT.model,
+      manualModel: settings.GPT?.manualModel === true,
     },
     Gemini: {
       enabled: stored.Gemini?.enabled !== false,
       model: stored.Gemini?.model || defaultSettings.Gemini.model,
+      manualModel: settings.Gemini?.manualModel === true,
     },
     Claude: {
       enabled: stored.Claude?.enabled === true,
       model: stored.Claude?.model || defaultSettings.Claude.model,
+      manualModel: settings.Claude?.manualModel === true,
     },
     consensusDropdownDefaultOpen: settings.consensusDropdownDefaultOpen === true,
     economyDefaultsApplied: settings.economyDefaultsApplied === true,
@@ -410,6 +414,7 @@ export default function Home() {
   const [authError, setAuthError] = useState("");
   const [profileSyncError, setProfileSyncError] = useState("");
   const [showSettings, setShowSettings] = useState(false);
+  const [modelRefresh, setModelRefresh] = useState(0);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -664,7 +669,7 @@ export default function Home() {
             const nextSettings = { ...current, economyDefaultsApplied: true };
             for (const provider of ["GPT", "Gemini", "Claude"] as ProviderName[]) {
               const available = payload.models?.[provider] ?? [];
-              if (!payload.loaded?.[provider] || !available.length || (!applyEconomy && available.includes(current[provider].model))) continue;
+              if (!payload.loaded?.[provider] || !available.length || (!applyEconomy && current[provider].manualModel && available.includes(current[provider].model))) continue;
               const preferred = payload.defaults?.[provider] ?? available[0];
               nextSettings[provider] = { ...current[provider], model: preferred };
             }
@@ -687,7 +692,7 @@ export default function Home() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [userId, showSettings]);
+  }, [userId, showSettings, modelRefresh]);
 
   useEffect(() => {
     if (!userId || new URLSearchParams(window.location.search).get("billing") !== "return") return;
@@ -881,7 +886,7 @@ export default function Home() {
   }
 
   function changeModel(provider: ProviderName, model: string) {
-    setSettings(current => ({ ...current, [provider]: { ...current[provider], model } }));
+    setSettings(current => ({ ...current, [provider]: { ...current[provider], model, manualModel: true } }));
   }
 
   async function rerunAnswer(answerIndex: number) {
@@ -1642,7 +1647,7 @@ export default function Home() {
             onClick={() => fileInputRef.current?.click()} aria-label="Upload files" title="Upload files">
             <UploadIcon />
           </button>
-          <details className={styles.modelPicker} onKeyDown={event => {
+          <details className={styles.modelPicker} onToggle={event => { if (event.currentTarget.open) setModelRefresh(value => value + 1); }} onKeyDown={event => {
             if (event.key === "Escape") {
               event.currentTarget.open = false;
               event.currentTarget.querySelector("summary")?.focus();
