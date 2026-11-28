@@ -1207,7 +1207,12 @@
 }
 
 /* Direct-child selectors keep nested disclosure arrows independent. */
-.consensusSummary::after {
+.consensusSummary::after,
+.providerCard > summary::after,
+.advancedSettings > summary::after,
+.folderTools > summary::after,
+.modelPicker > summary::after,
+.disclosureChevron {
   content: "";
   width: 8px;
   height: 8px;
@@ -1534,5 +1539,40 @@ button.replyQuote { width: 100%; cursor: pointer; }
 }
 
 .compareButton[aria-expanded="true"]::after {
+  transform: rotate(45deg);
+}
+
+
+/* One chevron style for every disclosure; hide native triangle markers. */
+.providerCard > summary,
+.advancedSettings > summary,
+.folderTools > summary,
+.modelPicker > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+}
+
+.providerCard > summary::-webkit-details-marker,
+.advancedSettings > summary::-webkit-details-marker,
+.folderTools > summary::-webkit-details-marker,
+.modelPicker > summary::-webkit-details-marker {
+  display: none;
+}
+
+.providerCard > summary::marker,
+.advancedSettings > summary::marker,
+.folderTools > summary::marker,
+.modelPicker > summary::marker {
+  content: "";
+}
+
+.providerCard[open] > summary::after,
+.advancedSettings[open] > summary::after,
+.folderTools[open] > summary::after,
+.modelPicker[open] > summary::after,
+.folderRow[aria-expanded="true"] > .disclosureChevron {
   transform: rotate(45deg);
 }

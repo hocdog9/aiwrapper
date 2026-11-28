@@ -415,6 +415,27 @@ export default function Home() {
   const [profileSyncError, setProfileSyncError] = useState("");
   const [showSettings, setShowSettings] = useState(false);
   const [modelRefresh, setModelRefresh] = useState(0);
+  const modelPickerRef = useRef<HTMLDetailsElement | null>(null);
+
+  useEffect(() => {
+    const dismissOutside = (event: Event) => {
+      const picker = modelPickerRef.current;
+      if (picker?.open && event.target instanceof Node && !picker.contains(event.target)) {
+        picker.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("focusin", dismissOutside);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      document.removeEventListener("focusin", dismissOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (showSettings && modelPickerRef.current) modelPickerRef.current.open = false;
+  }, [showSettings]);
+
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -1253,7 +1274,7 @@ export default function Home() {
                   setExpandedFolders(current => expanded ? current.filter(id => id !== project.id) : [...current, project.id]);
                   if (!expanded) openProject(project.id);
                 }}>
-                {folderIcon}<span>{project.name}</span><small aria-hidden="true">{expanded ? "⌄" : "›"}</small>
+                {folderIcon}<span>{project.name}</span><i className={styles.disclosureChevron} aria-hidden="true" />
               </button>
               <button type="button" className={styles.folderAction} disabled={navigationBusy} title="Rename folder" aria-label={`Rename folder ${project.name}`} onClick={() => void renameProject(project)}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1647,7 +1668,7 @@ export default function Home() {
             onClick={() => fileInputRef.current?.click()} aria-label="Upload files" title="Upload files">
             <UploadIcon />
           </button>
-          <details className={styles.modelPicker} onToggle={event => { if (event.currentTarget.open) setModelRefresh(value => value + 1); }} onKeyDown={event => {
+          <details ref={modelPickerRef} className={styles.modelPicker} onToggle={event => { if (event.currentTarget.open) setModelRefresh(value => value + 1); }} onKeyDown={event => {
             if (event.key === "Escape") {
               event.currentTarget.open = false;
               event.currentTarget.querySelector("summary")?.focus();
