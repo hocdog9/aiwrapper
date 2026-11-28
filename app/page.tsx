@@ -6,6 +6,7 @@ import { normalizeMarkdown } from "@/lib/markdown-format";
 import { ECONOMY_MODELS } from "@/lib/model-defaults";
 import { PREMIUM_PRICES, type BillingInterval } from "@/lib/billing-plans";
 import { hydrateLatestResult } from "@/lib/conversation-prompt";
+import { withReplyContext, type MessageReply } from "@/lib/message-reply";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
@@ -35,6 +36,7 @@ type ConsensusClaim = {
 };
 
 type ChatTurn = {
+  replyTo?: MessageReply;
   referenceDocuments?: PdfReference[];
   displayContent?: string;
   attachedFileNames?: string[];
@@ -348,6 +350,7 @@ function ConsensusDetails({
 
 export default function Home() {
   const [input, setInput] = useState("");
+  const [replyTo, setReplyTo] = useState<MessageReply | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectReady, setProjectReady] = useState(false);
   const [projectError, setProjectError] = useState("");
@@ -425,6 +428,7 @@ export default function Home() {
   function setActiveChatId(id: string) {
     // Discard a pending read when switching chats; attachments belong to a draft.
     setActiveChatIdState(id);
+    setReplyTo(null);
     draftGeneration.current += 1;
     setPastedImages([]);
     setAttachedDocuments([]);
@@ -830,14 +834,15 @@ export default function Home() {
     event.preventDefault();
     if (!userId) { setError(guestError || "Preparing your free session. Please try again in a moment."); return; }
     const trimmed = input.trim();
+    const replyContent = withReplyContext(trimmed, replyTo);
     if ((!trimmed && !pastedImages.length && !attachedDocuments.length) || isLoading || readingFilesRef.current || !activeSession) return;
     try {
-      validateAttachments(trimmed, pastedImages, attachedDocuments);
-      prepareProjectMessages([...chat, { role: "user", content: attachmentPrompt(trimmed, attachedDocuments), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) }], activeProject?.files ?? []);
+      validateAttachments(replyContent, pastedImages, attachedDocuments);
+      prepareProjectMessages([...chat, { role: "user", content: attachmentPrompt(replyContent, attachedDocuments), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) }], activeProject?.files ?? []);
     }
     catch (error) { setAttachmentError(error instanceof Error ? error.message : "Invalid attachments."); return; }
 
-    const userTurn: ChatTurn = { role: "user", content: attachmentPrompt(trimmed, attachedDocuments), displayContent: trimmed, attachedFileNames: attachedDocuments.map(file => file.name), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) };
+    const userTurn: ChatTurn = { ...(replyTo ? { replyTo } : {}), role: "user", content: attachmentPrompt(replyContent, attachedDocuments), displayContent: trimmed, attachedFileNames: attachedDocuments.map(file => file.name), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) };
     const requestMessages = [...chat, userTurn];
     const requestId = crypto.randomUUID();
     setLastRequest({ messages: requestMessages, userTurn, sessionId: activeSession.id, requestId });
@@ -851,6 +856,7 @@ export default function Home() {
         }
       : session));
     setInput("");
+    setReplyTo(null);
     setPastedImages([]);
     setAttachedDocuments([]);
     setAttachmentError(null);
@@ -1464,9 +1470,13 @@ export default function Home() {
           )}
 
           {chat.map((message, index) => (
-            <div key={`${message.role}-${index}`} className={`${styles.messageRow} ${message.role === "user" ? styles.userRow : styles.assistantRow}`}>
+            <div id={`message-${index}`} key={`${message.role}-${index}`} className={`${styles.messageRow} ${message.role === "user" ? styles.userRow : styles.assistantRow}`}>
               <div className={styles.messageBubble}>
                 <span className={styles.messageRole}>{message.role === "user" ? "You" : "Merune"}</span>
+                {message.replyTo && <button type="button" className={styles.replyQuote} title="Go to original message" onClick={() => document.getElementById(`message-${message.replyTo!.index}`)?.scrollIntoView({ block: "center" })}>
+                  <strong>Replying to {message.replyTo.role === "user" ? "you" : "Merune"}</strong>
+                  <span>{message.replyTo.text}</span>
+                </button>}
                 {(message.images ?? (message.image ? [message.image] : [])).map((image, imageIndex) => (
                   <img key={`${image.dataUrl}-${imageIndex}`} className={styles.messageImage} src={image.dataUrl} alt={`Pasted prompt image ${imageIndex + 1}`} />
                 ))}
@@ -1493,6 +1503,14 @@ export default function Home() {
                     defaultOpen={settings.consensusDropdownDefaultOpen}
                   />
                 )}
+                <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} disabled={isLoading} title="Reply to this message" aria-label={`Reply to ${message.role === "user" ? "your" : "Merune’s"} message`} onClick={() => {
+                  const display = messageDisplay(message);
+                  setReplyTo({ index, role: message.role, text: [display.text, ...display.files.map(name => `Attached file: ${name}`)].filter(Boolean).join("\n") || "Image attachment" });
+                  composerRef.current?.focus();
+                }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5-6 6 6 6M3 11h10a7 7 0 0 1 7 7" /></svg>
+                  Reply
+                </button>
               </div>
             </div>
           ))}
@@ -1549,6 +1567,10 @@ export default function Home() {
             setIsDraggingFiles(false);
             void attachFiles(Array.from(event.dataTransfer.files));
           }}>
+          {replyTo && <div className={styles.replyDraft}>
+            <div className={styles.replyQuote} role="status"><strong>Replying to {replyTo.role === "user" ? "you" : "Merune"}</strong><span>{replyTo.text}</span></div>
+            <button type="button" className={styles.folderAction} aria-label="Cancel reply" title="Cancel reply" onClick={() => setReplyTo(null)}>×</button>
+          </div>}
           <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} multiple hidden
             onChange={event => {
               void attachFiles(Array.from(event.target.files ?? []));
