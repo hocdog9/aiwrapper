@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, FormEvent, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, FormEvent, useEffect, useId, useRef, useState } from "react";
 import { generationDots, generationLabel, readGenerationResponse, type GenerationPhase } from "@/lib/generation-progress";
 import { normalizeMarkdown } from "@/lib/markdown-format";
 import { ECONOMY_MODELS } from "@/lib/model-defaults";
@@ -299,25 +299,39 @@ function ConsensusDetails({
   onRetry,
   disabled,
   defaultOpen = false,
+  children,
 }: {
   result: ResponsePayload;
   onRetry: () => void;
   disabled: boolean;
   defaultOpen?: boolean;
+  children: ReactNode;
 }) {
   const comparison = result.comparison;
-
-
-
+  const [open, setOpen] = useState(defaultOpen);
+  const panelId = useId();
 
   return (
     <div className={styles.consensusDetailsWrap}>
       <p className={styles.comparisonStatus}>{comparisonStatus(result)}</p>
-      <details className={styles.consensusDetails} open={defaultOpen}>
-        <summary className={styles.consensusSummary}>
-          <span>Compare models</span>
-        </summary>
-
+      <div className={styles.answerActions}>
+        <button type="button" className={`${styles.consensusSummary} ${styles.compareButton}`}
+          aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
+          Compare models
+        </button>
+      <button
+        type="button"
+        className={styles.regenerateButton}
+        onClick={onRetry}
+        disabled={disabled}
+        aria-label="Rerun with selected models"
+        title="Rerun with selected models"
+      >
+        <span aria-hidden="true">↻</span> Rerun with selected models
+      </button>
+        {children}
+      </div>
+      <div id={panelId} className={styles.consensusDetails} hidden={!open}>
         <div className={styles.consensusBody}>
           {comparison ? <ComparisonBreakdown comparison={comparison} /> :
             <p>Detailed comparison is unavailable for this answer. Review the individual answers below or retry.</p>}
@@ -332,18 +346,7 @@ function ConsensusDetails({
             ))}
           </div>
         </div>
-      </details>
-
-      <button
-        type="button"
-        className={styles.regenerateButton}
-        onClick={onRetry}
-        disabled={disabled}
-        aria-label="Rerun with selected models"
-        title="Rerun with selected models"
-      >
-        <span aria-hidden="true">↻</span> Rerun with selected models
-      </button>
+      </div>
     </div>
   );
 }
@@ -1497,12 +1500,23 @@ export default function Home() {
                 ) : null}
                 {message.role === "assistant" && message.result && (
                   <ConsensusDetails
+                    key={String(settings.consensusDropdownDefaultOpen)}
                     result={message.result}
                     onRetry={() => void rerunAnswer(index)}
                     disabled={isLoading || index !== chat.length - 1}
                     defaultOpen={settings.consensusDropdownDefaultOpen}
-                  />
+                  >
+                <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} disabled={isLoading} title="Reply to this message" aria-label="Reply to Merune’s message" onClick={() => {
+                  const display = messageDisplay(message);
+                  setReplyTo({ index, role: message.role, text: [display.text, ...display.files.map(name => `Attached file: ${name}`)].filter(Boolean).join("\n") || "Image attachment" });
+                  composerRef.current?.focus();
+                }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5-6 6 6 6M3 11h10a7 7 0 0 1 7 7" /></svg>
+                  Reply
+                </button>
+                  </ConsensusDetails>
                 )}
+                {!(message.role === "assistant" && message.result) && (
                 <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} disabled={isLoading} title="Reply to this message" aria-label={`Reply to ${message.role === "user" ? "your" : "Merune’s"} message`} onClick={() => {
                   const display = messageDisplay(message);
                   setReplyTo({ index, role: message.role, text: [display.text, ...display.files.map(name => `Attached file: ${name}`)].filter(Boolean).join("\n") || "Image attachment" });
@@ -1511,6 +1525,8 @@ export default function Home() {
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5-6 6 6 6M3 11h10a7 7 0 0 1 7 7" /></svg>
                   Reply
                 </button>
+                )}
+
               </div>
             </div>
           ))}

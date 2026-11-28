@@ -1503,3 +1503,36 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .replyQuote span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; opacity: .8; }
 .replyDraft { display: flex; align-items: center; gap: 8px; flex-basis: 100%; min-width: 0; }
 .replyDraft .replyQuote { flex: 1; margin: 0; }
+
+
+.answerActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.answerActions .regenerateButton,
+.answerActions .replyAction {
+  margin-top: 0;
+}
+
+.compareButton {
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  min-height: 34px;
+  padding: 8px 12px;
+}
+
+.dark .compareButton {
+  border-color: rgba(148, 163, 184, .3);
+}
+
+.compareButton[aria-expanded="true"]::after {
+  transform: rotate(45deg);
+}
