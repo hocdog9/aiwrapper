@@ -1239,6 +1239,8 @@
   width: 48px;
   height: 48px;
   flex-shrink: 0;
+  transform-origin: center;
+  animation: rotateConvergence 2.2s cubic-bezier(.65, 0, .35, 1) infinite;
 }
 .convergingDot {
   position: absolute;
@@ -1252,11 +1254,16 @@
   transform: translate(var(--dot-x), var(--dot-y));
   animation: convergeDots 2.2s ease-in-out infinite;
 }
+@keyframes rotateConvergence {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
 @keyframes convergeDots {
   0%, 100% { transform: translate(var(--dot-x), var(--dot-y)); opacity: .65; }
   42%, 58% { transform: translate(0, 0); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .loadingGraphic { animation: none; }
   .convergingDot { animation: none; opacity: .85; }
 }
 
