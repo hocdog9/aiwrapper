@@ -43,12 +43,17 @@ create table if not exists public.shop_preferences (
   user_id uuid primary key references auth.users(id) on delete cascade,
   loading_item_id text check (loading_item_id is null or loading_item_id = 'custom-loader'),
   accent_color text check (accent_color is null or accent_color ~ '^#[0-9A-Fa-f]{6}$'),
+  body_text_color text check (body_text_color is null or body_text_color ~ '^#[0-9A-Fa-f]{6}$'),
   updated_at timestamptz not null default now()
 );
 alter table public.shop_preferences add column if not exists accent_color text;
+alter table public.shop_preferences add column if not exists body_text_color text;
 alter table public.shop_preferences drop constraint if exists shop_preferences_accent_color_check;
 alter table public.shop_preferences add constraint shop_preferences_accent_color_check
   check (accent_color is null or accent_color ~ '^#[0-9A-Fa-f]{6}$');
+alter table public.shop_preferences drop constraint if exists shop_preferences_body_text_color_check;
+alter table public.shop_preferences add constraint shop_preferences_body_text_color_check
+  check (body_text_color is null or body_text_color ~ '^#[0-9A-Fa-f]{6}$');
 
 create table if not exists public.shop_custom_accents (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -57,13 +62,23 @@ create table if not exists public.shop_custom_accents (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.shop_custom_text_colors (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  color text not null check (color ~ '^#[0-9A-Fa-f]{6}$'),
+  owned_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.shop_purchases (
   user_id uuid not null references auth.users(id) on delete cascade,
-  item_id text not null check (item_id in ('custom-loader', 'custom-accent')),
+  item_id text not null check (item_id in ('custom-loader', 'custom-accent', 'custom-text')),
   price_paid integer not null check (price_paid > 0),
   purchased_at timestamptz not null default now(),
   primary key (user_id, item_id)
 );
+alter table public.shop_purchases drop constraint if exists shop_purchases_item_id_check;
+alter table public.shop_purchases add constraint shop_purchases_item_id_check
+  check (item_id in ('custom-loader', 'custom-accent', 'custom-text'));
 
 -- Preserve ownership from the earlier configure-and-redeem flow.
 insert into public.shop_purchases (user_id, item_id, price_paid, purchased_at)
@@ -71,6 +86,9 @@ select user_id, 'custom-loader', 300, owned_at from public.shop_cosmetics
 on conflict (user_id, item_id) do nothing;
 insert into public.shop_purchases (user_id, item_id, price_paid, purchased_at)
 select user_id, 'custom-accent', 250, owned_at from public.shop_custom_accents
+on conflict (user_id, item_id) do nothing;
+insert into public.shop_purchases (user_id, item_id, price_paid, purchased_at)
+select user_id, 'custom-text', 250, owned_at from public.shop_custom_text_colors
 on conflict (user_id, item_id) do nothing;
 
 alter table public.shop_wallets enable row level security;
@@ -80,6 +98,7 @@ alter table public.shop_credit_events enable row level security;
 alter table public.shop_cosmetics enable row level security;
 alter table public.shop_preferences enable row level security;
 alter table public.shop_custom_accents enable row level security;
+alter table public.shop_custom_text_colors enable row level security;
 alter table public.shop_purchases enable row level security;
 drop policy if exists "Users can view their own cosmetic credits" on public.shop_wallets;
 create policy "Users can view their own cosmetic credits" on public.shop_wallets
@@ -103,6 +122,8 @@ grant all on public.shop_cosmetics to service_role;
 grant all on public.shop_preferences to service_role;
 revoke all on public.shop_custom_accents from public, anon, authenticated;
 grant all on public.shop_custom_accents to service_role;
+revoke all on public.shop_custom_text_colors from public, anon, authenticated;
+grant all on public.shop_custom_text_colors to service_role;
 revoke all on public.shop_purchases from public, anon, authenticated;
 grant all on public.shop_purchases to service_role;
 
@@ -188,6 +209,7 @@ begin
   v_expected_price := case p_item_id
     when 'custom-loader' then 300
     when 'custom-accent' then 250
+    when 'custom-text' then 250
     else null
   end;
   if v_expected_price is null or p_price <> v_expected_price then

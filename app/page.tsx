@@ -17,7 +17,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
-import { CUSTOM_LOADER_ITEM_ID } from "@/lib/shop";
+import { CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -399,6 +399,9 @@ export default function Home() {
   const [customAccentColor, setCustomAccentColor] = useState("");
   const [accentDraft, setAccentDraft] = useState("#818CF8");
   const [equippedAccentColor, setEquippedAccentColor] = useState<string | null>(null);
+  const [customTextColor, setCustomTextColor] = useState("");
+  const [textColorDraft, setTextColorDraft] = useState("#D1D5DB");
+  const [equippedBodyTextColor, setEquippedBodyTextColor] = useState<string | null>(null);
   const [cosmeticBusy, setCosmeticBusy] = useState(false);
   const [cosmeticError, setCosmeticError] = useState("");
   const cosmeticFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -408,7 +411,7 @@ export default function Home() {
     if (!userId) return;
     const controller = new AbortController();
     void authenticatedFetch("/api/shop/cosmetics", { signal: controller.signal }).then(async response => {
-      const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; ownedItemIds?: string[]; error?: string };
+      const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; customTextColor?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; equippedBodyTextColor?: string | null; ownedItemIds?: string[]; error?: string };
       if (!response.ok) throw new Error(payload.error ?? "Could not load cosmetic settings.");
       if (!controller.signal.aborted) {
         setCustomLoaderUrl(payload.customLoader?.imageDataUrl ?? "");
@@ -416,6 +419,9 @@ export default function Home() {
         setCustomAccentColor(payload.customAccent?.color ?? "");
         setAccentDraft(payload.customAccent?.color ?? "#818CF8");
         setEquippedAccentColor(payload.equippedAccentColor ?? null);
+        setCustomTextColor(payload.customTextColor?.color ?? "");
+        setTextColorDraft(payload.customTextColor?.color ?? "#D1D5DB");
+        setEquippedBodyTextColor(payload.equippedBodyTextColor ?? null);
         setOwnedCosmetics(Array.isArray(payload.ownedItemIds) ? payload.ownedItemIds : []);
       }
     }).catch(error => {
@@ -473,6 +479,32 @@ export default function Home() {
       if (!response.ok) throw new Error(payload.error ?? "Could not change the accent color.");
       setEquippedAccentColor(payload.equippedAccentColor ?? null);
     } catch (accentError) { setCosmeticError(accentError instanceof Error ? accentError.message : "Could not change the accent color."); }
+    finally { setCosmeticBusy(false); }
+  }
+
+  async function saveCustomTextColor(color: string) {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setCosmeticError("");
+    try {
+      const response = await authenticatedFetch("/api/shop/cosmetics/text", { method: "POST", body: JSON.stringify({ color }) });
+      const payload = await response.json() as { color?: string; equippedBodyTextColor?: string | null; error?: string };
+      if (!response.ok || !payload.color) throw new Error(payload.error ?? "Could not save the text color.");
+      setCustomTextColor(payload.color);
+      setTextColorDraft(payload.color);
+      setEquippedBodyTextColor(payload.equippedBodyTextColor ?? payload.color);
+    } catch (textError) { setCosmeticError(textError instanceof Error ? textError.message : "Could not save the text color."); }
+    finally { setCosmeticBusy(false); }
+  }
+
+  async function equipBodyTextColor(color: string | null) {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setCosmeticError("");
+    try {
+      const response = await authenticatedFetch("/api/shop/cosmetics/text", { method: "PUT", body: JSON.stringify({ color }) });
+      const payload = await response.json() as { equippedBodyTextColor?: string | null; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not change the text color.");
+      setEquippedBodyTextColor(payload.equippedBodyTextColor ?? null);
+    } catch (textError) { setCosmeticError(textError instanceof Error ? textError.message : "Could not change the text color."); }
     finally { setCosmeticBusy(false); }
   }
 
@@ -1252,7 +1284,7 @@ export default function Home() {
   }
 
   return (
-    <main className={`${styles.shell} ${isDark ? styles.dark : styles.light}`} style={equippedAccentColor ? { "--accent-color": equippedAccentColor } as CSSProperties : undefined}>
+    <main className={`${styles.shell} ${isDark ? styles.dark : styles.light}`} style={{ ...(equippedAccentColor ? { "--accent-color": equippedAccentColor } : {}), ...(equippedBodyTextColor ? { "--body-text-color": equippedBodyTextColor } : {}) } as CSSProperties}>
       <aside className={styles.sidebar}>
         <div className={styles.sidebarTop}>
           <div className={styles.brandWrap}>
@@ -1367,7 +1399,7 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId) => { setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]); setSettingsTab(0); }} />}
               account={<div className={styles.accountPanel}>
@@ -1387,7 +1419,7 @@ export default function Home() {
                       <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
                       {authError && <p className={styles.authError}>{authError}</p>}
                       {authNotice && <p role="status">{authNotice}</p>}
-                      <button type="submit" className={styles.profileButton} disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create free account"}</button>
+                      <button type="submit" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create free account"}</button>
                       <button type="button" className={styles.authSwitch} onClick={() => setAuthMode((current) => current === "login" ? "signup" : "login")}>
                         {authMode === "login" ? "Create an account" : "Already have an account? Sign in"}
                       </button>
@@ -1524,6 +1556,23 @@ export default function Home() {
                   aria-pressed={equippedAccentColor === null} onClick={() => void equipAccent(null)}>Standard</button>
                 <button type="button" className={`${styles.profileButton} ${equippedAccentColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customAccentColor}
                   aria-pressed={equippedAccentColor !== null} onClick={() => void equipAccent(customAccentColor)}>Custom color</button>
+              </div>
+            </>}
+          </div>
+          <div className={styles.loadingCosmeticSetting}>
+            <p className={styles.mutedLabel}>Body text color</p>
+            <p className={styles.settingsNote}>{ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) ? "Unlocked. This changes message and answer body text while leaving headers unchanged." : "Purchase a custom text color from Rewards → Shop to unlock it."}</p>
+            {ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) && <>
+              <div className={styles.accentEditor}>
+                <input type="color" value={textColorDraft} onChange={event => setTextColorDraft(event.target.value.toUpperCase())} aria-label="Custom body text color" />
+                <code>{textColorDraft}</code>
+                <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (Boolean(customTextColor) && textColorDraft === customTextColor)} onClick={() => void saveCustomTextColor(textColorDraft)}>Save color</button>
+              </div>
+              <div className={styles.profileActions} role="group" aria-label="Body text color">
+                <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={equippedBodyTextColor === null} onClick={() => void equipBodyTextColor(null)}>Standard</button>
+                <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customTextColor}
+                  aria-pressed={equippedBodyTextColor !== null} onClick={() => void equipBodyTextColor(customTextColor)}>Custom color</button>
               </div>
             </>}
           </div>

@@ -4,14 +4,16 @@ export type ShopCreditEvent = { source: "referral" | "weekly_activity"; amount: 
 export const EMPTY_SHOP_WALLET: ShopWallet = { balance: 0 };
 export type ShopItemState = "coming-soon" | "locked" | "available" | "owned";
 export type ShopItem = {
-  id: string; name: string; category: "Accent color" | "Loading animation" | "Chat style";
-  price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal" | "customLoader" | "customAccent";
+  id: string; name: string; category: "Accent color" | "Text color" | "Loading animation" | "Chat style";
+  price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal" | "customLoader" | "customAccent" | "customText";
   state: ShopItemState;
 };
 export const CUSTOM_LOADER_ITEM_ID = "custom-loader";
 export const CUSTOM_LOADER_PRICE = 300;
 export const CUSTOM_ACCENT_ITEM_ID = "custom-accent";
 export const CUSTOM_ACCENT_PRICE = 250;
+export const CUSTOM_TEXT_ITEM_ID = "custom-text";
+export const CUSTOM_TEXT_PRICE = 250;
 // Catalog prices are illustrative. Reward amounts are centralized for earning flows.
 export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "lavender", name: "Lavender", category: "Accent color", price: 100, preview: "lavender", state: "coming-soon" },
@@ -22,6 +24,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "minimal", name: "Clean lines", category: "Chat style", price: 150, preview: "minimal", state: "coming-soon" },
   { id: CUSTOM_LOADER_ITEM_ID, name: "Custom loading icon", category: "Loading animation", price: CUSTOM_LOADER_PRICE, preview: "customLoader", state: "available" },
   { id: CUSTOM_ACCENT_ITEM_ID, name: "Custom accent color", category: "Accent color", price: CUSTOM_ACCENT_PRICE, preview: "customAccent", state: "available" },
+  { id: CUSTOM_TEXT_ITEM_ID, name: "Custom text color", category: "Text color", price: CUSTOM_TEXT_PRICE, preview: "customText", state: "available" },
 ];
 export const SHOP_REWARDS = [
   { id: "invite", label: "Invite a friend", credits: 100, enabled: true },

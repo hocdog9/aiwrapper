@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
 const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
@@ -67,8 +67,8 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, request, onRequireAccount, onPurchased }: {
-  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean;
+export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, request, onRequireAccount, onPurchased }: {
+  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean; customTextOwned: boolean;
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
   onPurchased: (itemId: string, balance: number) => void;
@@ -228,6 +228,12 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
           <button type="button" className={`${styles.profileButton} ${!customAccentOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customAccentOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
             onClick={() => isGuest ? onRequireAccount() : customAccentOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customAccentOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
+          </button>
+        </> : item.id === CUSTOM_TEXT_ITEM_ID ? <>
+          <p className={styles.settingsNote}>Unlock a custom color for message and answer body text. Headers stay unchanged.</p>
+          <button type="button" className={`${styles.profileButton} ${!customTextOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customTextOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
+            onClick={() => isGuest ? onRequireAccount() : customTextOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customTextOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>

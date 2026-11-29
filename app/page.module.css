@@ -1791,6 +1791,13 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .customLoader i:nth-child(2) { width: 14px; height: 14px; border-style: solid; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
 .customLoader i:nth-child(3) { display: none; }
 .customAccent i { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-color); }
+.customText i { width: 24%; height: 6px; border-radius: 999px; background: currentColor; opacity: .9; }
+.customText i:nth-child(2) { width: 34%; opacity: .65; }
+.customText i:nth-child(3) { width: 20%; opacity: .4; }
+
+/* A redeemed text cosmetic affects prose only; headings and controls retain theme colors. */
+.shell .messageContent,
+.shell .resultBody { color: var(--body-text-color, inherit); }
 .customAccent i:nth-child(2) { opacity: .65; }
 .customAccent i:nth-child(3) { opacity: .35; }
 .soft, .minimal { flex-direction: column; gap: 5px; padding: 12px 22px; }

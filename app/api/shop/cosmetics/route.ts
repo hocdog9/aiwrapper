@@ -11,18 +11,21 @@ export async function GET(request: NextRequest) {
   const context = await authenticateRequest(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   if (!context.adminClient) return unavailable();
-  const [cosmetic, accent, preference, purchases] = await Promise.all([
+  const [cosmetic, accent, textColor, preference, purchases] = await Promise.all([
     context.adminClient.from("shop_cosmetics").select("image_data_url").eq("user_id", context.user.id).eq("item_id", CUSTOM_LOADER_ITEM_ID).maybeSingle(),
     context.adminClient.from("shop_custom_accents").select("color").eq("user_id", context.user.id).maybeSingle(),
-    context.adminClient.from("shop_preferences").select("loading_item_id, accent_color").eq("user_id", context.user.id).maybeSingle(),
+    context.adminClient.from("shop_custom_text_colors").select("color").eq("user_id", context.user.id).maybeSingle(),
+    context.adminClient.from("shop_preferences").select("loading_item_id, accent_color, body_text_color").eq("user_id", context.user.id).maybeSingle(),
     context.adminClient.from("shop_purchases").select("item_id").eq("user_id", context.user.id),
   ]);
-  if (cosmetic.error || accent.error || preference.error || purchases.error) return unavailable();
+  if (cosmetic.error || accent.error || textColor.error || preference.error || purchases.error) return unavailable();
   return NextResponse.json({
     customLoader: cosmetic.data ? { imageDataUrl: cosmetic.data.image_data_url } : null,
     customAccent: accent.data ? { color: accent.data.color } : null,
+    customTextColor: textColor.data ? { color: textColor.data.color } : null,
     equippedLoadingItemId: preference.data?.loading_item_id ?? null,
     equippedAccentColor: preference.data?.accent_color ?? null,
+    equippedBodyTextColor: preference.data?.body_text_color ?? null,
     ownedItemIds: purchases.data?.map(purchase => purchase.item_id) ?? [],
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

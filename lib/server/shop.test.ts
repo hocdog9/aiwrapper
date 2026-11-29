@@ -2,14 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET } from "../shop";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET } from "../shop";
 
 test("shop previews remain inactive while invite rewards are enabled", () => {
-  assert.equal(SHOP_ITEMS.length, 8);
-  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 8);
+  assert.equal(SHOP_ITEMS.length, 9);
+  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 9);
   assert.ok(SHOP_ITEMS.every(item => item.price > 0));
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_LOADER_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");
+  assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_TEXT_ITEM_ID)?.state, "available");
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "invite")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.enabled, false);
   assert.deepEqual(EMPTY_SHOP_WALLET, { balance: 0 });
