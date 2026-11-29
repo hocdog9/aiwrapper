@@ -4,7 +4,7 @@ import { type CSSProperties, type ReactNode, FormEvent, useEffect, useId, useRef
 import { generationDots, generationLabel, readGenerationResponse, type GenerationPhase } from "@/lib/generation-progress";
 import { normalizeMarkdown } from "@/lib/markdown-format";
 import { ECONOMY_MODELS } from "@/lib/model-defaults";
-import { PREMIUM_PRICES, type BillingInterval } from "@/lib/billing-plans";
+import { type BillingInterval } from "@/lib/billing-plans";
 import { hydrateLatestResult } from "@/lib/conversation-prompt";
 import { withReplyContext, type MessageReply } from "@/lib/message-reply";
 import ReactMarkdown from "react-markdown";
@@ -721,7 +721,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!userId || new URLSearchParams(window.location.search).get("billing") !== "return") return;
-    const openTimer = window.setTimeout(() => setShowSettings(true), 0);
+    const openTimer = window.setTimeout(() => { setSettingsTab(1); setShowSettings(true); }, 0);
     let attempts = 0;
     const timer = window.setInterval(async () => {
       attempts += 1;
@@ -1249,7 +1249,10 @@ export default function Home() {
                 {isDark ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></> : <path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z" />}
               </svg>
             </button>
-            <button type="button" className={`${styles.themeButton} ${styles.sidebarIconButton}`} onClick={() => setShowSettings((current) => !current)} aria-label={showSettings ? "Close settings" : "Settings"} title={showSettings ? "Close settings" : "Settings"} aria-expanded={showSettings}>
+            <button type="button" className={`${styles.themeButton} ${styles.sidebarIconButton}`} onClick={() => {
+              if (!showSettings) setSettingsTab(0);
+              setShowSettings((current) => !current);
+            }} aria-label={showSettings ? "Close settings" : "Settings"} title={showSettings ? "Close settings" : "Settings"} aria-expanded={showSettings}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m9 3-.5 2-2 1L4.5 5.5l-2 3.5L4 10.5v3L2.5 15l2 3.5 2-.5 2 1 .5 2h6l.5-2 2-1 2 .5 2-3.5-1.5-1.5v-3L21.5 9l-2-3.5-2 .5-2-1-.5-2Z" /><circle cx="12" cy="12" r="3" />
               </svg>
@@ -1346,68 +1349,58 @@ export default function Home() {
               selected={settingsTab}
               onSelect={setSettingsTab}
               shop={<Shop key={userId ?? "guest"} userId={userId} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch} />}
-              pricing={<Pricing
-                plan={usageSummary?.plan === "premium" ? "premium" : "free"}
-                billingInterval={usageSummary?.billingInterval}
-                subscriptionActive={Boolean(usageSummary && ["active", "trialing"].includes(usageSummary.subscriptionStatus))}
-                billingBusy={billingBusy}
-                hasBillingAccount={Boolean(usageSummary?.hasBillingAccount)}
-                onCheckout={(interval) => {
-                  if (isGuest) setSettingsTab(0);
-                  void startCheckout("premium", interval);
-                }}
-                onManageSubscription={() => void openBillingPortal()}
-              />}
-            >
-            <div className={styles.settingsContent}>
-          {usageSummary && userId && (
-            <section className={styles.usageCard} aria-label="Your plan">
-              <div><strong>{usageSummary.plan === "free" ? "Free" : "Premium"}</strong></div>
+              account={<div className={styles.accountPanel}>
+                <section className={styles.accountSection} aria-labelledby="account-title">
+                  <h3 id="account-title">Account</h3>
+                  <p className={styles.settingsNote}>{userEmail ? "Your preferences and chats sync across browsers." : "Start chatting for free. No signup needed."}</p>
+                  {profileSyncError && <p className={styles.authError}>{profileSyncError}</p>}
+                  {userEmail ? (
+                    <div className={styles.accountRow}>
+                      <span>{userEmail}</span>
+                      <button type="button" className={`${styles.profileButton} ${styles.logoutButton}`} onClick={signOut}>Sign out</button>
+                    </div>
+                  ) : showAccountForm ? (
+                    <form className={styles.authForm} onSubmit={handleAuth}>
+                      <p className={styles.settingsNote}>An account is only needed for Premium or to access your chats on another device.</p>
+                      <input className={styles.settingsInput} type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="Email" required />
+                      <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
+                      {authError && <p className={styles.authError}>{authError}</p>}
+                      {authNotice && <p role="status">{authNotice}</p>}
+                      <button type="submit" className={styles.profileButton} disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create free account"}</button>
+                      <button type="button" className={styles.authSwitch} onClick={() => setAuthMode((current) => current === "login" ? "signup" : "login")}>
+                        {authMode === "login" ? "Create an account" : "Already have an account? Sign in"}
+                      </button>
+                      <button type="button" className={styles.authSwitch} onClick={() => setShowAccountForm(false)}>Continue as guest</button>
+                    </form>
+                  ) : (
+                    <div className={styles.accountRow}><span>Browsing as a guest</span><button type="button" className={styles.profileButton} onClick={() => { setShowAccountForm(true); setAuthMode("login"); }}>Sign in</button></div>
+                  )}
+                </section>
 
+                {usageSummary?.plan === "premium" && !["active", "trialing"].includes(usageSummary.subscriptionStatus) &&
+                  <p className={styles.authError}>Update your payment details to resume Premium.</p>}
 
-              {usageSummary.plan !== "free" && !["active", "trialing"].includes(usageSummary.subscriptionStatus) && <p>Update your payment details to resume chatting.</p>}
-              {usageSummary.plan === "free" && <div className={styles.premiumChoices}>
-                <p>Upgrade to Premium</p>
-                <div className={styles.billingActions}>
-                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("premium", "month")}>{PREMIUM_PRICES.month.label}</button>
-                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("premium", "year")}>{PREMIUM_PRICES.year.label}</button>
-                </div>
-                <p className={styles.settingsNote}>Annual billing saves CA$13.80 a year. Same monthly allowance on both plans.</p>
-              </div>}
-              {usageSummary.plan === "premium" && usageSummary.billingInterval && <p className={styles.settingsNote}>{usageSummary.billingInterval === "year" ? "Billed annually" : "Billed monthly"}</p>}
-              <div className={styles.billingActions}>
-                {usageSummary.topupAvailable && <div>
+                <Pricing
+                  plan={usageSummary?.plan === "premium" ? "premium" : "free"}
+                  billingInterval={usageSummary?.billingInterval}
+                  subscriptionActive={Boolean(usageSummary && ["active", "trialing"].includes(usageSummary.subscriptionStatus))}
+                  billingBusy={billingBusy}
+                  hasBillingAccount={Boolean(usageSummary?.hasBillingAccount)}
+                  onCheckout={(interval) => {
+                    if (isGuest) setSettingsTab(1);
+                    void startCheckout("premium", interval);
+                  }}
+                  onManageSubscription={() => void openBillingPortal()}
+                />
+
+                {usageSummary?.topupAvailable && <section className={styles.usageCard} aria-label="Additional usage">
                   <p>You’ve reached your monthly limit. Add extra usage for a one-time CA$4.20, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
                   <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("topup")}>{billingBusy ? "Opening…" : "Add usage · CA$4.20"}</button>
                   <p className={styles.settingsNote}>Valid until your monthly allowance resets. Your subscription stays the same.</p>
-                </div>}
-                {usageSummary.hasBillingAccount && <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={openBillingPortal}>{billingBusy ? "Opening…" : "Manage subscription"}</button>}
-              </div>
-            </section>
-          )}
-          <p className={styles.settingsNote}>{userEmail ? "Your preferences and chats sync across browsers." : "Start chatting for free. No signup needed."}</p>
-          {profileSyncError && <p className={styles.authError}>{profileSyncError}</p>}
-          {userEmail ? (
-            <div className={styles.accountRow}>
-              <span>{userEmail}</span>
-              <button type="button" className={`${styles.profileButton} ${styles.logoutButton}`} onClick={signOut}>Sign out</button>
-            </div>
-          ) : showAccountForm ? (
-            <form className={styles.authForm} onSubmit={handleAuth}>
-              <p className={styles.settingsNote}>An account is only needed for Premium or to access your chats on another device.</p>
-              <input className={styles.settingsInput} type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="Email" required />
-              <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
-              {authError && <p className={styles.authError}>{authError}</p>}
-              {authNotice && <p role="status">{authNotice}</p>}
-              <button type="submit" className={styles.profileButton} disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create free account"}</button>
-              <button type="button" className={styles.authSwitch} onClick={() => setAuthMode((current) => current === "login" ? "signup" : "login")}>
-                {authMode === "login" ? "Create an account" : "Already have an account? Sign in"}
-              </button>
-              <button type="button" className={styles.authSwitch} onClick={() => setShowAccountForm(false)}>Continue as guest</button>
-            </form>
-          ) : (
-            <div className={styles.accountRow}><span>Browsing as a guest</span><button type="button" className={styles.profileButton} onClick={() => { setShowAccountForm(true); setAuthMode("login"); }}>Sign in</button></div>
-          )}
+                </section>}
+              </div>}
+            >
+            <div className={styles.settingsContent}>
           {userId && <section className={styles.settingsContent} aria-labelledby="model-choices-title">
             <h3 id="model-choices-title">Models</h3>
           <p className={styles.settingsNote}>Choose one provider for a normal chat, or several to compare answers. Changes apply to your next message. To repeat a question, choose “Rerun with selected models” below its answer.</p>
@@ -1508,7 +1501,7 @@ export default function Home() {
             <div className={styles.emptyState}>
               <h2>One question. Multiple perspectives.</h2>
               <p>Compare AI answers in one place.</p>
-              {isGuest && <><p className={styles.welcomeNote}>Start free · No signup needed</p><button type="button" className={styles.authSwitch} onClick={() => { setAuthMode("login"); setShowAccountForm(true); setShowSettings(true); }}>Sign in</button></>}
+              {isGuest && <><p className={styles.welcomeNote}>Start free · No signup needed</p><button type="button" className={styles.authSwitch} onClick={() => { setAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
               {guestError && <p className={styles.authError} role="alert">{guestError}</p>}
             </div>
           )}
@@ -1536,7 +1529,7 @@ export default function Home() {
                 {message.role === "assistant" && message.result?.errors.some(item => item.provider !== "Comparison") ? (
                   <div className={styles.partialProviderWarning} role="status">
                     Incomplete response. {message.result.errors.filter(item => item.provider !== "Comparison").map((item) => `${item.provider}: ${item.message}`).join(" ")}
-                    <button type="button" className={styles.profileButton} onClick={() => setShowSettings(true)}>Change models</button>
+                    <button type="button" className={styles.profileButton} onClick={() => { setSettingsTab(0); setShowSettings(true); }}>Change models</button>
                   </div>
                 ) : null}
                 {message.role === "assistant" && message.result && (
@@ -1589,8 +1582,8 @@ export default function Home() {
           {error && (
             <div className={styles.errorCard}>
               <span className={styles.errorMessage}>{error}</span>
-              {usageSummary?.topupAvailable ? <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => setShowSettings(true)}>Add usage · CA$4.20</button> :
-                userId && <button type="button" className={styles.profileButton} onClick={() => setShowSettings(true)}>View plan and settings</button>}
+              {usageSummary?.topupAvailable ? <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => { setSettingsTab(1); setShowSettings(true); }}>Add usage · CA$4.20</button> :
+                userId && <button type="button" className={styles.profileButton} onClick={() => { setSettingsTab(1); setShowSettings(true); }}>View plan and account</button>}
               {lastRequest && (
                 <button type="button" className={styles.retryButton} onClick={retryLastRequest} disabled={isLoading}>
                   Try again

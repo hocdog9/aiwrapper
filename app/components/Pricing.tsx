@@ -40,9 +40,9 @@ const TIERS = [
 export default function Pricing({ plan, billingInterval, subscriptionActive, billingBusy,
   hasBillingAccount, onCheckout, onManageSubscription }: PricingProps) {
   const premium = plan === "premium" && subscriptionActive;
-  return <section className={styles.pricing} aria-labelledby="pricing-title">
+  return <section className={styles.pricing} aria-labelledby="plans-title">
     <div className={styles.pricingHeading}>
-      <h3 id="pricing-title">Pricing</h3>
+      <h3 id="plans-title">Plans</h3>
       <p className={styles.settingsNote}>Choose monthly flexibility or save with annual billing.</p>
     </div>
     <div className={styles.pricingGrid}>

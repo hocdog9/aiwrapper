@@ -3,12 +3,12 @@
 import { type ReactNode, useId } from "react";
 import styles from "../page.module.css";
 
-const TAB_NAMES = ["Settings", "Shop", "Pricing"] as const;
+const TAB_NAMES = ["Settings", "Account", "Shop"] as const;
 
-export default function SettingsTabs({ children, shop, pricing, onClose, selected, onSelect }: {
+export default function SettingsTabs({ children, account, shop, onClose, selected, onSelect }: {
   children: ReactNode;
+  account: ReactNode;
   shop: ReactNode;
-  pricing: ReactNode;
   onClose: () => void;
   selected: number;
   onSelect: (index: number) => void;
@@ -16,7 +16,7 @@ export default function SettingsTabs({ children, shop, pricing, onClose, selecte
   const id = useId();
   return <>
     <div className={styles.settingsTabsHeader}>
-    <div role="tablist" aria-label="Account sections" className={styles.settingsTabs}>
+    <div role="tablist" aria-label="Merune sections" className={styles.settingsTabs}>
       {TAB_NAMES.map((name, index) => <button key={name} type="button" role="tab"
         id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-selected={selected === index}
         tabIndex={selected === index ? 0 : -1} className={styles.settingsTab} onClick={() => onSelect(index)}
@@ -33,7 +33,7 @@ export default function SettingsTabs({ children, shop, pricing, onClose, selecte
     <button type="button" className={styles.settingsCloseButton} onClick={onClose} aria-label="Close panel">×</button>
     </div>
     <div role="tabpanel" id={`${id}-panel-0`} aria-labelledby={`${id}-tab-0`} tabIndex={0} hidden={selected !== 0}>{children}</div>
-    <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} tabIndex={0} hidden={selected !== 1}>{selected === 1 && shop}</div>
-    <div role="tabpanel" id={`${id}-panel-2`} aria-labelledby={`${id}-tab-2`} tabIndex={0} hidden={selected !== 2}>{selected === 2 && pricing}</div>
+    <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} tabIndex={0} hidden={selected !== 1}>{selected === 1 && account}</div>
+    <div role="tabpanel" id={`${id}-panel-2`} aria-labelledby={`${id}-tab-2`} tabIndex={0} hidden={selected !== 2}>{selected === 2 && shop}</div>
   </>;
 }
