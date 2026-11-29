@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
@@ -10,6 +10,8 @@ export default function Shop({ userId, premium, request }: {
 }) {
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
   const [error, setError] = useState("");
+  const [section, setSection] = useState<"earn" | "shop">("earn");
+  const tabId = useId();
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
@@ -36,18 +38,34 @@ export default function Shop({ userId, premium, request }: {
       </div>
     </div>
     {error && <p role="alert" className={styles.authError}>{error}</p>}
-    <section className={styles.shopEarn} aria-labelledby="earn-title">
+    <div className={styles.rewardsTabs} role="tablist" aria-label="Rewards sections">
+      {(["earn", "shop"] as const).map((tab, index, tabs) => <button key={tab} type="button" role="tab"
+        id={`${tabId}-${tab}-tab`} aria-controls={`${tabId}-${tab}-panel`} aria-selected={section === tab}
+        tabIndex={section === tab ? 0 : -1} onClick={() => setSection(tab)}
+        onKeyDown={event => {
+          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
+            event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length :
+            event.key === "ArrowRight" ? (index + 1) % tabs.length : null;
+          if (next === null) return;
+          event.preventDefault();
+          setSection(tabs[next]);
+          document.getElementById(`${tabId}-${tabs[next]}-tab`)?.focus();
+        }}>{tab === "earn" ? "Earn" : "Shop"}</button>)}
+    </div>
+    <section id={`${tabId}-earn-panel`} role="tabpanel" aria-labelledby={`${tabId}-earn-tab`} hidden={section !== "earn"} className={styles.shopEarn}>
       <h4 id="earn-title" className={styles.settingsSectionLabel}>Earn credits</h4>
       <p className={styles.settingsNote}>Earning credits is coming soon. Collect credits to personalize your space.</p>
       <ul>{SHOP_REWARDS.map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming</span></li>)}</ul>
     </section>
-    <p className={styles.settingsNote}>{premium ? "Included with your Premium plan when it launches: cosmetic redemption." : "Cosmetic redemption with Premium is coming soon."}</p>
-    <p className={styles.settingsNote}>Preview items and prices below are placeholders.</p>
-    <div className={styles.shopGrid}>{SHOP_ITEMS.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
-      <div className={`${styles.shopPreview} ${styles[item.preview]}`} aria-hidden="true"><i /><i /><i /></div>
-      <h4>{item.name}</h4><p className={styles.settingsNote}>{item.category}</p>
-      <span className={styles.shopPrice}>{item.price} credits</span>
-      <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>
-    </article>)}</div>
+    <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
+      <p className={styles.settingsNote}>{premium ? "Included with your Premium plan when it launches: cosmetic redemption." : "Cosmetic redemption with Premium is coming soon."}</p>
+      <p className={styles.settingsNote}>Preview items and prices below are placeholders.</p>
+      <div className={styles.shopGrid}>{SHOP_ITEMS.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
+        <div className={`${styles.shopPreview} ${styles[item.preview]}`} aria-hidden="true"><i /><i /><i /></div>
+        <h4>{item.name}</h4><p className={styles.settingsNote}>{item.category}</p>
+        <span className={styles.shopPrice}>{item.price} credits</span>
+        <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>
+      </article>)}</div>
+    </section>
   </section>;
 }

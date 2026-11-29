@@ -1665,11 +1665,18 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .shopHeading h3 { font-size: .76rem; }
 .shopBalance { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid #94a3b840; border-radius: 999px; font-size: .85rem; }
+.rewardsTabs { display: flex; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid #94a3b840; }
+.rewardsTabs button { min-width: 86px; padding: 8px 16px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: inherit; font: inherit; font-size: .82rem; cursor: pointer; }
+.rewardsTabs button:hover { background: #818cf815; }
+.rewardsTabs button[aria-selected="true"] { border-color: #c7d2fe; background: #eef2ff; color: #3730a3; }
+.dark .rewardsTabs button[aria-selected="true"] { border-color: #818cf866; background: #818cf820; color: #c7d2fe; }
+.rewardsTabs button:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
 .shopEarn { display: grid; gap: 8px; padding: 14px; border: 1px solid #94a3b840; border-radius: 12px; }
 .shopEarn ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 4px 0 0; }
 .shopEarn li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .85rem; }
 .shopUpcoming { font-size: .75rem; color: #64748b; white-space: nowrap; }
 .dark .shopUpcoming { color: #94a3b8; }
+.rewardsShopPanel { display: grid; gap: 12px; min-width: 0; }
 .shopGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .shopCard { display: flex; flex-direction: column; min-width: 0; gap: 7px; padding: 12px; border: 1px solid #94a3b840; border-radius: 12px; }
 .shopCard h4 { font-size: .9rem; overflow-wrap: anywhere; }
