@@ -1633,7 +1633,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .rerunPicker { position: relative; }
 .rerunPickerMenu {
   position: absolute;
-  top: calc(100% + 10px);
+  bottom: calc(100% + 10px);
   right: 0;
   z-index: 30;
   display: grid;

@@ -17,7 +17,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
-import { CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID } from "@/lib/shop";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -326,6 +326,10 @@ function ConsensusDetails({
   }, [rerunOpen]);
 
   function openRerunPicker() {
+    if (rerunOpen) {
+      setRerunOpen(false);
+      return;
+    }
     setRerunSettings(normalizeSettings(settings));
     setRerunOpen(true);
     onPickerOpen();
@@ -1601,8 +1605,13 @@ export default function Home() {
                 aria-pressed={isDark} onClick={() => setIsDark(true)}>Dark</button>
             </div>
           </div>
+          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID].includes(item.id)).map(item => (
+            <div key={item.id} className={styles.loadingCosmeticSetting}>
+              <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
+            </div>
+          ))}
           <div className={styles.loadingCosmeticSetting}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Loading icon <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} /></p>
+            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom loading icon <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) && <>
               <p className={styles.settingsNote}>{customLoaderUrl ? "Select Custom PNG to use it while answers generate, or replace it below." : "Upload a square PNG to activate your custom loading icon."}</p>
               {!customLoaderUrl && <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => cosmeticFileInputRef.current?.click()} aria-label="Upload custom loading icon">Upload PNG</button>}
@@ -1625,8 +1634,8 @@ export default function Home() {
             </>}
           </div>
           <div className={styles.loadingCosmeticSetting}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Accent color <FeatureLockIcon unlocked={ownedCosmetics.includes("custom-accent")} /></p>
-            {ownedCosmetics.includes("custom-accent") && <>
+            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom accent color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID)} /></p>
+            {ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID) && <>
               <p className={styles.settingsNote}>{equippedAccentColor === null ? customAccentColor ? "Standard accent is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom accent color." : "Custom accent is active. Edit and save it below, or return to Standard."}</p>
               <div className={styles.profileActions} role="group" aria-label="Accent color">
                 <button type="button" className={`${styles.profileButton} ${equippedAccentColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
@@ -1642,7 +1651,7 @@ export default function Home() {
             </>}
           </div>
           <div className={styles.loadingCosmeticSetting}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Body text color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} /></p>
+            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom text color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) && <>
               <p className={styles.settingsNote}>{equippedBodyTextColor === null ? customTextColor ? "Standard body text is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom body-text color." : "Custom body text is active. Edit and save it below, or return to Standard."}</p>
               <div className={styles.profileActions} role="group" aria-label="Body text color">
