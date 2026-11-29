@@ -24,6 +24,7 @@ import SettingsTabs from "./components/SettingsTabs";
 import Shop from "./components/Shop";
 import Pricing from "./components/Pricing";
 import AccountUsage from "./components/AccountUsage";
+import { FREE_CHAT_LIMIT, FREE_PROJECT_LIMIT, hasUnlimitedWorkspace } from "@/lib/workspace-limits";
 
 const THEME_KEY = "consensus-ai-theme";
 
@@ -587,6 +588,7 @@ export default function Home() {
   // Project context belongs to the chat. A stale folder selection must never
   // expose shared project files to a personal chat.
   const activeProject = projectForChat(projects, activeSession);
+  const unlimitedWorkspace = hasUnlimitedWorkspace(usageSummary?.plan, usageSummary?.subscriptionStatus);
 
   const chat = activeSession?.chat ?? EMPTY_CHAT;
   const result = activeSession?.result ?? null;
@@ -1028,6 +1030,10 @@ export default function Home() {
     const existing = sessions.find(session => (session.project_id ?? null) === projectId);
     if (existing) setActiveChatId(existing.id);
     else {
+      if (!unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT) {
+        setProjectError(`Free includes ${FREE_CHAT_LIMIT} chats. Upgrade to Premium to create another chat in this project.`);
+        return;
+      }
       const session = { ...createChatSession(), project_id: projectId };
       setSessions(current => [session, ...current]);
       setActiveChatId(session.id);
@@ -1039,6 +1045,14 @@ export default function Home() {
 
   async function createProject(chatToMove?: string) {
     if (projectBusy || isLoading || isReadingFiles) return;
+    if (!unlimitedWorkspace && projects.length >= FREE_PROJECT_LIMIT) {
+      setProjectError(`Free includes ${FREE_PROJECT_LIMIT} project. Upgrade to Premium for unlimited projects.`);
+      return;
+    }
+    if (!chatToMove && !unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT) {
+      setProjectError(`Free includes ${FREE_CHAT_LIMIT} chats. Move an existing chat into the new project, or upgrade to Premium.`);
+      return;
+    }
     const name = window.prompt("Project name")?.trim().slice(0, 100);
     if (!name || !userId || !projectReady) return;
     setProjectBusy(true);
@@ -1111,6 +1125,10 @@ export default function Home() {
   }
 
   function startNewChat() {
+    if (!unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT) {
+      setError(`Free includes ${FREE_CHAT_LIMIT} chats. Upgrade to Premium for unlimited chats.`);
+      return;
+    }
     const newSession = { ...createChatSession(), project_id: null };
     setLastRequest(null);
     setSessions((current) => [newSession, ...current]);
@@ -1300,8 +1318,8 @@ export default function Home() {
         <nav className={styles.folderTree} aria-label="Chats and project folders">
           <div className={styles.historyHeader}>
             <p className={styles.mutedLabel}>Projects</p>
-            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} title="New project folder" aria-label="New project folder"
-              disabled={!projectReady || projectBusy || isLoading || isReadingFiles} onClick={() => void createProject()}>
+            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} title={!unlimitedWorkspace && projects.length >= FREE_PROJECT_LIMIT ? "Free project limit reached" : "New project folder"} aria-label="New project folder"
+              disabled={!projectReady || projectBusy || isLoading || isReadingFiles || (!unlimitedWorkspace && projects.length >= FREE_PROJECT_LIMIT)} onClick={() => void createProject()}>
               {folderIcon}<span aria-hidden="true">+</span>
             </button>
           </div>
@@ -1347,7 +1365,7 @@ export default function Home() {
           <div className={`${styles.historyHeader} ${styles.personalChatsHeader} ${dropFolder === "personal" ? styles.folderDrop : ""}`}
             {...folderDropHandlers(null)}>
             <p className={styles.mutedLabel}>Chats</p>
-            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} onClick={startNewChat} aria-label="New chat" title="New chat">
+            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={!unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT} onClick={startNewChat} aria-label="New chat" title={!unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT ? "Free chat limit reached" : "New chat"}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
               </svg>
