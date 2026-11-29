@@ -1310,8 +1310,10 @@ export default function Home() {
             </div>;
           })}
           {projectError && <p role="alert" className={styles.authError}>{projectError}</p>}
-          <button type="button" className={`${styles.folderRow} ${styles.personalChats} ${dropFolder === "personal" ? styles.folderDrop : ""}`}
-            disabled={navigationBusy} onClick={() => openProject(null)} {...folderDropHandlers(null)}>Chats</button>
+          <div className={`${styles.historyHeader} ${styles.personalChatsHeader} ${dropFolder === "personal" ? styles.folderDrop : ""}`}
+            {...folderDropHandlers(null)}>
+            <p className={styles.mutedLabel}>Chats</p>
+          </div>
           {sessions.filter(session => !session.project_id).map(renderChat)}
         </nav>
       </aside>
@@ -1434,8 +1436,8 @@ export default function Home() {
             );
           })}
           </section>}
-          {userId && <details className={styles.advancedSettings}>
-            <summary>Profiles and display preferences</summary>
+          {userId && <section className={styles.advancedSettings} aria-labelledby="profile-display-title">
+            <h3 id="profile-display-title">Profiles and display preferences</h3>
             <div className={styles.settingsContent}>
             <div className={styles.historyHeader}>
               <p className={styles.mutedLabel}>Profile and providers</p>
@@ -1488,7 +1490,7 @@ export default function Home() {
           </label>
 
             </div>
-          </details>}
+          </section>}
             </div>
             </SettingsTabs>
           </div>
@@ -1684,7 +1686,8 @@ export default function Home() {
           }}>
             <summary className={styles.modelPickerButton}>Models · {getEnabledProviderLabel(settings)}</summary>
             <fieldset className={styles.modelPickerMenu}>
-              <legend>Models for your next message</legend>
+              <legend className={styles.visuallyHidden}>Models for your next message</legend>
+              <p className={styles.modelPickerTitle} aria-hidden="true">Models for your next message</p>
               {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => (
                 <div key={provider}>
                 <div className={styles.modelPickerRow}>
