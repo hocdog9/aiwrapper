@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CUSTOM_ACCENT_PRICE } from "@/lib/shop";
+import { CUSTOM_ACCENT_ITEM_ID } from "@/lib/shop";
 import { authenticateRequest } from "@/lib/server/auth";
 
 const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
@@ -14,28 +14,21 @@ export async function POST(request: NextRequest) {
   const color = typeof body.color === "string" ? body.color.toUpperCase() : "";
   if (!COLOR_PATTERN.test(color)) return NextResponse.json({ error: "Choose a valid accent color." }, { status: 400 });
 
-  const existing = await context.adminClient.from("shop_custom_accents").select("user_id").eq("user_id", context.user.id).maybeSingle();
-  if (existing.error) return unavailable();
-  if (!existing.data) {
-    const billing = await context.adminClient.from("user_billing").select("plan_id, subscription_status").eq("user_id", context.user.id).maybeSingle();
-    if (billing.error) return unavailable();
-    if (billing.data?.plan_id !== "premium" || !["active", "trialing"].includes(billing.data.subscription_status)) {
-      return NextResponse.json({ error: "Premium is required to redeem this cosmetic." }, { status: 403 });
-    }
-  }
-
-  const redeemed = await context.adminClient.rpc("redeem_custom_accent", {
-    p_user_id: context.user.id,
-    p_price: CUSTOM_ACCENT_PRICE,
-    p_color: color,
+  const purchase = await context.adminClient.from("shop_purchases").select("item_id")
+    .eq("user_id", context.user.id).eq("item_id", CUSTOM_ACCENT_ITEM_ID).maybeSingle();
+  if (purchase.error) return unavailable();
+  if (!purchase.data) return NextResponse.json({ error: "Purchase the custom accent from Rewards first." }, { status: 403 });
+  const configured = await context.adminClient.from("shop_custom_accents").upsert({
+    user_id: context.user.id, color, updated_at: new Date().toISOString(),
   });
-  if (redeemed.error) return unavailable();
-  const result = redeemed.data as { status?: string; balance?: number } | null;
-  if (result?.status === "insufficient_credits") return NextResponse.json({ error: `You need ${CUSTOM_ACCENT_PRICE} credits to redeem this item.`, balance: result.balance }, { status: 402 });
-  if (!result || !["redeemed", "updated"].includes(result.status ?? "")) return unavailable();
+  if (configured.error) return unavailable();
+  const preference = await context.adminClient.from("shop_preferences").upsert({
+    user_id: context.user.id, accent_color: color, updated_at: new Date().toISOString(),
+  });
+  if (preference.error) return unavailable();
   const wallet = await context.adminClient.from("shop_wallets").select("balance").eq("user_id", context.user.id).maybeSingle();
   if (wallet.error) return unavailable();
-  return NextResponse.json({ status: result.status, balance: wallet.data?.balance ?? 0, color, equippedAccentColor: color });
+  return NextResponse.json({ status: "updated", balance: wallet.data?.balance ?? 0, color, equippedAccentColor: color });
 }
 
 export async function PUT(request: NextRequest) {

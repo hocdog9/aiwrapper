@@ -67,13 +67,11 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentColor, request, onRequireAccount, onCosmeticUpdated, onAccentUpdated, onPurchased }: {
-  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentColor: string;
+export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, request, onRequireAccount, onPurchased }: {
+  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean;
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
-  onCosmeticUpdated: (imageDataUrl: string, balance: number) => void;
-  onAccentUpdated: (color: string, balance: number) => void;
-  onPurchased: () => void;
+  onPurchased: (itemId: string, balance: number) => void;
 }) {
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
   const [earnings, setEarnings] = useState<ShopCreditEvent[]>([]);
@@ -81,12 +79,9 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   const [section, setSection] = useState<"earn" | "shop">("earn");
   const [invite, setInvite] = useState<{ code: string; rewardCredits: number; invitedCount: number; creditsEarned: number } | null>(null);
   const [inviteStatus, setInviteStatus] = useState("");
-  const [loaderStatus, setLoaderStatus] = useState("");
-  const [accentStatus, setAccentStatus] = useState("");
+  const [purchaseStatus, setPurchaseStatus] = useState("");
   const [cosmeticBusy, setCosmeticBusy] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
-  const [accentChoice, setAccentChoice] = useState(customAccentColor || "#818CF8");
-  const cosmeticInputRef = useRef<HTMLInputElement | null>(null);
   const purchaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabId = useId();
   useEffect(() => {
@@ -126,11 +121,11 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
     if (purchaseTimerRef.current) clearTimeout(purchaseTimerRef.current);
   }, []);
 
-  function celebratePurchase() {
+  function celebratePurchase(itemId: string, balance: number) {
     setCelebrating(true);
     purchaseTimerRef.current = setTimeout(() => {
       setCelebrating(false);
-      onPurchased();
+      onPurchased(itemId, balance);
     }, 900);
   }
 
@@ -147,36 +142,18 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
     try { await navigator.share({ title: "Try Merune", text: "Compare answers from multiple AI models with Merune.", url: inviteLink }); }
     catch { /* Closing the native share sheet is not an error. */ }
   }
-  async function redeemCustomLoader(file: File) {
+  async function purchaseItem(itemId: string) {
     if (cosmeticBusy) return;
-    const isPurchase = !customLoaderOwned;
-    setCosmeticBusy(true); setLoaderStatus("");
-    const form = new FormData(); form.set("file", file);
+    setCosmeticBusy(true); setPurchaseStatus("");
     try {
-      const response = await request("/api/shop/cosmetics", { method: "POST", body: form });
+      const response = await request("/api/shop/purchases", { method: "POST", body: JSON.stringify({ itemId }) });
       const payload = await response.json();
-      if (!response.ok || typeof payload.imageDataUrl !== "string") throw new Error(payload.error || "Could not redeem this loading icon.");
-      setWallet({ balance: Number(payload.balance) || 0 });
-      onCosmeticUpdated(payload.imageDataUrl, Number(payload.balance) || 0);
-      setLoaderStatus(payload.status === "updated" ? "Custom loading icon updated." : "Redeemed and equipped. You can change it anytime in Settings.");
-      if (isPurchase && payload.status === "redeemed") celebratePurchase();
-    } catch (redeemError) { setLoaderStatus(redeemError instanceof Error ? redeemError.message : "Could not redeem this loading icon."); }
-    finally { setCosmeticBusy(false); }
-  }
-  async function redeemCustomAccent() {
-    if (cosmeticBusy) return;
-    const isPurchase = !customAccentColor;
-    setCosmeticBusy(true); setAccentStatus("");
-    try {
-      const response = await request("/api/shop/cosmetics/accent", { method: "POST", body: JSON.stringify({ color: accentChoice }) });
-      const payload = await response.json();
-      if (!response.ok || typeof payload.color !== "string") throw new Error(payload.error || "Could not redeem this accent color.");
-      setWallet({ balance: Number(payload.balance) || 0 });
-      setAccentChoice(payload.color);
-      onAccentUpdated(payload.color, Number(payload.balance) || 0);
-      setAccentStatus(payload.status === "updated" ? "Custom accent updated." : "Redeemed and equipped. You can change it anytime in Settings.");
-      if (isPurchase && payload.status === "redeemed") celebratePurchase();
-    } catch (accentError) { setAccentStatus(accentError instanceof Error ? accentError.message : "Could not redeem this accent color."); }
+      if (!response.ok) throw new Error(payload.error || "Could not complete this purchase.");
+      const balance = Number(payload.balance) || 0;
+      setWallet({ balance });
+      if (payload.status === "owned") onPurchased(itemId, balance);
+      else celebratePurchase(itemId, balance);
+    } catch (purchaseError) { setPurchaseStatus(purchaseError instanceof Error ? purchaseError.message : "Could not complete this purchase."); }
     finally { setCosmeticBusy(false); }
   }
   return <section className={styles.shop} aria-labelledby="rewards-title">
@@ -236,35 +213,25 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
       <p className={styles.settingsNote}>Redeemed cosmetics appear in Settings, where you can equip or change them.</p>
-      <input ref={cosmeticInputRef} type="file" accept="image/png,.png" hidden onChange={event => {
-        const file = event.target.files?.[0];
-        if (file) void redeemCustomLoader(file);
-        event.target.value = "";
-      }} />
       <div className={styles.shopGrid}>{SHOP_ITEMS.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
         <div className={`${styles.shopPreview} ${styles[item.preview]}`} aria-hidden="true"><i /><i /><i /></div>
         <h4>{item.name}</h4><p className={styles.settingsNote}>{item.category}</p>
         <span className={styles.shopPrice}><CreditIcon />{item.price} credits</span>
         {item.id === CUSTOM_LOADER_ITEM_ID ? <>
-          <p className={styles.settingsNote}>Upload a square PNG, up to 512 × 512 pixels and 500 KB. A transparent background works best.</p>
+          <p className={styles.settingsNote}>Unlock a personalized loading icon. Upload and activate your PNG from Settings after purchase.</p>
           <button type="button" className={`${styles.profileButton} ${!customLoaderOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customLoaderOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : cosmeticInputRef.current?.click()}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customLoaderOwned ? "Replace PNG" : <>Buy · <CreditIcon />{item.price} credits</>}
+            onClick={() => isGuest ? onRequireAccount() : customLoaderOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customLoaderOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
-          {loaderStatus && <p className={styles.settingsNote} role="status">{loaderStatus}</p>}
         </> : item.id === CUSTOM_ACCENT_ITEM_ID ? <>
-          <p className={styles.settingsNote}>Pick any color. After redeeming, you can edit or switch it off from Settings.</p>
-          <div className={styles.shopAccentPicker}>
-            <input type="color" value={accentChoice} onChange={event => setAccentChoice(event.target.value.toUpperCase())} aria-label="Choose custom accent color" />
-            <code>{accentChoice}</code>
-          </div>
-          <button type="button" className={`${styles.profileButton} ${!customAccentColor ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customAccentColor && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : void redeemCustomAccent()}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customAccentColor ? "Update color" : <>Buy · <CreditIcon />{item.price} credits</>}
+          <p className={styles.settingsNote}>Unlock any accent color. Choose, edit, or switch it off from Settings after purchase.</p>
+          <button type="button" className={`${styles.profileButton} ${!customAccentOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customAccentOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
+            onClick={() => isGuest ? onRequireAccount() : customAccentOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customAccentOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
-          {accentStatus && <p className={styles.settingsNote} role="status">{accentStatus}</p>}
         </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>
+      {purchaseStatus && <p className={styles.authError} role="alert">{purchaseStatus}</p>}
     </section>
   </section>;
 }

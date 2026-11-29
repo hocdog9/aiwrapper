@@ -394,6 +394,7 @@ export default function Home() {
   const [modelRefresh, setModelRefresh] = useState(0);
   const [pendingReferralCode, setPendingReferralCode] = useState(initialReferralCode);
   const [customLoaderUrl, setCustomLoaderUrl] = useState("");
+  const [ownedCosmetics, setOwnedCosmetics] = useState<string[]>([]);
   const [equippedLoadingItemId, setEquippedLoadingItemId] = useState<string | null>(null);
   const [customAccentColor, setCustomAccentColor] = useState("");
   const [accentDraft, setAccentDraft] = useState("#818CF8");
@@ -407,7 +408,7 @@ export default function Home() {
     if (!userId) return;
     const controller = new AbortController();
     void authenticatedFetch("/api/shop/cosmetics", { signal: controller.signal }).then(async response => {
-      const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; error?: string };
+      const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; ownedItemIds?: string[]; error?: string };
       if (!response.ok) throw new Error(payload.error ?? "Could not load cosmetic settings.");
       if (!controller.signal.aborted) {
         setCustomLoaderUrl(payload.customLoader?.imageDataUrl ?? "");
@@ -415,6 +416,7 @@ export default function Home() {
         setCustomAccentColor(payload.customAccent?.color ?? "");
         setAccentDraft(payload.customAccent?.color ?? "#818CF8");
         setEquippedAccentColor(payload.equippedAccentColor ?? null);
+        setOwnedCosmetics(Array.isArray(payload.ownedItemIds) ? payload.ownedItemIds : []);
       }
     }).catch(error => {
       if (!controller.signal.aborted) setCosmeticError(error instanceof Error ? error.message : "Could not load cosmetic settings.");
@@ -1365,11 +1367,9 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={Boolean(customLoaderUrl)} customAccentColor={customAccentColor} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
-                onCosmeticUpdated={(imageDataUrl) => { setCustomLoaderUrl(imageDataUrl); setEquippedLoadingItemId(CUSTOM_LOADER_ITEM_ID); }}
-                onAccentUpdated={(color) => { setCustomAccentColor(color); setAccentDraft(color); setEquippedAccentColor(color); }}
-                onPurchased={() => setSettingsTab(0)} />}
+                onPurchased={(itemId) => { setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]); setSettingsTab(0); }} />}
               account={<div className={styles.accountPanel}>
                 <section className={styles.accountSection} aria-labelledby="account-title">
                   <h3 id="account-title" className={styles.settingsSectionLabel}>Account</h3>
@@ -1489,8 +1489,10 @@ export default function Home() {
           </div>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Loading icon</p>
-            <p className={styles.settingsNote}>{customLoaderUrl ? "Select Custom PNG to use it while answers generate. Replace the image anytime from Rewards → Shop; square transparent PNGs work best." : "Redeem a custom loading icon from Rewards → Shop to use it here."}</p>
-            {customLoaderUrl && <>
+            <p className={styles.settingsNote}>{ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) ? customLoaderUrl ? "Select Custom PNG to use it while answers generate, or replace it below." : "Unlocked. Upload a square PNG to activate your custom loading icon." : "Purchase a custom loading icon from Rewards → Shop to unlock it."}</p>
+            {ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) && <>
+              {!customLoaderUrl && <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => cosmeticFileInputRef.current?.click()} aria-label="Upload custom loading icon">Upload PNG</button>}
+              {customLoaderUrl && <>
               <div className={styles.customLoaderPreview}><span role="img" aria-label="Your custom loading icon" style={{ backgroundImage: `url(${customLoaderUrl})` }} /></div>
               <div className={styles.profileActions} role="group" aria-label="Loading icon">
                 <button type="button" className={`${styles.profileButton} ${equippedLoadingItemId === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
@@ -1499,6 +1501,7 @@ export default function Home() {
                   aria-pressed={equippedLoadingItemId === CUSTOM_LOADER_ITEM_ID} onClick={() => void equipLoadingItem(CUSTOM_LOADER_ITEM_ID)}>Custom PNG</button>
                 <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => cosmeticFileInputRef.current?.click()}>Replace PNG</button>
               </div>
+              </>}
               <input ref={cosmeticFileInputRef} type="file" accept="image/png,.png" hidden onChange={event => {
                 const file = event.target.files?.[0];
                 if (file) void uploadCustomLoader(file);
@@ -1509,17 +1512,17 @@ export default function Home() {
           </div>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Accent color</p>
-            <p className={styles.settingsNote}>{customAccentColor ? "Choose Custom color to apply it across Merune. Pick a new shade and select Save color whenever you want to change it." : "Redeem a custom accent color from Rewards → Shop to use it here."}</p>
-            {customAccentColor && <>
+            <p className={styles.settingsNote}>{ownedCosmetics.includes("custom-accent") ? "Unlocked. Choose a color, save it, then switch between your custom color and the standard theme." : "Purchase a custom accent color from Rewards → Shop to unlock it."}</p>
+            {ownedCosmetics.includes("custom-accent") && <>
               <div className={styles.accentEditor}>
                 <input type="color" value={accentDraft} onChange={event => setAccentDraft(event.target.value.toUpperCase())} aria-label="Custom accent color" />
                 <code>{accentDraft}</code>
-                <button type="button" className={styles.profileButton} disabled={cosmeticBusy || accentDraft === customAccentColor} onClick={() => void saveCustomAccent(accentDraft)}>Save color</button>
+                <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (Boolean(customAccentColor) && accentDraft === customAccentColor)} onClick={() => void saveCustomAccent(accentDraft)}>Save color</button>
               </div>
               <div className={styles.profileActions} role="group" aria-label="Accent color">
                 <button type="button" className={`${styles.profileButton} ${equippedAccentColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
                   aria-pressed={equippedAccentColor === null} onClick={() => void equipAccent(null)}>Standard</button>
-                <button type="button" className={`${styles.profileButton} ${equippedAccentColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                <button type="button" className={`${styles.profileButton} ${equippedAccentColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customAccentColor}
                   aria-pressed={equippedAccentColor !== null} onClick={() => void equipAccent(customAccentColor)}>Custom color</button>
               </div>
             </>}

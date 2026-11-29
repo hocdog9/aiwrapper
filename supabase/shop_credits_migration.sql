@@ -57,6 +57,22 @@ create table if not exists public.shop_custom_accents (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.shop_purchases (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  item_id text not null check (item_id in ('custom-loader', 'custom-accent')),
+  price_paid integer not null check (price_paid > 0),
+  purchased_at timestamptz not null default now(),
+  primary key (user_id, item_id)
+);
+
+-- Preserve ownership from the earlier configure-and-redeem flow.
+insert into public.shop_purchases (user_id, item_id, price_paid, purchased_at)
+select user_id, 'custom-loader', 300, owned_at from public.shop_cosmetics
+on conflict (user_id, item_id) do nothing;
+insert into public.shop_purchases (user_id, item_id, price_paid, purchased_at)
+select user_id, 'custom-accent', 250, owned_at from public.shop_custom_accents
+on conflict (user_id, item_id) do nothing;
+
 alter table public.shop_wallets enable row level security;
 alter table public.shop_referral_codes enable row level security;
 alter table public.shop_referrals enable row level security;
@@ -64,6 +80,7 @@ alter table public.shop_credit_events enable row level security;
 alter table public.shop_cosmetics enable row level security;
 alter table public.shop_preferences enable row level security;
 alter table public.shop_custom_accents enable row level security;
+alter table public.shop_purchases enable row level security;
 drop policy if exists "Users can view their own cosmetic credits" on public.shop_wallets;
 create policy "Users can view their own cosmetic credits" on public.shop_wallets
   for select to authenticated using (auth.uid() = user_id);
@@ -86,6 +103,8 @@ grant all on public.shop_cosmetics to service_role;
 grant all on public.shop_preferences to service_role;
 revoke all on public.shop_custom_accents from public, anon, authenticated;
 grant all on public.shop_custom_accents to service_role;
+revoke all on public.shop_purchases from public, anon, authenticated;
+grant all on public.shop_purchases to service_role;
 
 -- Preserve analytics for referrals awarded before the event ledger was introduced.
 insert into public.shop_credit_events (source, source_id, user_id, amount, created_at)
@@ -152,6 +171,44 @@ $$;
 
 revoke all on function public.claim_shop_referral(uuid, text, integer) from public, anon, authenticated;
 grant execute on function public.claim_shop_referral(uuid, text, integer) to service_role;
+
+create or replace function public.purchase_shop_item(
+  p_user_id uuid,
+  p_item_id text,
+  p_price integer
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_balance integer;
+  v_expected_price integer;
+begin
+  v_expected_price := case p_item_id
+    when 'custom-loader' then 300
+    when 'custom-accent' then 250
+    else null
+  end;
+  if v_expected_price is null or p_price <> v_expected_price then
+    raise exception 'INVALID_SHOP_ITEM';
+  end if;
+  if exists(select 1 from public.shop_purchases where user_id = p_user_id and item_id = p_item_id) then
+    select balance into v_balance from public.shop_wallets where user_id = p_user_id;
+    return jsonb_build_object('status', 'owned', 'balance', coalesce(v_balance, 0));
+  end if;
+  select balance into v_balance from public.shop_wallets where user_id = p_user_id for update;
+  if coalesce(v_balance, 0) < p_price then
+    return jsonb_build_object('status', 'insufficient_credits', 'balance', coalesce(v_balance, 0));
+  end if;
+  insert into public.shop_purchases (user_id, item_id, price_paid) values (p_user_id, p_item_id, p_price);
+  update public.shop_wallets set balance = balance - p_price, updated_at = now() where user_id = p_user_id;
+  return jsonb_build_object('status', 'purchased', 'balance', v_balance - p_price);
+end;
+$$;
+
+revoke all on function public.purchase_shop_item(uuid, text, integer) from public, anon, authenticated;
+grant execute on function public.purchase_shop_item(uuid, text, integer) to service_role;
 
 create or replace function public.redeem_custom_loader(
   p_user_id uuid,
