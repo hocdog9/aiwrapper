@@ -1263,6 +1263,9 @@ select.settingsInput {
 
 .loadingCosmeticSetting { display: grid; gap: 8px; padding-top: 8px; }
 .loadingCosmeticSetting .mutedLabel { margin: 0; }
+.featureLockHeading { display: inline-flex; align-items: center; gap: 7px; width: fit-content; }
+.featureLockIcon { flex-shrink: 0; opacity: .72; }
+.featureLockIcon[data-unlocked="true"] { color: var(--accent-color); opacity: 1; }
 .customLoaderPreview { display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid #94a3b840; border-radius: 12px; background: #94a3b812; }
 .customLoaderPreview span { width: 44px; height: 44px; background-position: center; background-repeat: no-repeat; background-size: contain; }
 .accentEditor, .shopAccentPicker { display: flex; align-items: center; gap: 8px; min-width: 0; }

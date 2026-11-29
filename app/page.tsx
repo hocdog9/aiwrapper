@@ -164,6 +164,13 @@ function UploadIcon() {
   );
 }
 
+function FeatureLockIcon({ unlocked }: { unlocked: boolean }) {
+  return <svg className={styles.featureLockIcon} data-unlocked={unlocked} width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {unlocked ? <><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M9 10V7a4 4 0 0 1 7.4-2.1" /></> : <><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></>}
+    <path d="M12 14v2" />
+  </svg>;
+}
+
 function FormattedMarkdown({ children }: { children: string }) {
   const normalized = normalizeMarkdown(children);
 
@@ -1595,9 +1602,9 @@ export default function Home() {
             </div>
           </div>
           <div className={styles.loadingCosmeticSetting}>
-            <p className={styles.mutedLabel}>Loading icon</p>
-            <p className={styles.settingsNote}>{ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) ? customLoaderUrl ? "Select Custom PNG to use it while answers generate, or replace it below." : "Unlocked. Upload a square PNG to activate your custom loading icon." : "Purchase a custom loading icon from Rewards → Shop to unlock it."}</p>
+            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Loading icon <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) && <>
+              <p className={styles.settingsNote}>{customLoaderUrl ? "Select Custom PNG to use it while answers generate, or replace it below." : "Upload a square PNG to activate your custom loading icon."}</p>
               {!customLoaderUrl && <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => cosmeticFileInputRef.current?.click()} aria-label="Upload custom loading icon">Upload PNG</button>}
               {customLoaderUrl && <>
               <div className={styles.customLoaderPreview}><span role="img" aria-label="Your custom loading icon" style={{ backgroundImage: `url(${customLoaderUrl})` }} /></div>
@@ -1618,9 +1625,9 @@ export default function Home() {
             </>}
           </div>
           <div className={styles.loadingCosmeticSetting}>
-            <p className={styles.mutedLabel}>Accent color</p>
-            <p className={styles.settingsNote}>{ownedCosmetics.includes("custom-accent") ? equippedAccentColor === null ? customAccentColor ? "Standard accent is active. Choose Custom color to use or edit your saved color." : "Unlocked. Choose and save your first custom accent color." : "Custom accent is active. Edit and save it below, or return to Standard." : "Purchase a custom accent color from Rewards → Shop to unlock it."}</p>
+            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Accent color <FeatureLockIcon unlocked={ownedCosmetics.includes("custom-accent")} /></p>
             {ownedCosmetics.includes("custom-accent") && <>
+              <p className={styles.settingsNote}>{equippedAccentColor === null ? customAccentColor ? "Standard accent is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom accent color." : "Custom accent is active. Edit and save it below, or return to Standard."}</p>
               <div className={styles.profileActions} role="group" aria-label="Accent color">
                 <button type="button" className={`${styles.profileButton} ${equippedAccentColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
                   aria-pressed={equippedAccentColor === null} onClick={() => void equipAccent(null)}>Use standard</button>
@@ -1635,9 +1642,9 @@ export default function Home() {
             </>}
           </div>
           <div className={styles.loadingCosmeticSetting}>
-            <p className={styles.mutedLabel}>Body text color</p>
-            <p className={styles.settingsNote}>{ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) ? equippedBodyTextColor === null ? customTextColor ? "Standard body text is active. Choose Custom color to use or edit your saved color." : "Unlocked. Choose and save your first custom body-text color." : "Custom body text is active. Edit and save it below, or return to Standard." : "Purchase a custom text color from Rewards → Shop to unlock it."}</p>
+            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Body text color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) && <>
+              <p className={styles.settingsNote}>{equippedBodyTextColor === null ? customTextColor ? "Standard body text is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom body-text color." : "Custom body text is active. Edit and save it below, or return to Standard."}</p>
               <div className={styles.profileActions} role="group" aria-label="Body text color">
                 <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
                   aria-pressed={equippedBodyTextColor === null} onClick={() => void equipBodyTextColor(null)}>Use standard</button>
