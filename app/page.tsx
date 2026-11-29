@@ -1562,36 +1562,36 @@ export default function Home() {
           </div>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Accent color</p>
-            <p className={styles.settingsNote}>{ownedCosmetics.includes("custom-accent") ? "Unlocked. Choose a color, save it, then switch between your custom color and the standard theme." : "Purchase a custom accent color from Rewards → Shop to unlock it."}</p>
+            <p className={styles.settingsNote}>{ownedCosmetics.includes("custom-accent") ? equippedAccentColor === null ? customAccentColor ? "Standard accent is active. Choose Custom color to use or edit your saved color." : "Unlocked. Choose and save your first custom accent color." : "Custom accent is active. Edit and save it below, or return to Standard." : "Purchase a custom accent color from Rewards → Shop to unlock it."}</p>
             {ownedCosmetics.includes("custom-accent") && <>
-              <div className={styles.accentEditor}>
+              <div className={styles.profileActions} role="group" aria-label="Accent color">
+                <button type="button" className={`${styles.profileButton} ${equippedAccentColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={equippedAccentColor === null} onClick={() => void equipAccent(null)}>Use standard</button>
+                <button type="button" className={`${styles.profileButton} ${equippedAccentColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customAccentColor}
+                  aria-pressed={equippedAccentColor !== null} onClick={() => void equipAccent(customAccentColor)}>Use custom color</button>
+              </div>
+              {(!customAccentColor || equippedAccentColor !== null) && <div className={styles.accentEditor}>
                 <input type="color" value={accentDraft} onChange={event => setAccentDraft(event.target.value.toUpperCase())} aria-label="Custom accent color" />
                 <code>{accentDraft}</code>
                 <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (Boolean(customAccentColor) && accentDraft === customAccentColor)} onClick={() => void saveCustomAccent(accentDraft)}>Save color</button>
-              </div>
-              <div className={styles.profileActions} role="group" aria-label="Accent color">
-                <button type="button" className={`${styles.profileButton} ${equippedAccentColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
-                  aria-pressed={equippedAccentColor === null} onClick={() => void equipAccent(null)}>Standard</button>
-                <button type="button" className={`${styles.profileButton} ${equippedAccentColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customAccentColor}
-                  aria-pressed={equippedAccentColor !== null} onClick={() => void equipAccent(customAccentColor)}>Custom color</button>
-              </div>
+              </div>}
             </>}
           </div>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Body text color</p>
-            <p className={styles.settingsNote}>{ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) ? "Unlocked. This changes message and answer body text while leaving headers unchanged." : "Purchase a custom text color from Rewards → Shop to unlock it."}</p>
+            <p className={styles.settingsNote}>{ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) ? equippedBodyTextColor === null ? customTextColor ? "Standard body text is active. Choose Custom color to use or edit your saved color." : "Unlocked. Choose and save your first custom body-text color." : "Custom body text is active. Edit and save it below, or return to Standard." : "Purchase a custom text color from Rewards → Shop to unlock it."}</p>
             {ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) && <>
-              <div className={styles.accentEditor}>
+              <div className={styles.profileActions} role="group" aria-label="Body text color">
+                <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={equippedBodyTextColor === null} onClick={() => void equipBodyTextColor(null)}>Use standard</button>
+                <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customTextColor}
+                  aria-pressed={equippedBodyTextColor !== null} onClick={() => void equipBodyTextColor(customTextColor)}>Use custom color</button>
+              </div>
+              {(!customTextColor || equippedBodyTextColor !== null) && <div className={styles.accentEditor}>
                 <input type="color" value={textColorDraft} onChange={event => setTextColorDraft(event.target.value.toUpperCase())} aria-label="Custom body text color" />
                 <code>{textColorDraft}</code>
                 <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (Boolean(customTextColor) && textColorDraft === customTextColor)} onClick={() => void saveCustomTextColor(textColorDraft)}>Save color</button>
-              </div>
-              <div className={styles.profileActions} role="group" aria-label="Body text color">
-                <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
-                  aria-pressed={equippedBodyTextColor === null} onClick={() => void equipBodyTextColor(null)}>Standard</button>
-                <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customTextColor}
-                  aria-pressed={equippedBodyTextColor !== null} onClick={() => void equipBodyTextColor(customTextColor)}>Custom color</button>
-              </div>
+              </div>}
             </>}
           </div>
           {cosmeticError && <p className={styles.authError} role="alert">{cosmeticError}</p>}
