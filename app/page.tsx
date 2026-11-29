@@ -19,6 +19,8 @@ import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, type Project, type ProjectFile } from "@/lib/project-context";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
+import SettingsTabs from "./components/SettingsTabs";
+import Shop from "./components/Shop";
 
 const THEME_KEY = "consensus-ai-theme";
 
@@ -1345,6 +1347,7 @@ export default function Home() {
                 ×
               </button>
             </div>
+            <SettingsTabs shop={<Shop key={userId ?? "guest"} userId={userId} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch} />}>
             <div className={styles.settingsContent}>
           {usageSummary && userId && (
             <section className={styles.usageCard} aria-label="Your plan">
@@ -1483,6 +1486,7 @@ export default function Home() {
             </div>
           </details>}
             </div>
+            </SettingsTabs>
           </div>
         </div>
       )}

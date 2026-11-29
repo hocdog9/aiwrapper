@@ -1,0 +1,25 @@
+/** Cosmetic credits are separate from billing credits / chat request allowances. */
+export type ShopWallet = { balance: number };
+export const EMPTY_SHOP_WALLET: ShopWallet = { balance: 0 };
+export type ShopItemState = "coming-soon" | "locked" | "available" | "owned";
+export type ShopItem = {
+  id: string; name: string; category: "Accent color" | "Loading animation" | "Chat style";
+  price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal";
+  state: ShopItemState;
+};
+// Illustrative catalog and reward amounts only; no earning or redemption is enabled.
+export const SHOP_ITEMS: readonly ShopItem[] = [
+  { id: "lavender", name: "Lavender", category: "Accent color", price: 100, preview: "lavender", state: "coming-soon" },
+  { id: "mint", name: "Mint", category: "Accent color", price: 100, preview: "mint", state: "coming-soon" },
+  { id: "orbit", name: "Orbit", category: "Loading animation", price: 200, preview: "orbit", state: "coming-soon" },
+  { id: "constellation", name: "Constellation", category: "Loading animation", price: 200, preview: "constellation", state: "coming-soon" },
+  { id: "soft", name: "Soft bubbles", category: "Chat style", price: 150, preview: "soft", state: "coming-soon" },
+  { id: "minimal", name: "Clean lines", category: "Chat style", price: 150, preview: "minimal", state: "coming-soon" },
+];
+export const SHOP_REWARDS = [
+  { id: "invite", label: "Invite a friend", credits: 100, enabled: false },
+  { id: "weekly", label: "Use the app on three separate days in a week", credits: 50, enabled: false },
+] as const;
+export const SHOP_STATE_LABELS: Record<ShopItemState, string> = {
+  "coming-soon": "Coming soon", locked: "Premium required", available: "Redeem", owned: "Owned",
+};
