@@ -1,16 +1,75 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopWallet } from "@/lib/shop";
+import { EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
-export default function Shop({ userId, premium, request }: {
-  userId: string | null; premium: boolean;
+const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
+  referral: "Friend invites",
+  weekly_activity: "Weekly activity",
+};
+
+function EarningsLineChart({ events }: { events: ShopCreditEvent[] }) {
+  const byDay = new Map<string, number>();
+  for (const event of events) {
+    const day = event.createdAt.slice(0, 10);
+    byDay.set(day, (byDay.get(day) ?? 0) + event.amount);
+  }
+  const daily = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
+  let running = 0;
+  const cumulative = daily.map(([day, amount]) => ({ day, value: running += amount }));
+  const total = running;
+  const chartPoints = cumulative.length
+    ? [{ x: 18, y: 102 }, ...cumulative.map((point, index) => ({
+        x: cumulative.length === 1 ? 342 : 18 + (324 * index) / (cumulative.length - 1),
+        y: 102 - (84 * point.value) / Math.max(total, 1),
+      }))]
+    : [{ x: 18, y: 102 }, { x: 342, y: 102 }];
+  const labelDate = (value?: string) => value ? new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "No earnings yet";
+  return <div className={styles.earningsChart}>
+    <div className={styles.analyticsHeader}><strong>Earnings over time</strong><span>{total} credits earned</span></div>
+    <svg viewBox="0 0 360 130" role="img" aria-label={`Cumulative earnings over time: ${total} credits`}>
+      <path d="M18 18V102H342" className={styles.chartAxis} />
+      <polyline points={chartPoints.map(point => `${point.x},${point.y}`).join(" ")} className={styles.chartLine} />
+      {chartPoints.slice(1).map((point, index) => <circle key={`${point.x}-${index}`} cx={point.x} cy={point.y} r="3" className={styles.chartPoint} />)}
+    </svg>
+    <div className={styles.chartLabels}><span>{labelDate(cumulative[0]?.day)}</span><span>{labelDate(cumulative.at(-1)?.day)}</span></div>
+  </div>;
+}
+
+function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
+  const totals = events.reduce<Record<ShopCreditEvent["source"], number>>((result, event) => {
+    result[event.source] += event.amount;
+    return result;
+  }, { referral: 0, weekly_activity: 0 });
+  const total = totals.referral + totals.weekly_activity;
+  const referralPercent = total ? (totals.referral / total) * 100 : 0;
+  return <div className={styles.sourceChart}>
+    <strong>Earnings by source</strong>
+    <div className={styles.sourceChartBody}>
+      <svg viewBox="0 0 42 42" role="img" aria-label={total ? `${totals.referral} credits from friend invites and ${totals.weekly_activity} from weekly activity` : "No earnings by source yet"}>
+        <circle cx="21" cy="21" r="15.9" className={styles.pieBackground} />
+        {total > 0 && <>
+          <circle cx="21" cy="21" r="15.9" className={styles.pieReferral} strokeDasharray={`${referralPercent} ${100 - referralPercent}`} />
+          <circle cx="21" cy="21" r="15.9" className={styles.pieWeekly} strokeDasharray={`${100 - referralPercent} ${referralPercent}`} strokeDashoffset={-referralPercent} />
+        </>}
+      </svg>
+      <ul>{(Object.keys(totals) as ShopCreditEvent["source"][]).map(source => <li key={source}><i className={styles[source]} /><span>{SOURCE_LABELS[source]}</span><strong>{totals[source]}</strong></li>)}</ul>
+    </div>
+  </div>;
+}
+
+export default function Shop({ userId, premium, isGuest, request, onRequireAccount }: {
+  userId: string | null; premium: boolean; isGuest: boolean;
   request: (path: string, init?: RequestInit) => Promise<Response>;
+  onRequireAccount: () => void;
 }) {
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
+  const [earnings, setEarnings] = useState<ShopCreditEvent[]>([]);
   const [error, setError] = useState("");
   const [section, setSection] = useState<"earn" | "shop">("earn");
+  const [invite, setInvite] = useState<{ code: string; rewardCredits: number; invitedCount: number; creditsEarned: number } | null>(null);
+  const [inviteStatus, setInviteStatus] = useState("");
   const tabId = useId();
   useEffect(() => {
     if (!userId) return;
@@ -21,13 +80,44 @@ export default function Shop({ userId, premium, request }: {
         if (!response.ok) throw new Error("Balance unavailable");
         const payload = await response.json();
         if (!Number.isSafeInteger(payload.wallet?.balance) || payload.wallet.balance < 0) throw new Error("Invalid balance");
-        if (!controller.signal.aborted) setWallet(payload.wallet);
+        const history = Array.isArray(payload.earnings) ? payload.earnings.filter((event: ShopCreditEvent) =>
+          ["referral", "weekly_activity"].includes(event.source) && Number.isSafeInteger(event.amount) && event.amount > 0 && typeof event.createdAt === "string") : [];
+        if (!controller.signal.aborted) { setWallet(payload.wallet); setEarnings(history); }
       } catch {
         if (!controller.signal.aborted) setError("Your credit balance is temporarily unavailable. Please reopen Rewards to try again.");
       }
     })();
     return () => controller.abort();
   }, [userId, request]);
+  useEffect(() => {
+    if (!userId || isGuest) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await request("/api/shop/referral", { signal: controller.signal });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Invite unavailable");
+        if (!controller.signal.aborted) setInvite(payload);
+      } catch (loadError) {
+        if (!controller.signal.aborted) setInviteStatus(loadError instanceof Error ? loadError.message : "Invite unavailable");
+      }
+    })();
+    return () => controller.abort();
+  }, [userId, isGuest, request]);
+
+  const inviteLink = invite && typeof window !== "undefined" ? `${window.location.origin}/?ref=${encodeURIComponent(invite.code)}` : "";
+  async function copyInvite() {
+    if (!inviteLink) return;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setInviteStatus("Invite link copied.");
+    } catch { setInviteStatus("Could not copy the link. Select it and copy it manually."); }
+  }
+  async function shareInvite() {
+    if (!inviteLink || !navigator.share) return;
+    try { await navigator.share({ title: "Try Merune", text: "Compare answers from multiple AI models with Merune.", url: inviteLink }); }
+    catch { /* Closing the native share sheet is not an error. */ }
+  }
   return <section className={styles.shop} aria-labelledby="rewards-title">
     <div className={styles.shopHeading}>
       <h3 id="rewards-title" className={styles.settingsSectionLabel}>Rewards</h3>
@@ -54,8 +144,24 @@ export default function Shop({ userId, premium, request }: {
     </div>
     <section id={`${tabId}-earn-panel`} role="tabpanel" aria-labelledby={`${tabId}-earn-tab`} hidden={section !== "earn"} className={styles.shopEarn}>
       <h4 id="earn-title" className={styles.settingsSectionLabel}>Earn credits</h4>
-      <p className={styles.settingsNote}>Earning credits is coming soon. Collect credits to personalize your space.</p>
-      <ul>{SHOP_REWARDS.map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming</span></li>)}</ul>
+      <div className={styles.earningsAnalytics}>
+        <EarningsLineChart events={earnings} />
+        <EarningsSourceChart events={earnings} />
+      </div>
+      <div className={styles.inviteReward}>
+        <div className={styles.rewardHeading}><strong>Invite a friend</strong><span>+{SHOP_REWARDS[0].credits} credits</span></div>
+        <p className={styles.settingsNote}>Earn credits when a friend uses your link to create their Merune account.</p>
+        {isGuest ? <button type="button" className={styles.profileButton} onClick={onRequireAccount}>Create an account to invite</button> : invite ? <>
+          <div className={styles.inviteLinkRow}>
+            <input className={styles.settingsInput} value={inviteLink} readOnly aria-label="Your invite link" onFocus={event => event.currentTarget.select()} />
+            <button type="button" className={styles.profileButton} onClick={() => void copyInvite()}>Copy</button>
+            {typeof navigator !== "undefined" && "share" in navigator && <button type="button" className={styles.profileButton} onClick={() => void shareInvite()}>Share</button>}
+          </div>
+          <p className={styles.settingsNote}>{invite.invitedCount} friend{invite.invitedCount === 1 ? "" : "s"} joined · {invite.creditsEarned} credits earned</p>
+        </> : !inviteStatus ? <p className={styles.settingsNote}>Preparing your invite link…</p> : null}
+        {inviteStatus && <p className={styles.settingsNote} role="status">{inviteStatus}</p>}
+      </div>
+      <ul>{SHOP_REWARDS.filter(reward => reward.id !== "invite").map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming · +{reward.credits}</span></li>)}</ul>
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
       <p className={styles.settingsNote}>{premium ? "Included with your Premium plan when it launches: cosmetic redemption." : "Cosmetic redemption with Premium is coming soon."}</p>

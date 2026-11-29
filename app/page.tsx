@@ -107,7 +107,14 @@ type AppSettings = Record<ProviderName, ProviderSettings> & {
 const CHAT_HISTORY_KEY = "consensus-ai-chat-history";
 const LEGACY_SETTINGS_KEY = "consensus-ai-settings";
 const LEGACY_PROFILES_KEY = "consensus-ai-profiles";
+const REFERRAL_CODE_KEY = "merune-referral-code";
 const EMPTY_CHAT: ChatTurn[] = [];
+
+function initialReferralCode() {
+  if (typeof window === "undefined") return "";
+  const incoming = new URL(window.location.href).searchParams.get("ref")?.trim() ?? "";
+  return /^[A-Za-z0-9_-]{12,32}$/.test(incoming) ? incoming : window.localStorage.getItem(REFERRAL_CODE_KEY) || "";
+}
 
 let guestSessionPromise: ReturnType<typeof supabase.auth.signInAnonymously> | null = null;
 
@@ -379,7 +386,33 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
   const [modelRefresh, setModelRefresh] = useState(0);
+  const [pendingReferralCode, setPendingReferralCode] = useState(initialReferralCode);
   const modelPickerRef = useRef<HTMLDetailsElement | null>(null);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const incoming = url.searchParams.get("ref")?.trim() ?? "";
+    const validIncoming = /^[A-Za-z0-9_-]{12,32}$/.test(incoming) ? incoming : "";
+    if (validIncoming) window.localStorage.setItem(REFERRAL_CODE_KEY, validIncoming);
+    if (url.searchParams.has("ref")) {
+      url.searchParams.delete("ref");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!pendingReferralCode || !userId || isGuest) return;
+    let active = true;
+    void authenticatedFetch("/api/shop/referral", {
+      method: "POST",
+      body: JSON.stringify({ code: pendingReferralCode }),
+    }).then((response) => {
+      if (!active || response.status >= 500) return;
+      window.localStorage.removeItem(REFERRAL_CODE_KEY);
+      setPendingReferralCode("");
+    }).catch(() => { /* Keep the referral code so a later authenticated session can retry. */ });
+    return () => { active = false; };
+  }, [pendingReferralCode, userId, isGuest]);
 
   useEffect(() => {
     const dismissOutside = (event: Event) => {
@@ -1247,7 +1280,8 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch} />}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+                onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }} />}
               account={<div className={styles.accountPanel}>
                 <section className={styles.accountSection} aria-labelledby="account-title">
                   <h3 id="account-title" className={styles.settingsSectionLabel}>Account</h3>

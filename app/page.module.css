@@ -1661,6 +1661,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .settingsTab:focus-visible, .settingsPanel [role="tabpanel"]:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
 .settingsTab:hover { background: #818cf815; }
 .shop { display: grid; gap: 14px; min-width: 0; }
+.shop [hidden] { display: none !important; }
 .shop h3, .shop h4, .shop p { margin: 0; }
 .shopHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .shopHeading h3 { font-size: .76rem; }
@@ -1672,8 +1673,37 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .dark .rewardsTabs button[aria-selected="true"] { border-color: #818cf866; background: #818cf820; color: #c7d2fe; }
 .rewardsTabs button:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
 .shopEarn { display: grid; gap: 8px; padding: 14px; border: 1px solid #94a3b840; border-radius: 12px; }
+.earningsAnalytics { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(190px, .85fr); gap: 10px; margin-bottom: 4px; }
+.earningsChart, .sourceChart { display: grid; min-width: 0; gap: 8px; padding: 12px; border: 1px solid #94a3b840; border-radius: 10px; background: #94a3b80a; }
+.analyticsHeader { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.analyticsHeader span { color: #64748b; font-size: .72rem; }
+.dark .analyticsHeader span { color: #94a3b8; }
+.earningsChart svg { display: block; width: 100%; height: 116px; overflow: visible; }
+.chartAxis { fill: none; stroke: #94a3b855; stroke-width: 1; }
+.chartLine { fill: none; stroke: #818cf8; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.chartPoint { fill: #c7d2fe; stroke: #4f46e5; stroke-width: 1.5; }
+.chartLabels { display: flex; justify-content: space-between; gap: 10px; color: #64748b; font-size: .68rem; }
+.dark .chartLabels { color: #94a3b8; }
+.sourceChartBody { display: grid; grid-template-columns: 94px minmax(0, 1fr); align-items: center; gap: 10px; }
+.sourceChart svg { width: 94px; height: 94px; transform: rotate(-90deg); }
+.pieBackground, .pieReferral, .pieWeekly { fill: none; stroke-width: 7; }
+.pieBackground { stroke: #94a3b830; }
+.pieReferral { stroke: #818cf8; }
+.pieWeekly { stroke: #34d399; }
+.shopEarn .sourceChart ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.shopEarn .sourceChart li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: .7rem; }
+.sourceChart li i { width: 8px; height: 8px; border-radius: 50%; }
+.sourceChart li i.referral { background: #818cf8; }
+.sourceChart li i.weekly_activity { background: #34d399; }
 .shopEarn ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 4px 0 0; }
 .shopEarn li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .85rem; }
+.inviteReward { display: grid; gap: 9px; padding: 12px; border: 1px solid #94a3b840; border-radius: 10px; }
+.rewardHeading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rewardHeading span { color: #4f46e5; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.dark .rewardHeading span { color: #c7d2fe; }
+.inviteLinkRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 7px; }
+.inviteLinkRow .settingsInput { min-width: 0; margin: 0; }
+.inviteLinkRow .profileButton { flex: none; min-width: 64px; }
 .shopUpcoming { font-size: .75rem; color: #64748b; white-space: nowrap; }
 .dark .shopUpcoming { color: #94a3b8; }
 .rewardsShopPanel { display: grid; gap: 12px; min-width: 0; }
@@ -1718,7 +1748,12 @@ button.replyQuote { width: 100%; cursor: pointer; }
   .shopGrid { grid-template-columns: minmax(0, 1fr); }
   .pricingGrid { grid-template-columns: minmax(0, 1fr); }
   .shopEarn li { flex-wrap: wrap; gap: 4px; }
+  .inviteLinkRow { grid-template-columns: minmax(0, 1fr) auto; }
+  .inviteLinkRow .profileButton:last-child { grid-column: 1 / -1; }
 }
 @media (min-width: 401px) and (max-width: 680px) {
   .pricingGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .earningsAnalytics { grid-template-columns: minmax(0, 1fr); }
 }

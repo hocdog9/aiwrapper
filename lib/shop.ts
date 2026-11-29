@@ -1,5 +1,6 @@
 /** Cosmetic credits are separate from billing credits / chat request allowances. */
 export type ShopWallet = { balance: number };
+export type ShopCreditEvent = { source: "referral" | "weekly_activity"; amount: number; createdAt: string };
 export const EMPTY_SHOP_WALLET: ShopWallet = { balance: 0 };
 export type ShopItemState = "coming-soon" | "locked" | "available" | "owned";
 export type ShopItem = {
@@ -7,7 +8,7 @@ export type ShopItem = {
   price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal";
   state: ShopItemState;
 };
-// Illustrative catalog and reward amounts only; no earning or redemption is enabled.
+// Catalog prices are illustrative. Reward amounts are centralized for earning flows.
 export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "lavender", name: "Lavender", category: "Accent color", price: 100, preview: "lavender", state: "coming-soon" },
   { id: "mint", name: "Mint", category: "Accent color", price: 100, preview: "mint", state: "coming-soon" },
@@ -17,9 +18,10 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "minimal", name: "Clean lines", category: "Chat style", price: 150, preview: "minimal", state: "coming-soon" },
 ];
 export const SHOP_REWARDS = [
-  { id: "invite", label: "Invite a friend", credits: 100, enabled: false },
+  { id: "invite", label: "Invite a friend", credits: 100, enabled: true },
   { id: "weekly", label: "Use the app on three separate days in a week", credits: 50, enabled: false },
 ] as const;
+export const INVITE_REWARD_CREDITS = SHOP_REWARDS.find(reward => reward.id === "invite")!.credits;
 export const SHOP_STATE_LABELS: Record<ShopItemState, string> = {
   "coming-soon": "Coming soon", locked: "Premium required", available: "Redeem", owned: "Owned",
 };
