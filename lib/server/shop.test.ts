@@ -60,5 +60,6 @@ test("referral awards are atomic, single-use, and reject self referrals", async 
       select claim_shop_referral('${alice}', 'invite_code_1234', 100);`);
     assert.deepEqual((await db.query(`select balance from shop_wallets where user_id = '${alice}'`)).rows, [{ balance: 100 }]);
     assert.equal((await db.query("select * from shop_referrals")).rows.length, 1);
+    assert.deepEqual((await db.query("select source, amount from shop_credit_events")).rows, [{ source: "referral", amount: 100 }]);
   } finally { await db.close(); }
 });

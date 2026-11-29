@@ -16,9 +16,11 @@ function EarningsLineChart({ events }: { events: ShopCreditEvent[] }) {
     byDay.set(day, (byDay.get(day) ?? 0) + event.amount);
   }
   const daily = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
-  let running = 0;
-  const cumulative = daily.map(([day, amount]) => ({ day, value: running += amount }));
-  const total = running;
+  const cumulative = daily.reduce<Array<{ day: string; value: number }>>((result, [day, amount]) => [
+    ...result,
+    { day, value: (result.at(-1)?.value ?? 0) + amount },
+  ], []);
+  const total = cumulative.at(-1)?.value ?? 0;
   const chartPoints = cumulative.length
     ? [{ x: 18, y: 102 }, ...cumulative.map((point, index) => ({
         x: cumulative.length === 1 ? 342 : 18 + (324 * index) / (cumulative.length - 1),
