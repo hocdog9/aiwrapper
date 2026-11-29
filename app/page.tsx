@@ -1605,6 +1605,7 @@ export default function Home() {
                 aria-pressed={isDark} onClick={() => setIsDark(true)}>Dark</button>
             </div>
           </div>
+          <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Rewards</h3>
           {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID].includes(item.id)).map(item => (
             <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
               <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
