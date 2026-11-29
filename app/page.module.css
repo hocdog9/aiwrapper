@@ -1627,6 +1627,27 @@ button.replyQuote { width: 100%; cursor: pointer; }
   margin-top: 0;
 }
 
+.answerActions .compareButton,
+.answerActions .regenerateButton,
+.answerActions .replyAction {
+  border-color: var(--accent-color);
+  background: color-mix(in srgb, var(--accent-color) 9%, transparent);
+  color: var(--accent-color);
+}
+
+.answerActions .replyAction {
+  min-height: 34px;
+  border: 1px solid var(--accent-color);
+  border-radius: 999px;
+  padding: 8px 12px;
+}
+
+.answerActions .compareButton:hover,
+.answerActions .regenerateButton:hover:not(:disabled),
+.answerActions .replyAction:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-color) 18%, transparent);
+}
+
 .compareButton {
   border: 1px solid #d1d5db;
   border-radius: 999px;
@@ -1641,6 +1662,13 @@ button.replyQuote { width: 100%; cursor: pointer; }
 
 .dark .compareButton {
   border-color: rgba(148, 163, 184, .3);
+}
+
+.dark .answerActions .compareButton,
+.dark .answerActions .regenerateButton,
+.dark .answerActions .replyAction {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
 }
 
 .compareButton[aria-expanded="true"]::after {
