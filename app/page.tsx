@@ -1338,16 +1338,8 @@ export default function Home() {
 
       {showSettings && (
         <div className={styles.settingsBackdrop} onMouseDown={() => setShowSettings(false)}>
-          <div className={styles.settingsPanel} role="dialog" aria-modal="true" aria-labelledby="settings-title" onMouseDown={(event) => event.stopPropagation()}>
-            <div className={styles.settingsHeader}>
-              <div>
-                <h2 id="settings-title">{userId ? "Settings" : "Welcome to Merune"}</h2>
-              </div>
-              <button type="button" className={styles.settingsCloseButton} onClick={() => setShowSettings(false)} aria-label="Close settings">
-                ×
-              </button>
-            </div>
-            <SettingsTabs shop={<Shop key={userId ?? "guest"} userId={userId} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch} />}>
+          <div className={styles.settingsPanel} role="dialog" aria-modal="true" aria-label="Settings and shop" onMouseDown={(event) => event.stopPropagation()}>
+            <SettingsTabs onClose={() => setShowSettings(false)} shop={<Shop key={userId ?? "guest"} userId={userId} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch} />}>
             <div className={styles.settingsContent}>
           {usageSummary && userId && (
             <section className={styles.usageCard} aria-label="Your plan">

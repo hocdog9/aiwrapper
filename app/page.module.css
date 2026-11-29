@@ -1577,7 +1577,9 @@ button.replyQuote { width: 100%; cursor: pointer; }
   transform: rotate(45deg);
 }
 
-.settingsTabs { display: flex; gap: 6px; border-bottom: 1px solid #94a3b840; padding: 4px 0 10px; }
+.settingsTabsHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #94a3b840; padding-bottom: 10px; }
+.settingsTabsHeader .settingsCloseButton { flex-shrink: 0; }
+.settingsTabs { display: flex; gap: 6px; }
 .settingsTab { padding: 8px 18px; border: 1px solid transparent; border-radius: 9px; font: inherit; font-size: .9rem; background: transparent; color: inherit; cursor: pointer; }
 .settingsTab[aria-selected="true"] { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
 .dark .settingsTab[aria-selected="true"] { background: #818cf820; border-color: #818cf866; color: #c7d2fe; }
