@@ -1,23 +1,32 @@
 "use client";
 
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId } from "react";
 import styles from "../page.module.css";
 
-export default function SettingsTabs({ children, shop, onClose }: { children: ReactNode; shop: ReactNode; onClose: () => void }) {
-  const [selected, setSelected] = useState(0);
+const TAB_NAMES = ["Settings", "Shop", "Pricing"] as const;
+
+export default function SettingsTabs({ children, shop, pricing, onClose, selected, onSelect }: {
+  children: ReactNode;
+  shop: ReactNode;
+  pricing: ReactNode;
+  onClose: () => void;
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
   const id = useId();
   return <>
     <div className={styles.settingsTabsHeader}>
     <div role="tablist" aria-label="Account sections" className={styles.settingsTabs}>
-      {["Settings", "Shop"].map((name, index) => <button key={name} type="button" role="tab"
+      {TAB_NAMES.map((name, index) => <button key={name} type="button" role="tab"
         id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-selected={selected === index}
-        tabIndex={selected === index ? 0 : -1} className={styles.settingsTab} onClick={() => setSelected(index)}
+        tabIndex={selected === index ? 0 : -1} className={styles.settingsTab} onClick={() => onSelect(index)}
         onKeyDown={event => {
-          const next = event.key === "Home" ? 0 : event.key === "End" ? 1 :
-            ["ArrowLeft", "ArrowRight"].includes(event.key) ? 1 - index : null;
+          const next = event.key === "Home" ? 0 : event.key === "End" ? TAB_NAMES.length - 1 :
+            event.key === "ArrowLeft" ? (index - 1 + TAB_NAMES.length) % TAB_NAMES.length :
+            event.key === "ArrowRight" ? (index + 1) % TAB_NAMES.length : null;
           if (next === null) return;
           event.preventDefault();
-          setSelected(next);
+          onSelect(next);
           document.getElementById(`${id}-tab-${next}`)?.focus();
         }}>{name}</button>)}
     </div>
@@ -25,5 +34,6 @@ export default function SettingsTabs({ children, shop, onClose }: { children: Re
     </div>
     <div role="tabpanel" id={`${id}-panel-0`} aria-labelledby={`${id}-tab-0`} tabIndex={0} hidden={selected !== 0}>{children}</div>
     <div role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} tabIndex={0} hidden={selected !== 1}>{selected === 1 && shop}</div>
+    <div role="tabpanel" id={`${id}-panel-2`} aria-labelledby={`${id}-tab-2`} tabIndex={0} hidden={selected !== 2}>{selected === 2 && pricing}</div>
   </>;
 }

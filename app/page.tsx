@@ -21,6 +21,7 @@ import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
 import Shop from "./components/Shop";
+import Pricing from "./components/Pricing";
 
 const THEME_KEY = "consensus-ai-theme";
 
@@ -416,6 +417,7 @@ export default function Home() {
   const [authError, setAuthError] = useState("");
   const [profileSyncError, setProfileSyncError] = useState("");
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsTab, setSettingsTab] = useState(0);
   const [modelRefresh, setModelRefresh] = useState(0);
   const modelPickerRef = useRef<HTMLDetailsElement | null>(null);
 
@@ -1338,8 +1340,25 @@ export default function Home() {
 
       {showSettings && (
         <div className={styles.settingsBackdrop} onMouseDown={() => setShowSettings(false)}>
-          <div className={styles.settingsPanel} role="dialog" aria-modal="true" aria-label="Settings and shop" onMouseDown={(event) => event.stopPropagation()}>
-            <SettingsTabs onClose={() => setShowSettings(false)} shop={<Shop key={userId ?? "guest"} userId={userId} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch} />}>
+          <div className={styles.settingsPanel} role="dialog" aria-modal="true" aria-label="Settings, shop, and pricing" onMouseDown={(event) => event.stopPropagation()}>
+            <SettingsTabs
+              onClose={() => setShowSettings(false)}
+              selected={settingsTab}
+              onSelect={setSettingsTab}
+              shop={<Shop key={userId ?? "guest"} userId={userId} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch} />}
+              pricing={<Pricing
+                plan={usageSummary?.plan === "premium" ? "premium" : "free"}
+                billingInterval={usageSummary?.billingInterval}
+                subscriptionActive={Boolean(usageSummary && ["active", "trialing"].includes(usageSummary.subscriptionStatus))}
+                billingBusy={billingBusy}
+                hasBillingAccount={Boolean(usageSummary?.hasBillingAccount)}
+                onCheckout={(interval) => {
+                  if (isGuest) setSettingsTab(0);
+                  void startCheckout("premium", interval);
+                }}
+                onManageSubscription={() => void openBillingPortal()}
+              />}
+            >
             <div className={styles.settingsContent}>
           {usageSummary && userId && (
             <section className={styles.usageCard} aria-label="Your plan">
