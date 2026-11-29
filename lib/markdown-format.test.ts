@@ -22,6 +22,13 @@ test("currency amounts remain literal", () => {
   assert.match(html, /\$15 to \$25/);
   assert.doesNotMatch(html, /katex/);
 });
+test("price tiers written directly in prose do not consume the text between them", () => {
+  const html = render("For a $ lunch, try Revolver Pizza. For $$, my pick is Mrakovic Meat & Deli. A $$$ option is nearby.");
+  assert.match(html, /For a \$ lunch/);
+  assert.match(html, /For \$\$, my pick/);
+  assert.match(html, /A \$\$\$ option/);
+  assert.doesNotMatch(html, /katex|math-error/);
+});
 test("equations and code retain their existing meaning", () => {
   assert.match(render("$MR = AR = P$"), /katex/);
   assert.match(render("\\(x^2\\)"), /katex/);

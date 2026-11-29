@@ -30,10 +30,40 @@ create table if not exists public.shop_credit_events (
   primary key (source, source_id)
 );
 
+create table if not exists public.shop_cosmetics (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  item_id text not null check (item_id = 'custom-loader'),
+  image_data_url text not null check (image_data_url like 'data:image/png;base64,%' and octet_length(image_data_url) <= 700000),
+  owned_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, item_id)
+);
+
+create table if not exists public.shop_preferences (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  loading_item_id text check (loading_item_id is null or loading_item_id = 'custom-loader'),
+  accent_color text check (accent_color is null or accent_color ~ '^#[0-9A-Fa-f]{6}$'),
+  updated_at timestamptz not null default now()
+);
+alter table public.shop_preferences add column if not exists accent_color text;
+alter table public.shop_preferences drop constraint if exists shop_preferences_accent_color_check;
+alter table public.shop_preferences add constraint shop_preferences_accent_color_check
+  check (accent_color is null or accent_color ~ '^#[0-9A-Fa-f]{6}$');
+
+create table if not exists public.shop_custom_accents (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  color text not null check (color ~ '^#[0-9A-Fa-f]{6}$'),
+  owned_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 alter table public.shop_wallets enable row level security;
 alter table public.shop_referral_codes enable row level security;
 alter table public.shop_referrals enable row level security;
 alter table public.shop_credit_events enable row level security;
+alter table public.shop_cosmetics enable row level security;
+alter table public.shop_preferences enable row level security;
+alter table public.shop_custom_accents enable row level security;
 drop policy if exists "Users can view their own cosmetic credits" on public.shop_wallets;
 create policy "Users can view their own cosmetic credits" on public.shop_wallets
   for select to authenticated using (auth.uid() = user_id);
@@ -50,6 +80,12 @@ create policy "Users can view their own cosmetic credit events" on public.shop_c
 revoke all on public.shop_credit_events from anon, authenticated;
 grant select on public.shop_credit_events to authenticated;
 grant all on public.shop_credit_events to service_role;
+revoke all on public.shop_cosmetics from public, anon, authenticated;
+revoke all on public.shop_preferences from public, anon, authenticated;
+grant all on public.shop_cosmetics to service_role;
+grant all on public.shop_preferences to service_role;
+revoke all on public.shop_custom_accents from public, anon, authenticated;
+grant all on public.shop_custom_accents to service_role;
 
 -- Preserve analytics for referrals awarded before the event ledger was introduced.
 insert into public.shop_credit_events (source, source_id, user_id, amount, created_at)
@@ -116,6 +152,90 @@ $$;
 
 revoke all on function public.claim_shop_referral(uuid, text, integer) from public, anon, authenticated;
 grant execute on function public.claim_shop_referral(uuid, text, integer) to service_role;
+
+create or replace function public.redeem_custom_loader(
+  p_user_id uuid,
+  p_price integer,
+  p_image_data_url text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_balance integer;
+begin
+  if p_price <= 0 or p_image_data_url not like 'data:image/png;base64,%' or octet_length(p_image_data_url) > 700000 then
+    raise exception 'INVALID_CUSTOM_LOADER';
+  end if;
+
+  if exists(select 1 from public.shop_cosmetics where user_id = p_user_id and item_id = 'custom-loader') then
+    update public.shop_cosmetics
+      set image_data_url = p_image_data_url, updated_at = now()
+      where user_id = p_user_id and item_id = 'custom-loader';
+    return jsonb_build_object('status', 'updated');
+  end if;
+
+  select balance into v_balance from public.shop_wallets where user_id = p_user_id for update;
+  if coalesce(v_balance, 0) < p_price then
+    return jsonb_build_object('status', 'insufficient_credits', 'balance', coalesce(v_balance, 0));
+  end if;
+
+  update public.shop_wallets set balance = balance - p_price, updated_at = now() where user_id = p_user_id;
+  insert into public.shop_cosmetics (user_id, item_id, image_data_url)
+    values (p_user_id, 'custom-loader', p_image_data_url);
+  insert into public.shop_preferences (user_id, loading_item_id)
+    values (p_user_id, 'custom-loader')
+    on conflict (user_id) do update set loading_item_id = excluded.loading_item_id, updated_at = now();
+
+  return jsonb_build_object('status', 'redeemed', 'balance', v_balance - p_price);
+end;
+$$;
+
+revoke all on function public.redeem_custom_loader(uuid, integer, text) from public, anon, authenticated;
+grant execute on function public.redeem_custom_loader(uuid, integer, text) to service_role;
+
+create or replace function public.redeem_custom_accent(
+  p_user_id uuid,
+  p_price integer,
+  p_color text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_balance integer;
+begin
+  if p_price <= 0 or p_color !~ '^#[0-9A-Fa-f]{6}$' then
+    raise exception 'INVALID_CUSTOM_ACCENT';
+  end if;
+
+  if exists(select 1 from public.shop_custom_accents where user_id = p_user_id) then
+    update public.shop_custom_accents set color = upper(p_color), updated_at = now() where user_id = p_user_id;
+    insert into public.shop_preferences (user_id, accent_color)
+      values (p_user_id, upper(p_color))
+      on conflict (user_id) do update set accent_color = excluded.accent_color, updated_at = now();
+    return jsonb_build_object('status', 'updated');
+  end if;
+
+  select balance into v_balance from public.shop_wallets where user_id = p_user_id for update;
+  if coalesce(v_balance, 0) < p_price then
+    return jsonb_build_object('status', 'insufficient_credits', 'balance', coalesce(v_balance, 0));
+  end if;
+
+  update public.shop_wallets set balance = balance - p_price, updated_at = now() where user_id = p_user_id;
+  insert into public.shop_custom_accents (user_id, color) values (p_user_id, upper(p_color));
+  insert into public.shop_preferences (user_id, accent_color)
+    values (p_user_id, upper(p_color))
+    on conflict (user_id) do update set accent_color = excluded.accent_color, updated_at = now();
+
+  return jsonb_build_object('status', 'redeemed', 'balance', v_balance - p_price);
+end;
+$$;
+
+revoke all on function public.redeem_custom_accent(uuid, integer, text) from public, anon, authenticated;
+grant execute on function public.redeem_custom_accent(uuid, integer, text) to service_role;
 
 -- Clients can read only their wallet. Referral creation and awards stay server-authoritative.
 -- An absent wallet row represents a zero balance; reads never create rows.

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
-import { EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
+import { useEffect, useId, useRef, useState } from "react";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
 const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
@@ -61,10 +61,12 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, request, onRequireAccount }: {
-  userId: string | null; premium: boolean; isGuest: boolean;
+export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentColor, request, onRequireAccount, onCosmeticUpdated, onAccentUpdated }: {
+  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentColor: string;
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
+  onCosmeticUpdated: (imageDataUrl: string, balance: number) => void;
+  onAccentUpdated: (color: string, balance: number) => void;
 }) {
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
   const [earnings, setEarnings] = useState<ShopCreditEvent[]>([]);
@@ -72,6 +74,11 @@ export default function Shop({ userId, premium, isGuest, request, onRequireAccou
   const [section, setSection] = useState<"earn" | "shop">("earn");
   const [invite, setInvite] = useState<{ code: string; rewardCredits: number; invitedCount: number; creditsEarned: number } | null>(null);
   const [inviteStatus, setInviteStatus] = useState("");
+  const [loaderStatus, setLoaderStatus] = useState("");
+  const [accentStatus, setAccentStatus] = useState("");
+  const [cosmeticBusy, setCosmeticBusy] = useState(false);
+  const [accentChoice, setAccentChoice] = useState(customAccentColor || "#818CF8");
+  const cosmeticInputRef = useRef<HTMLInputElement | null>(null);
   const tabId = useId();
   useEffect(() => {
     if (!userId) return;
@@ -119,6 +126,34 @@ export default function Shop({ userId, premium, isGuest, request, onRequireAccou
     if (!inviteLink || !navigator.share) return;
     try { await navigator.share({ title: "Try Merune", text: "Compare answers from multiple AI models with Merune.", url: inviteLink }); }
     catch { /* Closing the native share sheet is not an error. */ }
+  }
+  async function redeemCustomLoader(file: File) {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setLoaderStatus("");
+    const form = new FormData(); form.set("file", file);
+    try {
+      const response = await request("/api/shop/cosmetics", { method: "POST", body: form });
+      const payload = await response.json();
+      if (!response.ok || typeof payload.imageDataUrl !== "string") throw new Error(payload.error || "Could not redeem this loading icon.");
+      setWallet({ balance: Number(payload.balance) || 0 });
+      onCosmeticUpdated(payload.imageDataUrl, Number(payload.balance) || 0);
+      setLoaderStatus(payload.status === "updated" ? "Custom loading icon updated." : "Redeemed and equipped. You can change it anytime in Settings.");
+    } catch (redeemError) { setLoaderStatus(redeemError instanceof Error ? redeemError.message : "Could not redeem this loading icon."); }
+    finally { setCosmeticBusy(false); }
+  }
+  async function redeemCustomAccent() {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setAccentStatus("");
+    try {
+      const response = await request("/api/shop/cosmetics/accent", { method: "POST", body: JSON.stringify({ color: accentChoice }) });
+      const payload = await response.json();
+      if (!response.ok || typeof payload.color !== "string") throw new Error(payload.error || "Could not redeem this accent color.");
+      setWallet({ balance: Number(payload.balance) || 0 });
+      setAccentChoice(payload.color);
+      onAccentUpdated(payload.color, Number(payload.balance) || 0);
+      setAccentStatus(payload.status === "updated" ? "Custom accent updated." : "Redeemed and equipped. You can change it anytime in Settings.");
+    } catch (accentError) { setAccentStatus(accentError instanceof Error ? accentError.message : "Could not redeem this accent color."); }
+    finally { setCosmeticBusy(false); }
   }
   return <section className={styles.shop} aria-labelledby="rewards-title">
     <div className={styles.rewardsStickyHeader}>
@@ -172,13 +207,35 @@ export default function Shop({ userId, premium, isGuest, request, onRequireAccou
       <ul>{SHOP_REWARDS.filter(reward => reward.id !== "invite").map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming · +{reward.credits}</span></li>)}</ul>
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
-      <p className={styles.settingsNote}>{premium ? "Included with your Premium plan when it launches: cosmetic redemption." : "Cosmetic redemption with Premium is coming soon."}</p>
-      <p className={styles.settingsNote}>Preview items and prices below are placeholders.</p>
+      <p className={styles.settingsNote}>Redeemed cosmetics appear in Settings, where you can equip or change them.</p>
+      <input ref={cosmeticInputRef} type="file" accept="image/png,.png" hidden onChange={event => {
+        const file = event.target.files?.[0];
+        if (file) void redeemCustomLoader(file);
+        event.target.value = "";
+      }} />
       <div className={styles.shopGrid}>{SHOP_ITEMS.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
         <div className={`${styles.shopPreview} ${styles[item.preview]}`} aria-hidden="true"><i /><i /><i /></div>
         <h4>{item.name}</h4><p className={styles.settingsNote}>{item.category}</p>
         <span className={styles.shopPrice}>{item.price} credits</span>
-        <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>
+        {item.id === CUSTOM_LOADER_ITEM_ID ? <>
+          <p className={styles.settingsNote}>Upload a square PNG, up to 512 × 512 pixels and 500 KB. A transparent background works best.</p>
+          <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (!isGuest && !customLoaderOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
+            onClick={() => isGuest ? onRequireAccount() : cosmeticInputRef.current?.click()}>
+            {cosmeticBusy ? "Uploading…" : isGuest ? "Create an account" : customLoaderOwned ? "Replace PNG" : !premium ? "Premium required" : (wallet?.balance ?? 0) < item.price ? `Need ${item.price} credits` : "Upload PNG and redeem"}
+          </button>
+          {loaderStatus && <p className={styles.settingsNote} role="status">{loaderStatus}</p>}
+        </> : item.id === CUSTOM_ACCENT_ITEM_ID ? <>
+          <p className={styles.settingsNote}>Pick any color. After redeeming, you can edit or switch it off from Settings.</p>
+          <div className={styles.shopAccentPicker}>
+            <input type="color" value={accentChoice} onChange={event => setAccentChoice(event.target.value.toUpperCase())} aria-label="Choose custom accent color" />
+            <code>{accentChoice}</code>
+          </div>
+          <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (!isGuest && !customAccentColor && (!premium || (wallet?.balance ?? 0) < item.price))}
+            onClick={() => isGuest ? onRequireAccount() : void redeemCustomAccent()}>
+            {cosmeticBusy ? "Saving…" : isGuest ? "Create an account" : customAccentColor ? "Update color" : !premium ? "Premium required" : (wallet?.balance ?? 0) < item.price ? `Need ${item.price} credits` : "Redeem color"}
+          </button>
+          {accentStatus && <p className={styles.settingsNote} role="status">{accentStatus}</p>}
+        </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>
     </section>
   </section>;

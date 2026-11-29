@@ -2,12 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET } from "../shop";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET } from "../shop";
 
 test("shop previews remain inactive while invite rewards are enabled", () => {
-  assert.equal(SHOP_ITEMS.length, 6);
-  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 6);
-  assert.ok(SHOP_ITEMS.every(item => item.state === "coming-soon" && item.price > 0));
+  assert.equal(SHOP_ITEMS.length, 8);
+  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 8);
+  assert.ok(SHOP_ITEMS.every(item => item.price > 0));
+  assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_LOADER_ITEM_ID)?.state, "available");
+  assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "invite")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.enabled, false);
   assert.deepEqual(EMPTY_SHOP_WALLET, { balance: 0 });
@@ -61,5 +63,16 @@ test("referral awards are atomic, single-use, and reject self referrals", async 
     assert.deepEqual((await db.query(`select balance from shop_wallets where user_id = '${alice}'`)).rows, [{ balance: 100 }]);
     assert.equal((await db.query("select * from shop_referrals")).rows.length, 1);
     assert.deepEqual((await db.query("select source, amount from shop_credit_events")).rows, [{ source: "referral", amount: 100 }]);
+    await db.exec(`update shop_wallets set balance = 800 where user_id = '${alice}';
+      select redeem_custom_loader('${alice}', 300, 'data:image/png;base64,AAAA');
+      select redeem_custom_loader('${alice}', 300, 'data:image/png;base64,BBBB');
+      select redeem_custom_accent('${alice}', 250, '#123abc');
+      select redeem_custom_accent('${alice}', 250, '#ABCDEF');`);
+    assert.deepEqual((await db.query(`select balance from shop_wallets where user_id = '${alice}'`)).rows, [{ balance: 250 }]);
+    assert.deepEqual((await db.query("select item_id, image_data_url from shop_cosmetics")).rows,
+      [{ item_id: "custom-loader", image_data_url: "data:image/png;base64,BBBB" }]);
+    assert.deepEqual((await db.query("select color from shop_custom_accents")).rows, [{ color: "#ABCDEF" }]);
+    assert.deepEqual((await db.query("select loading_item_id, accent_color from shop_preferences")).rows,
+      [{ loading_item_id: "custom-loader", accent_color: "#ABCDEF" }]);
   } finally { await db.close(); }
 });

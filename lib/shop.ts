@@ -5,9 +5,13 @@ export const EMPTY_SHOP_WALLET: ShopWallet = { balance: 0 };
 export type ShopItemState = "coming-soon" | "locked" | "available" | "owned";
 export type ShopItem = {
   id: string; name: string; category: "Accent color" | "Loading animation" | "Chat style";
-  price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal";
+  price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal" | "customLoader" | "customAccent";
   state: ShopItemState;
 };
+export const CUSTOM_LOADER_ITEM_ID = "custom-loader";
+export const CUSTOM_LOADER_PRICE = 300;
+export const CUSTOM_ACCENT_ITEM_ID = "custom-accent";
+export const CUSTOM_ACCENT_PRICE = 250;
 // Catalog prices are illustrative. Reward amounts are centralized for earning flows.
 export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "lavender", name: "Lavender", category: "Accent color", price: 100, preview: "lavender", state: "coming-soon" },
@@ -16,6 +20,8 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: "constellation", name: "Constellation", category: "Loading animation", price: 200, preview: "constellation", state: "coming-soon" },
   { id: "soft", name: "Soft bubbles", category: "Chat style", price: 150, preview: "soft", state: "coming-soon" },
   { id: "minimal", name: "Clean lines", category: "Chat style", price: 150, preview: "minimal", state: "coming-soon" },
+  { id: CUSTOM_LOADER_ITEM_ID, name: "Custom loading icon", category: "Loading animation", price: CUSTOM_LOADER_PRICE, preview: "customLoader", state: "available" },
+  { id: CUSTOM_ACCENT_ITEM_ID, name: "Custom accent color", category: "Accent color", price: CUSTOM_ACCENT_PRICE, preview: "customAccent", state: "available" },
 ];
 export const SHOP_REWARDS = [
   { id: "invite", label: "Invite a friend", credits: 100, enabled: true },

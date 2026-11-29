@@ -6,6 +6,10 @@ export function normalizeMarkdown(text: string): string {
     return part
       // Restaurant price tiers: ($), ($$), etc. are labels, not math delimiters.
       .replace(/\(\s*(\${1,4})\s*\)/g, (_match, dollars: string) => `(${dollars.replace(/\$/g, "\\$")})`)
+      // The same tiers are often written in prose: "a $ lunch" or "For $$, try…".
+      // A math delimiter normally touches its expression, so only protect a run
+      // that is itself separated from surrounding prose.
+      .replace(/(?<![\S\\$])(\${1,4})(?=\s|[,.;:!?]|$)/g, (_match, dollars: string) => dollars.replace(/\$/g, "\\$"))
       // Currency amounts, but preserve deliberately delimited math such as $5$ or $2x$.
       .replace(/(?<![\\$])\$(\d[\d,]*(?:\.\d+)?)(?=$|[\s,;:!?)]|\.(?:\s|$))/g, "\\$$$1")
       .replace(/\\\[([\s\S]*?)\\\]/g, (_match, math: string) => `$$${math}$$`)

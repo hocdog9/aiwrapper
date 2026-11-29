@@ -17,6 +17,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
+import { CUSTOM_LOADER_ITEM_ID } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -135,7 +136,7 @@ async function authenticatedFetch(path: string, init: RequestInit = {}): Promise
   if (!accessToken) throw new Error("Sign in to continue.");
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   return fetch(path, { ...init, headers });
 }
 
@@ -387,7 +388,86 @@ export default function Home() {
   const [settingsTab, setSettingsTab] = useState(0);
   const [modelRefresh, setModelRefresh] = useState(0);
   const [pendingReferralCode, setPendingReferralCode] = useState(initialReferralCode);
+  const [customLoaderUrl, setCustomLoaderUrl] = useState("");
+  const [equippedLoadingItemId, setEquippedLoadingItemId] = useState<string | null>(null);
+  const [customAccentColor, setCustomAccentColor] = useState("");
+  const [accentDraft, setAccentDraft] = useState("#818CF8");
+  const [equippedAccentColor, setEquippedAccentColor] = useState<string | null>(null);
+  const [cosmeticBusy, setCosmeticBusy] = useState(false);
+  const [cosmeticError, setCosmeticError] = useState("");
+  const cosmeticFileInputRef = useRef<HTMLInputElement | null>(null);
   const modelPickerRef = useRef<HTMLDetailsElement | null>(null);
+
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    void authenticatedFetch("/api/shop/cosmetics", { signal: controller.signal }).then(async response => {
+      const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not load cosmetic settings.");
+      if (!controller.signal.aborted) {
+        setCustomLoaderUrl(payload.customLoader?.imageDataUrl ?? "");
+        setEquippedLoadingItemId(payload.equippedLoadingItemId ?? null);
+        setCustomAccentColor(payload.customAccent?.color ?? "");
+        setAccentDraft(payload.customAccent?.color ?? "#818CF8");
+        setEquippedAccentColor(payload.equippedAccentColor ?? null);
+      }
+    }).catch(error => {
+      if (!controller.signal.aborted) setCosmeticError(error instanceof Error ? error.message : "Could not load cosmetic settings.");
+    });
+    return () => controller.abort();
+  }, [userId]);
+
+  async function uploadCustomLoader(file: File) {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setCosmeticError("");
+    const form = new FormData(); form.set("file", file);
+    try {
+      const response = await authenticatedFetch("/api/shop/cosmetics", { method: "POST", body: form });
+      const payload = await response.json() as { imageDataUrl?: string; equippedLoadingItemId?: string | null; error?: string };
+      if (!response.ok || !payload.imageDataUrl) throw new Error(payload.error ?? "Could not upload the loading icon.");
+      setCustomLoaderUrl(payload.imageDataUrl);
+      setEquippedLoadingItemId(payload.equippedLoadingItemId ?? CUSTOM_LOADER_ITEM_ID);
+    } catch (uploadError) { setCosmeticError(uploadError instanceof Error ? uploadError.message : "Could not upload the loading icon."); }
+    finally { setCosmeticBusy(false); }
+  }
+
+  async function equipLoadingItem(itemId: string | null) {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setCosmeticError("");
+    try {
+      const response = await authenticatedFetch("/api/shop/cosmetics", { method: "PUT", body: JSON.stringify({ loadingItemId: itemId }) });
+      const payload = await response.json() as { equippedLoadingItemId?: string | null; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not change the loading icon.");
+      setEquippedLoadingItemId(payload.equippedLoadingItemId ?? null);
+    } catch (equipError) { setCosmeticError(equipError instanceof Error ? equipError.message : "Could not change the loading icon."); }
+    finally { setCosmeticBusy(false); }
+  }
+
+  async function saveCustomAccent(color: string) {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setCosmeticError("");
+    try {
+      const response = await authenticatedFetch("/api/shop/cosmetics/accent", { method: "POST", body: JSON.stringify({ color }) });
+      const payload = await response.json() as { color?: string; equippedAccentColor?: string | null; error?: string };
+      if (!response.ok || !payload.color) throw new Error(payload.error ?? "Could not save the accent color.");
+      setCustomAccentColor(payload.color);
+      setAccentDraft(payload.color);
+      setEquippedAccentColor(payload.equippedAccentColor ?? payload.color);
+    } catch (accentError) { setCosmeticError(accentError instanceof Error ? accentError.message : "Could not save the accent color."); }
+    finally { setCosmeticBusy(false); }
+  }
+
+  async function equipAccent(color: string | null) {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setCosmeticError("");
+    try {
+      const response = await authenticatedFetch("/api/shop/cosmetics/accent", { method: "PUT", body: JSON.stringify({ color }) });
+      const payload = await response.json() as { equippedAccentColor?: string | null; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not change the accent color.");
+      setEquippedAccentColor(payload.equippedAccentColor ?? null);
+    } catch (accentError) { setCosmeticError(accentError instanceof Error ? accentError.message : "Could not change the accent color."); }
+    finally { setCosmeticBusy(false); }
+  }
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -1165,7 +1245,7 @@ export default function Home() {
   }
 
   return (
-    <main className={`${styles.shell} ${isDark ? styles.dark : styles.light}`}>
+    <main className={`${styles.shell} ${isDark ? styles.dark : styles.light}`} style={equippedAccentColor ? { "--accent-color": equippedAccentColor } as CSSProperties : undefined}>
       <aside className={styles.sidebar}>
         <div className={styles.sidebarTop}>
           <div className={styles.brandWrap}>
@@ -1181,7 +1261,7 @@ export default function Home() {
         <nav className={styles.folderTree} aria-label="Chats and project folders">
           <div className={styles.historyHeader}>
             <p className={styles.mutedLabel}>Projects</p>
-            <button type="button" className={styles.folderAction} title="New project folder" aria-label="New project folder"
+            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} title="New project folder" aria-label="New project folder"
               disabled={!projectReady || projectBusy || isLoading || isReadingFiles} onClick={() => void createProject()}>
               {folderIcon}<span aria-hidden="true">+</span>
             </button>
@@ -1228,7 +1308,7 @@ export default function Home() {
           <div className={`${styles.historyHeader} ${styles.personalChatsHeader} ${dropFolder === "personal" ? styles.folderDrop : ""}`}
             {...folderDropHandlers(null)}>
             <p className={styles.mutedLabel}>Chats</p>
-            <button type="button" className={styles.folderAction} onClick={startNewChat} aria-label="New chat" title="New chat">
+            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} onClick={startNewChat} aria-label="New chat" title="New chat">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
               </svg>
@@ -1256,7 +1336,7 @@ export default function Home() {
           {[{ id: null, name: "Chats" }, ...projects].map(project => <button key={project.id ?? "personal"} type="button" className={styles.folderRow}
             disabled={navigationBusy || !projectReady || (sessions.find(s => s.id === chatMenu)?.project_id ?? null) === project.id}
             onClick={() => moveChat(chatMenu, project.id)}>{folderIcon}<span>{project.name}</span></button>)}
-          <button type="button" className={styles.folderRow} disabled={navigationBusy || !projectReady} onClick={() => void createProject(chatMenu)}>
+          <button type="button" className={`${styles.folderRow} ${styles.addAction}`} disabled={navigationBusy || !projectReady} onClick={() => void createProject(chatMenu)}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             <span>New project…</span>
           </button>
@@ -1280,8 +1360,10 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
-                onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }} />}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={Boolean(customLoaderUrl)} customAccentColor={customAccentColor} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+                onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
+                onCosmeticUpdated={(imageDataUrl) => { setCustomLoaderUrl(imageDataUrl); setEquippedLoadingItemId(CUSTOM_LOADER_ITEM_ID); }}
+                onAccentUpdated={(color) => { setCustomAccentColor(color); setAccentDraft(color); setEquippedAccentColor(color); }} />}
               account={<div className={styles.accountPanel}>
                 <section className={styles.accountSection} aria-labelledby="account-title">
                   <h3 id="account-title" className={styles.settingsSectionLabel}>Account</h3>
@@ -1392,6 +1474,44 @@ export default function Home() {
                 aria-pressed={isDark} onClick={() => setIsDark(true)}>Dark</button>
             </div>
           </div>
+          <div className={styles.loadingCosmeticSetting}>
+            <p className={styles.mutedLabel}>Loading icon</p>
+            <p className={styles.settingsNote}>{customLoaderUrl ? "Choose the standard animation or your redeemed custom PNG." : "Redeem a custom loading icon from Rewards → Shop to use it here."}</p>
+            {customLoaderUrl && <>
+              <div className={styles.customLoaderPreview}><span role="img" aria-label="Your custom loading icon" style={{ backgroundImage: `url(${customLoaderUrl})` }} /></div>
+              <div className={styles.profileActions} role="group" aria-label="Loading icon">
+                <button type="button" className={`${styles.profileButton} ${equippedLoadingItemId === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={equippedLoadingItemId === null} onClick={() => void equipLoadingItem(null)}>Standard</button>
+                <button type="button" className={`${styles.profileButton} ${equippedLoadingItemId === CUSTOM_LOADER_ITEM_ID ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={equippedLoadingItemId === CUSTOM_LOADER_ITEM_ID} onClick={() => void equipLoadingItem(CUSTOM_LOADER_ITEM_ID)}>Custom PNG</button>
+                <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => cosmeticFileInputRef.current?.click()}>Replace PNG</button>
+              </div>
+              <input ref={cosmeticFileInputRef} type="file" accept="image/png,.png" hidden onChange={event => {
+                const file = event.target.files?.[0];
+                if (file) void uploadCustomLoader(file);
+                event.target.value = "";
+              }} />
+              <p className={styles.settingsNote}>Use a square PNG up to 512 × 512 pixels and 500 KB. Transparent backgrounds work best.</p>
+            </>}
+          </div>
+          <div className={styles.loadingCosmeticSetting}>
+            <p className={styles.mutedLabel}>Accent color</p>
+            <p className={styles.settingsNote}>{customAccentColor ? "Choose the standard Merune accent or your redeemed custom color." : "Redeem a custom accent color from Rewards → Shop to use it here."}</p>
+            {customAccentColor && <>
+              <div className={styles.accentEditor}>
+                <input type="color" value={accentDraft} onChange={event => setAccentDraft(event.target.value.toUpperCase())} aria-label="Custom accent color" />
+                <code>{accentDraft}</code>
+                <button type="button" className={styles.profileButton} disabled={cosmeticBusy || accentDraft === customAccentColor} onClick={() => void saveCustomAccent(accentDraft)}>Save color</button>
+              </div>
+              <div className={styles.profileActions} role="group" aria-label="Accent color">
+                <button type="button" className={`${styles.profileButton} ${equippedAccentColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={equippedAccentColor === null} onClick={() => void equipAccent(null)}>Standard</button>
+                <button type="button" className={`${styles.profileButton} ${equippedAccentColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={equippedAccentColor !== null} onClick={() => void equipAccent(customAccentColor)}>Custom color</button>
+              </div>
+            </>}
+          </div>
+          {cosmeticError && <p className={styles.authError} role="alert">{cosmeticError}</p>}
             </div>
           </section>}
             </div>
@@ -1474,10 +1594,12 @@ export default function Home() {
             <div className={styles.loadingRow}>
               <div className={styles.loadingBubble} role="status" aria-live="polite" aria-atomic="true">
                 <div className={styles.loader}>
-                  <span className={styles.loadingGraphic} aria-hidden="true">
-                    {generationDots(generationModelCount).map((dot, index) => <span key={index} className={styles.convergingDot}
-                      style={{ "--dot-x": `${dot.x}px`, "--dot-y": `${dot.y}px` } as CSSProperties} />)}
-                  </span>
+                  {equippedLoadingItemId === CUSTOM_LOADER_ITEM_ID && customLoaderUrl
+                    ? <span className={styles.customLoadingGraphic} aria-hidden="true"><span style={{ backgroundImage: `url(${customLoaderUrl})` }} /></span>
+                    : <span className={styles.loadingGraphic} aria-hidden="true">
+                      {generationDots(generationModelCount).map((dot, index) => <span key={index} className={styles.convergingDot}
+                        style={{ "--dot-x": `${dot.x}px`, "--dot-y": `${dot.y}px` } as CSSProperties} />)}
+                    </span>}
                   <span>{generationLabel(generationPhase)}</span>
                 </div>
               </div>
@@ -1616,7 +1738,7 @@ export default function Home() {
               ))}
             </fieldset>
           </details>
-          {isLoading ? <button type="button" className={styles.submitButton} onClick={() => {
+          {isLoading ? <button type="button" className={`${styles.submitButton} ${styles.stopButton}`} onClick={() => {
             generationController.current?.abort(); generationController.current = null; setIsLoading(false); setError(null);
           }}>Stop</button> : <button type="submit" className={styles.submitButton} disabled={!authChecked || !userId || isLoading || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>
             {!authChecked ? "Getting ready…" : "Send"}
