@@ -1606,11 +1606,11 @@ export default function Home() {
             </div>
           </div>
           {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID].includes(item.id)).map(item => (
-            <div key={item.id} className={styles.loadingCosmeticSetting}>
+            <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
               <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
             </div>
           ))}
-          <div className={styles.loadingCosmeticSetting}>
+          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) ? "" : styles.lockedFeature}`}>
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom loading icon <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) && <>
               <p className={styles.settingsNote}>{customLoaderUrl ? "Select Custom PNG to use it while answers generate, or replace it below." : "Upload a square PNG to activate your custom loading icon."}</p>
@@ -1633,7 +1633,7 @@ export default function Home() {
               <p className={styles.settingsNote}>Use a square PNG up to 512 × 512 pixels and 500 KB. Transparent backgrounds work best.</p>
             </>}
           </div>
-          <div className={styles.loadingCosmeticSetting}>
+          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID) ? "" : styles.lockedFeature}`}>
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom accent color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID) && <>
               <p className={styles.settingsNote}>{equippedAccentColor === null ? customAccentColor ? "Standard accent is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom accent color." : "Custom accent is active. Edit and save it below, or return to Standard."}</p>
@@ -1650,7 +1650,7 @@ export default function Home() {
               </div>}
             </>}
           </div>
-          <div className={styles.loadingCosmeticSetting}>
+          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) ? "" : styles.lockedFeature}`}>
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom text color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) && <>
               <p className={styles.settingsNote}>{equippedBodyTextColor === null ? customTextColor ? "Standard body text is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom body-text color." : "Custom body text is active. Edit and save it below, or return to Standard."}</p>
@@ -1752,17 +1752,17 @@ export default function Home() {
 
           {isLoading && (
             <div className={styles.loadingRow}>
-              <div className={styles.loadingBubble} role="status" aria-live="polite" aria-atomic="true">
-                <div className={styles.loader}>
+                <div className={styles.loader} role="status" aria-live="polite" aria-atomic="true">
                   {equippedLoadingItemId === CUSTOM_LOADER_ITEM_ID && customLoaderUrl
                     ? <span className={styles.customLoadingGraphic} aria-hidden="true"><span style={{ backgroundImage: `url(${customLoaderUrl})` }} /></span>
                     : <span className={styles.loadingGraphic} aria-hidden="true">
-                      {generationDots(generationModelCount).map((dot, index) => <span key={index} className={styles.convergingDot}
-                        style={{ "--dot-x": `${dot.x}px`, "--dot-y": `${dot.y}px` } as CSSProperties} />)}
+                      <span className={styles.loadingRing}>{generationDots(generationModelCount).map((dot, index) => <span key={index} className={styles.convergingDot}
+                        style={{ "--dot-x": `${dot.x}px`, "--dot-y": `${dot.y}px` } as CSSProperties} />)}</span>
+                      <span className={`${styles.loadingRing} ${styles.loadingRingInner}`}>{generationDots(3).map((dot, index) => <span key={index} className={`${styles.convergingDot} ${styles.innerConvergingDot}`}
+                        style={{ "--dot-x": `${dot.x * .52}px`, "--dot-y": `${dot.y * .52}px` } as CSSProperties} />)}</span>
                     </span>}
-                  <span>{generationLabel(generationPhase)}</span>
+                  <span className={styles.visuallyHidden}>{generationLabel(generationPhase)}</span>
                 </div>
-              </div>
             </div>
           )}
 

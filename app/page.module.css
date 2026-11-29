@@ -1262,6 +1262,7 @@ select.settingsInput {
 }
 
 .loadingCosmeticSetting { display: grid; gap: 8px; padding-top: 8px; }
+.lockedFeature { order: 1; }
 .loadingCosmeticSetting .mutedLabel { margin: 0; }
 .featureLockHeading { display: inline-flex; align-items: center; gap: 7px; width: fit-content; }
 .featureLockIcon { flex-shrink: 0; opacity: .72; }
@@ -1320,9 +1321,14 @@ select.settingsInput {
   width: 48px;
   height: 48px;
   flex-shrink: 0;
+}
+.loadingRing {
+  position: absolute;
+  inset: 0;
   transform-origin: center;
   animation: rotateConvergence 2.2s cubic-bezier(.65, 0, .35, 1) infinite;
 }
+.loadingRingInner { animation-direction: reverse; animation-duration: 1.65s; }
 .convergingDot {
   position: absolute;
   top: 21px;
@@ -1335,6 +1341,7 @@ select.settingsInput {
   transform: translate(var(--dot-x), var(--dot-y));
   animation: convergeDots 2.2s ease-in-out infinite;
 }
+.innerConvergingDot { width: 4px; height: 4px; top: 22px; left: 22px; animation-duration: 1.65s; }
 .customLoadingGraphic { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; }
 .customLoadingGraphic span { width: 38px; height: 38px; background-position: center; background-repeat: no-repeat; background-size: contain; animation: customLoaderPulse 1.15s ease-in-out infinite; }
 @keyframes customLoaderPulse {
@@ -1350,7 +1357,7 @@ select.settingsInput {
   42%, 58% { transform: translate(0, 0); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .loadingGraphic { animation: none; }
+  .loadingRing { animation: none; }
   .convergingDot { animation: none; opacity: .85; }
   .customLoadingGraphic span { animation: none; opacity: 1; }
 }
