@@ -1243,6 +1243,26 @@ select.settingsInput {
   color: #d1d5db;
 }
 
+.appearanceSetting {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+.appearanceSetting .mutedLabel {
+  margin: 0;
+}
+
+.selectedPreference {
+  border-color: #818cf8;
+  background: #818cf81a;
+}
+
+.dark .selectedPreference {
+  border-color: #818cf8;
+  background: #818cf826;
+}
+
 /* Direct-child selectors keep nested disclosure arrows independent. */
 .consensusSummary::after,
 .providerCard > summary::after,
@@ -1519,6 +1539,13 @@ select.settingsInput {
 .sidebarIconButton:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
+}
+
+.sidebarFooter {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-start;
+  flex-shrink: 0;
 }
 
 .folderTree { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }

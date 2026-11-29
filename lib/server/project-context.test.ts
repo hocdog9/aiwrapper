@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepareProjectMessages, type ProjectFile } from "../project-context";
+import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "../project-context";
 
 const files: ProjectFile[] = [{ id: "file1", name: "notes.txt", images: [], documents: [{ name: "notes.txt", text: "Project-specific reference" }] }];
 test("separate chats can use the same project file without sharing messages", () => {
@@ -16,6 +16,13 @@ test("personal chats and other projects cannot inherit project files", () => {
   prepareProjectMessages(input, files);
   assert.equal(input[0].content, "Question");
   assert.equal(prepareProjectMessages(input, [])[0].content, "Question");
+});
+test("project context is owned by the chat, not a stale sidebar selection", () => {
+  const projects: Project[] = [{ id: "project-a", name: "A", files }];
+  assert.equal(projectForChat(projects, { project_id: null }), undefined);
+  assert.equal(projectForChat(projects, {}), undefined);
+  assert.equal(projectForChat(projects, { project_id: "missing" }), undefined);
+  assert.equal(projectForChat(projects, { project_id: "project-a" })?.id, "project-a");
 });
 test("shared PDF references and images reach new project chats", () => {
   const image = { dataUrl: "data:image/png;base64,YQ==", mimeType: "image/png" };

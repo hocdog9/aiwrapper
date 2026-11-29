@@ -16,7 +16,7 @@ import { messageDisplay } from "@/lib/message-display";
 import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
-import { prepareProjectMessages, type Project, type ProjectFile } from "@/lib/project-context";
+import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -472,7 +472,9 @@ export default function Home() {
 
   const [lastRequest, setLastRequest] = useState<{ messages: ChatTurn[]; userTurn: ChatTurn; sessionId: string; requestId: string; retryable?: boolean } | null>(null);
   const activeSession = sessions.find((session) => session.id === activeChatId) ?? sessions[0];
-  const activeProject = projects.find(project => project.id === selectedProjectId);
+  // Project context belongs to the chat. A stale folder selection must never
+  // expose shared project files to a personal chat.
+  const activeProject = projectForChat(projects, activeSession);
 
   const chat = activeSession?.chat ?? EMPTY_CHAT;
   const result = activeSession?.result ?? null;
@@ -761,7 +763,7 @@ export default function Home() {
         signal: controller.signal,
         headers: { Accept: "application/x-ndjson" },
         method: "POST",
-        body: JSON.stringify({ messages: prepareProjectMessages(requestMessages, projects.find(project => project.id === sessions.find(session => session.id === sessionId)?.project_id)?.files ?? []), settings: requestSettings, requestId, conversationId: sessionId, retryOf }),
+        body: JSON.stringify({ messages: prepareProjectMessages(requestMessages, projectForChat(projects, sessions.find(session => session.id === sessionId))?.files ?? []), settings: requestSettings, requestId, conversationId: sessionId, retryOf }),
       });
 
       const { payload, ok } = await readGenerationResponse<ResponsePayload & { error?: string }>(response, phase => {
@@ -871,7 +873,7 @@ export default function Home() {
     if ((!trimmed && !pastedImages.length && !attachedDocuments.length) || isLoading || readingFilesRef.current || !activeSession) return;
     try {
       validateAttachments(replyContent, pastedImages, attachedDocuments);
-      prepareProjectMessages([...chat, { role: "user", content: attachmentPrompt(replyContent, attachedDocuments), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) }], activeProject?.files ?? []);
+      prepareProjectMessages([...chat, { role: "user", content: attachmentPrompt(replyContent, attachedDocuments), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) }], projectForChat(projects, activeSession)?.files ?? []);
     }
     catch (error) { setAttachmentError(error instanceof Error ? error.message : "Invalid attachments."); return; }
 
@@ -1017,10 +1019,11 @@ export default function Home() {
   }
 
   function startNewChat() {
-    const newSession = { ...createChatSession(), project_id: selectedProjectId };
+    const newSession = { ...createChatSession(), project_id: null };
     setLastRequest(null);
     setSessions((current) => [newSession, ...current]);
     setActiveChatId(newSession.id);
+    setSelectedProjectId(null);
     setInput("");
     setError(null);
     setStatusText("Ready to compare model responses.");
@@ -1159,9 +1162,10 @@ export default function Home() {
 
     const remaining = sessions.filter((item) => item.id !== session.id);
     if (!remaining.length) {
-      const newSession = { ...createChatSession(), project_id: selectedProjectId };
+      const newSession = { ...createChatSession(), project_id: null };
       setSessions([newSession]);
       setActiveChatId(newSession.id);
+      setSelectedProjectId(null);
     } else {
       setSessions(remaining);
       if (session.id === activeChatId) {
@@ -1238,26 +1242,6 @@ export default function Home() {
               <h1>Merune</h1>
             </div>
           </div>
-          <div className={styles.actionRow}>
-            <button type="button" className={`${styles.newChatButton} ${styles.sidebarIconButton}`} onClick={startNewChat} aria-label="New chat" title="New chat">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
-            <button type="button" className={`${styles.themeButton} ${styles.sidebarIconButton}`} onClick={() => setIsDark((current) => !current)} aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"} title={isDark ? "Switch to light theme" : "Switch to dark theme"}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                {isDark ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></> : <path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z" />}
-              </svg>
-            </button>
-            <button type="button" className={`${styles.themeButton} ${styles.sidebarIconButton}`} onClick={() => {
-              if (!showSettings) setSettingsTab(0);
-              setShowSettings((current) => !current);
-            }} aria-label={showSettings ? "Close settings" : "Settings"} title={showSettings ? "Close settings" : "Settings"} aria-expanded={showSettings}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m9 3-.5 2-2 1L4.5 5.5l-2 3.5L4 10.5v3L2.5 15l2 3.5 2-.5 2 1 .5 2h6l.5-2 2-1 2 .5 2-3.5-1.5-1.5v-3L21.5 9l-2-3.5-2 .5-2-1-.5-2Z" /><circle cx="12" cy="12" r="3" />
-              </svg>
-            </button>
-          </div>
         </div>
         {(error || profileSyncError || guestError) && <div className={styles.sidebarCard} role="alert">
           <p className={styles.mutedLabel}>Error</p>
@@ -1313,9 +1297,24 @@ export default function Home() {
           <div className={`${styles.historyHeader} ${styles.personalChatsHeader} ${dropFolder === "personal" ? styles.folderDrop : ""}`}
             {...folderDropHandlers(null)}>
             <p className={styles.mutedLabel}>Chats</p>
+            <button type="button" className={styles.folderAction} onClick={startNewChat} aria-label="New chat" title="New chat">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
           </div>
           {sessions.filter(session => !session.project_id).map(renderChat)}
         </nav>
+        <div className={styles.sidebarFooter}>
+          <button type="button" className={`${styles.themeButton} ${styles.sidebarIconButton}`} onClick={() => {
+            if (!showSettings) setSettingsTab(0);
+            setShowSettings((current) => !current);
+          }} aria-label={showSettings ? "Close settings" : "Settings"} title={showSettings ? "Close settings" : "Settings"} aria-expanded={showSettings}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m9 3-.5 2-2 1L4.5 5.5l-2 3.5L4 10.5v3L2.5 15l2 3.5 2-.5 2 1 .5 2h6l.5-2 2-1 2 .5 2-3.5-1.5-1.5v-3L21.5 9l-2-3.5-2 .5-2-1-.5-2Z" /><circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
       </aside>
 
       {chatMenu && <div className={styles.chatMenuBackdrop} onClick={() => setChatMenu(null)} onKeyDown={event => {
@@ -1492,6 +1491,15 @@ export default function Home() {
             />
             Open consensus dropdowns by default
           </label>
+          <div className={styles.appearanceSetting}>
+            <p className={styles.mutedLabel}>Appearance</p>
+            <div className={styles.profileActions} role="group" aria-label="Color theme">
+              <button type="button" className={`${styles.profileButton} ${!isDark ? styles.selectedPreference : ""}`}
+                aria-pressed={!isDark} onClick={() => setIsDark(false)}>Light</button>
+              <button type="button" className={`${styles.profileButton} ${isDark ? styles.selectedPreference : ""}`}
+                aria-pressed={isDark} onClick={() => setIsDark(true)}>Dark</button>
+            </div>
+          </div>
 
             </div>
           </section>}

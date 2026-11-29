@@ -6,6 +6,12 @@ export type ProjectFile = { id: string; name: string; images: AttachedImage[]; d
 export type Project = { id: string; name: string; files: ProjectFile[] };
 type Turn = { role: string; content: string; images?: AttachedImage[]; image?: AttachedImage; referenceDocuments?: PdfReference[] };
 
+export function projectForChat(projects: Project[], chat: { project_id?: string | null } | null | undefined) {
+  const projectId = chat?.project_id ?? null;
+  if (!projectId) return undefined;
+  return projects.find((project) => project.id === projectId);
+}
+
 export function prepareProjectMessages(messages: Turn[], files: ProjectFile[] = []) {
   if (!files.length) return prepareChatMessages(messages);
   const latest = messages.at(-1);
