@@ -98,6 +98,8 @@ type UsageSummary = {
   questionsAsked?: number | null;
   usageHistory?: Array<{ date: string; count: number }>;
   usageHistoryAvailable?: boolean;
+  currentStreak?: number | null;
+  longestStreak?: number | null;
 };
 
 type ProviderSettings = {
@@ -643,7 +645,8 @@ export default function Home() {
       const settingsRecord = remoteSettings[0];
       setSettingsRecordId(settingsRecord?.id ?? crypto.randomUUID());
       setSettings(settingsRecord ? normalizeSettings(settingsRecord.settings) : defaultSettings);
-      const usageResponse = await authenticatedFetch("/api/usage");
+      const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const usageResponse = await authenticatedFetch(`/api/usage?timeZone=${encodeURIComponent(browserTimeZone)}`);
       if (usageResponse.ok) {
         const usagePayload = await usageResponse.json() as UsageSummary;
         setUsageSummary(usagePayload);
@@ -1456,6 +1459,8 @@ export default function Home() {
                   questionsAsked={usageSummary.questionsAsked ?? null}
                   history={usageSummary.usageHistory ?? []}
                   historyAvailable={usageSummary.usageHistoryAvailable !== false}
+                  currentStreak={usageSummary.currentStreak ?? null}
+                  longestStreak={usageSummary.longestStreak ?? null}
                 />}
 
                 <Pricing

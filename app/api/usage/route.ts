@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateRequest } from "@/lib/server/auth";
+import { calculateUsageStreak, dateKeyInTimeZone } from "@/lib/usage-streak";
 
 export async function GET(request: NextRequest) {
   const context = await authenticateRequest(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   if (!context.adminClient) return NextResponse.json({ error: "Billing storage unavailable." }, { status: 503 });
+  const requestedTimeZone = request.nextUrl.searchParams.get("timeZone") || "UTC";
+  let timeZone = requestedTimeZone;
+  try { new Intl.DateTimeFormat("en-CA", { timeZone }).format(); }
+  catch { timeZone = "UTC"; }
   const { error: refreshError } = await context.adminClient.rpc("refresh_billing_allowance", { p_user_id: context.user.id });
   if (refreshError) return NextResponse.json({ error: "Apply the annual billing migration to enable monthly allowances." }, { status: 503 });
   const { data, error } = await context.userClient.from("user_billing")
@@ -13,18 +18,28 @@ export async function GET(request: NextRequest) {
   if (error || !data) return NextResponse.json({ error: "Usage account unavailable. Apply the billing database migration." }, { status: 503 });
   const { data: topups, error: topupError } = await context.userClient.from("billing_topups").select("credits")
     .eq("user_id", context.user.id).gt("expires_at", new Date().toISOString());
-  const { data: requests, error: historyError } = await context.adminClient.from("consensus_requests")
-    .select("created_at, status")
-    .eq("user_id", context.user.id)
-    .gte("created_at", data.current_period_start)
-    .neq("status", "processing")
-    .order("created_at", { ascending: true })
-    .range(0, 1999);
+  const requests: Array<{ created_at: string }> = [];
+  let historyError = null as { message: string } | null;
+  for (let offset = 0; ; offset += 1000) {
+    const page = await context.adminClient.from("consensus_requests")
+      .select("created_at")
+      .eq("user_id", context.user.id)
+      .neq("status", "processing")
+      .order("created_at", { ascending: true })
+      .range(offset, offset + 999);
+    if (page.error) { historyError = page.error; break; }
+    requests.push(...(page.data ?? []));
+    if ((page.data?.length ?? 0) < 1000) break;
+  }
+  const periodStart = new Date(data.current_period_start).getTime();
+  const periodRequests = requests.filter(row => new Date(row.created_at).getTime() >= periodStart);
   const dailyUsage = new Map<string, number>();
-  for (const requestRow of requests ?? []) {
-    const date = new Date(requestRow.created_at).toISOString().slice(0, 10);
+  for (const requestRow of periodRequests) {
+    const date = dateKeyInTimeZone(new Date(requestRow.created_at), timeZone);
     dailyUsage.set(date, (dailyUsage.get(date) ?? 0) + 1);
   }
+  const activityDates = requests.map(row => dateKeyInTimeZone(new Date(row.created_at), timeZone));
+  const streak = calculateUsageStreak(activityDates, dateKeyInTimeZone(new Date(), timeZone));
   const included = data.included_credits + (topups ?? []).reduce((sum, row) => sum + row.credits, 0);
   return NextResponse.json({
     plan: data.plan_id,
@@ -39,8 +54,10 @@ export async function GET(request: NextRequest) {
     includedCredits: included,
     creditsUsed: data.credits_used,
     creditsRemaining: Math.max(0, included - data.credits_used),
-    questionsAsked: historyError ? null : (requests?.length ?? 0),
+    questionsAsked: historyError ? null : periodRequests.length,
     usageHistory: historyError ? [] : [...dailyUsage].map(([date, count]) => ({ date, count })),
     usageHistoryAvailable: !historyError,
+    currentStreak: historyError ? null : streak.current,
+    longestStreak: historyError ? null : streak.longest,
   });
 }

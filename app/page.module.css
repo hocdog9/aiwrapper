@@ -1859,6 +1859,14 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .accountAnalyticsHeading > strong span { color: inherit; font-size: .7rem; font-weight: 500; opacity: .72; }
 .accountUsageChart { min-width: 0; padding: 8px 10px 6px; border-radius: 10px; background: #94a3b80a; }
 .accountUsageChart svg { display: block; width: 100%; height: 112px; overflow: visible; }
+.streakMetrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.streakMetrics > div { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid #94a3b830; border-radius: 10px; background: #94a3b80a; }
+.streakMetrics span { color: #64748b; font-size: .7rem; }
+.dark .streakMetrics span { color: #94a3b8; }
+.streakMetrics strong { color: var(--accent-color); font-size: 1.15rem; }
+.streakMetrics strong small { font-size: .66rem; font-weight: 500; opacity: .75; }
+.streakMetrics p { margin: 0; color: #64748b; font-size: .68rem; }
+.dark .streakMetrics p { color: #94a3b8; }
 .spendComparison { display: grid; gap: 9px; padding-top: 12px; border-top: 1px solid #94a3b840; }
 .comparisonHeadline, .meruneComparison { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .comparisonHeadline span, .meruneComparison span { font-size: .78rem; }
@@ -1876,6 +1884,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
   .inviteLinkRow { grid-template-columns: minmax(0, 1fr) auto; }
   .inviteLinkRow .profileButton:last-child { grid-column: 1 / -1; }
   .accountAnalyticsHeading, .comparisonHeadline, .meruneComparison { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .streakMetrics { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 401px) and (max-width: 680px) {
   .pricingGrid { grid-template-columns: minmax(0, 1fr); }

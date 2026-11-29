@@ -35,11 +35,13 @@ function UsageChart({ history, periodStart }: { history: UsagePoint[]; periodSta
   </div>;
 }
 
-export default function AccountUsage({ periodStart, questionsAsked, history, historyAvailable }: {
+export default function AccountUsage({ periodStart, questionsAsked, history, historyAvailable, currentStreak, longestStreak }: {
   periodStart: string;
   questionsAsked: number | null;
   history: UsagePoint[];
   historyAvailable: boolean;
+  currentStreak: number | null;
+  longestStreak: number | null;
 }) {
   return <section className={styles.accountAnalytics} aria-labelledby="account-usage-title">
     <div className={styles.accountAnalyticsHeading}>
@@ -47,6 +49,10 @@ export default function AccountUsage({ periodStart, questionsAsked, history, his
       <strong>{questionsAsked ?? "—"}<span> questions</span></strong>
     </div>
     {historyAvailable ? <UsageChart history={history} periodStart={periodStart} /> : <p className={styles.settingsNote}>Usage history is temporarily unavailable.</p>}
+    <div className={styles.streakMetrics} aria-label="Usage streaks">
+      <div><span>Current streak</span><strong>{currentStreak ?? "—"}<small> days</small></strong><p>Consecutive days used</p></div>
+      <div><span>Longest streak</span><strong>{longestStreak ?? "—"}<small> days</small></strong><p>Personal best so far</p></div>
+    </div>
     <div className={styles.spendComparison}>
       <div className={styles.comparisonHeadline}><span>Three separate AI subscriptions</span><strong>US${PROVIDER_SUBSCRIPTIONS_TOTAL_USD.toFixed(2)} / month</strong></div>
       <ul>{PROVIDER_SUBSCRIPTIONS.map(subscription => <li key={subscription.name}>
