@@ -1253,30 +1253,6 @@ select.settingsInput {
   margin: 0;
 }
 
-.profileIconActions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 4px;
-}
-
-.profileIconActions .folderAction:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
-
-.displayPreferences {
-  display: grid;
-  gap: 10px;
-  margin-top: 6px;
-  padding-top: 16px;
-  border-top: 1px solid #94a3b840;
-}
-
-.displayPreferences .settingsSectionLabel {
-  margin-bottom: 0;
-}
-
 .selectedPreference {
   border-color: #818cf8;
   background: #818cf81a;

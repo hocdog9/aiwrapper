@@ -104,15 +104,9 @@ type AppSettings = Record<ProviderName, ProviderSettings> & {
   economyDefaultsApplied?: boolean;
 };
 
-type SettingsProfile = {
-  id: string;
-  name: string;
-  settings: AppSettings;
-};
-
 const CHAT_HISTORY_KEY = "consensus-ai-chat-history";
-const SETTINGS_KEY = "consensus-ai-settings";
-const PROFILES_KEY = "consensus-ai-profiles";
+const LEGACY_SETTINGS_KEY = "consensus-ai-settings";
+const LEGACY_PROFILES_KEY = "consensus-ai-profiles";
 const EMPTY_CHAT: ChatTurn[] = [];
 
 let guestSessionPromise: ReturnType<typeof supabase.auth.signInAnonymously> | null = null;
@@ -187,10 +181,6 @@ function createChatSession(): ChatSession {
   };
 }
 
-function createSettingsProfile(name: string, settings: AppSettings = defaultSettings): SettingsProfile {
-  return { id: crypto.randomUUID(), name, settings };
-}
-
 function normalizeSettings(settings: Partial<AppSettings>): AppSettings {
   const stored = settings as Partial<AppSettings> & Record<ProviderName, { enabled?: boolean; model?: string; apiKey?: string }>;
   return {
@@ -212,33 +202,6 @@ function normalizeSettings(settings: Partial<AppSettings>): AppSettings {
     consensusDropdownDefaultOpen: settings.consensusDropdownDefaultOpen === true,
     economyDefaultsApplied: settings.economyDefaultsApplied === true,
   };
-}
-
-function ensureUniqueProfileNames(profiles: SettingsProfile[]): SettingsProfile[] {
-  const usedNames = new Set<string>();
-  return profiles.map((profile) => {
-    const baseName = profile.name.trim() || "Profile";
-    let name = baseName;
-    let suffix = 2;
-    while (usedNames.has(name.toLocaleLowerCase())) {
-      name = `${baseName} (${suffix})`;
-      suffix += 1;
-    }
-    usedNames.add(name.toLocaleLowerCase());
-    return { ...profile, name };
-  });
-}
-
-function getUniqueProfileName(name: string, profiles: SettingsProfile[]): string {
-  const baseName = name.trim() || "New profile";
-  const usedNames = new Set(profiles.map((profile) => profile.name.trim().toLocaleLowerCase()));
-  let uniqueName = baseName;
-  let suffix = 2;
-  while (usedNames.has(uniqueName.toLocaleLowerCase())) {
-    uniqueName = `${baseName} (${suffix})`;
-    suffix += 1;
-  }
-  return uniqueName;
 }
 
 function getEnabledProviderLabel(settings: AppSettings): string {
@@ -400,11 +363,8 @@ export default function Home() {
   const [authNotice, setAuthNotice] = useState("");
   const [modelCatalog, setModelCatalog] = useState<ModelCatalog>(fallbackModels);
   const [modelDiscoveryErrors, setModelDiscoveryErrors] = useState<Partial<Record<ProviderName, string>>>({});
-  const [profiles, setProfiles] = useState<SettingsProfile[]>([]);
-  const [activeProfileId, setActiveProfileId] = useState("");
-  const [profileName, setProfileName] = useState("Default");
-  const [profileNameError, setProfileNameError] = useState("");
-  const [profilesLoaded, setProfilesLoaded] = useState(false);
+  const [settingsRecordId, setSettingsRecordId] = useState("");
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [isGuest, setIsGuest] = useState(true);
   const [showAccountForm, setShowAccountForm] = useState(false);
   const [guestError, setGuestError] = useState("");
@@ -495,15 +455,12 @@ export default function Home() {
       const { data } = await supabase.auth.getUser();
       if (!active) return;
       if (!data.user) {
-        window.localStorage.removeItem(PROFILES_KEY);
-        window.localStorage.removeItem(SETTINGS_KEY);
+        window.localStorage.removeItem(LEGACY_PROFILES_KEY);
+        window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
         window.localStorage.removeItem(CHAT_HISTORY_KEY);
-        const defaultProfile = createSettingsProfile("Default");
-        setProfiles([defaultProfile]);
-        setActiveProfileId(defaultProfile.id);
-        setProfileName(defaultProfile.name);
-        setSettings(defaultProfile.settings);
-        setProfilesLoaded(true);
+        setSettings(defaultSettings);
+        setSettingsRecordId("");
+        setSettingsLoaded(true);
         const firstSession = createChatSession();
         setSessions([firstSession]);
         setActiveChatId(firstSession.id);
@@ -517,34 +474,21 @@ export default function Home() {
       setIsGuest(data.user.is_anonymous === true);
       setUserEmail(data.user.is_anonymous ? "" : data.user.email ?? "");
       setUserId(data.user.id);
-      let remoteProfiles: SettingsProfile[] = [];
+      let remoteSettings: Array<{ id: string; settings: Partial<AppSettings> }> = [];
       try {
         const profileResponse = await authenticatedFetch("/api/settings/profiles");
-        const profilePayload = await profileResponse.json() as { profiles?: SettingsProfile[]; error?: string };
-        if (!profileResponse.ok) throw new Error(profilePayload.error ?? "Could not load profiles.");
-        remoteProfiles = profilePayload.profiles ?? [];
+        const profilePayload = await profileResponse.json() as { profiles?: Array<{ id: string; settings: Partial<AppSettings> }>; error?: string };
+        if (!profileResponse.ok) throw new Error(profilePayload.error ?? "Could not load settings.");
+        remoteSettings = profilePayload.profiles ?? [];
       } catch (loadError) {
-        setProfileSyncError(loadError instanceof Error ? loadError.message : "Profile storage error.");
-        setProfilesLoaded(true);
+        setProfileSyncError(loadError instanceof Error ? loadError.message : "Settings storage error.");
+        setSettingsLoaded(true);
         setAuthChecked(true);
         return;
       }
-      if (remoteProfiles?.length) {
-        const nextProfiles = ensureUniqueProfileNames((remoteProfiles as SettingsProfile[]).map((profile) => ({
-          ...profile,
-          settings: normalizeSettings(profile.settings),
-        })));
-        setProfiles(nextProfiles);
-        setActiveProfileId(nextProfiles[0].id);
-        setProfileName(nextProfiles[0].name);
-        setSettings(nextProfiles[0].settings);
-      } else {
-        const defaultProfile = createSettingsProfile("Default");
-        setProfiles([defaultProfile]);
-        setActiveProfileId(defaultProfile.id);
-        setProfileName(defaultProfile.name);
-        setSettings(defaultProfile.settings);
-      }
+      const settingsRecord = remoteSettings[0];
+      setSettingsRecordId(settingsRecord?.id ?? crypto.randomUUID());
+      setSettings(settingsRecord ? normalizeSettings(settingsRecord.settings) : defaultSettings);
       const usageResponse = await authenticatedFetch("/api/usage");
       if (usageResponse.ok) {
         const usagePayload = await usageResponse.json() as UsageSummary;
@@ -576,7 +520,7 @@ export default function Home() {
         setActiveChatId(firstSession.id);
         setSelectedProjectId(null);
       }
-      setProfilesLoaded(true);
+      setSettingsLoaded(true);
       setAuthChecked(true);
     }
     loadAccount();
@@ -600,31 +544,27 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!profilesLoaded || !authChecked) return;
+    if (!settingsLoaded || !authChecked) return;
     if (!userId) {
-      window.localStorage.removeItem(PROFILES_KEY);
-      window.localStorage.removeItem(SETTINGS_KEY);
+      window.localStorage.removeItem(LEGACY_PROFILES_KEY);
+      window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
       return;
     }
-    const updatedProfiles = profiles.map((profile) => profile.id === activeProfileId
-      ? { ...profile, name: profileName, settings }
-      : profile);
-    window.localStorage.setItem(PROFILES_KEY, JSON.stringify(updatedProfiles));
-    if (activeProfileId) {
+    window.localStorage.removeItem(LEGACY_PROFILES_KEY);
+    if (settingsRecordId) {
       authenticatedFetch("/api/settings/profiles", {
         method: "PUT",
-        body: JSON.stringify({ id: activeProfileId, name: profileName, settings }),
+        body: JSON.stringify({ id: settingsRecordId, name: "Settings", settings }),
       }).then(async (response) => {
         if (!response.ok) {
           const payload = await response.json() as { error?: string };
-          setProfileSyncError(payload.error ?? "Profile save error.");
+          setProfileSyncError(payload.error ?? "Settings save error.");
         } else {
           setProfileSyncError("");
-          if (JSON.stringify(updatedProfiles) !== JSON.stringify(profiles)) setProfiles(updatedProfiles);
         }
-      }).catch(() => setProfileSyncError("Profile save error. Check your connection."));
+      }).catch(() => setProfileSyncError("Settings save error. Check your connection."));
     }
-  }, [settings, profileName, activeProfileId, profilesLoaded, profiles, userId, authChecked]);
+  }, [settings, settingsRecordId, settingsLoaded, userId, authChecked]);
 
   useEffect(() => {
     if (authChecked && userId && sessions.length) {
@@ -1035,22 +975,6 @@ export default function Home() {
     setSessions((current) => current.map((item) => item.id === session.id ? { ...item, title: nextTitle.trim().slice(0, 60) } : item));
   }
 
-  function switchProfile(profile: SettingsProfile) {
-    setActiveProfileId(profile.id);
-    setProfileName(profile.name);
-    setSettings(profile.settings);
-    setProfileNameError("");
-  }
-
-  function saveNewProfile() {
-    const name = getUniqueProfileName(profileName, profiles);
-    const profile = createSettingsProfile(name, settings);
-    setProfiles((current) => ensureUniqueProfileNames([...current, profile]));
-    setActiveProfileId(profile.id);
-    setProfileName(name);
-    setProfileNameError("");
-  }
-
   async function startCheckout(purchase: "premium" | "topup" = "premium", interval: BillingInterval = "month") {
     if (isGuest) { setShowAccountForm(true); setAuthMode("signup"); setShowSettings(true); return; }
     if (billingBusy) return;
@@ -1087,29 +1011,6 @@ export default function Home() {
     }
   }
 
-  function deleteProfile() {
-    if (profiles.length <= 1) return;
-    const profile = profiles.find((item) => item.id === activeProfileId);
-    if (!profile || !window.confirm(`Delete profile "${profile.name}"?`)) return;
-    const remaining = profiles.filter((item) => item.id !== activeProfileId);
-    const nextProfile = remaining[0];
-    setProfiles(remaining);
-    setActiveProfileId(nextProfile.id);
-    setProfileName(nextProfile.name);
-    setSettings(nextProfile.settings);
-    if (userEmail) {
-      authenticatedFetch("/api/settings/profiles", {
-        method: "DELETE",
-        body: JSON.stringify({ id: activeProfileId }),
-      }).then(async (response) => {
-        if (!response.ok) {
-          const payload = await response.json() as { error?: string };
-          setProfileSyncError(payload.error ?? "Profile delete error.");
-        }
-      }).catch(() => setProfileSyncError("Profile delete error. Check your connection."));
-    }
-  }
-
   async function handleAuth(event: FormEvent) {
     event.preventDefault();
     if (authBusy) return;
@@ -1135,13 +1036,10 @@ export default function Home() {
 
   async function signOut() {
     await supabase.auth.signOut();
-    const signedOutProfile = createSettingsProfile("Default");
-    window.localStorage.removeItem(PROFILES_KEY);
-    window.localStorage.removeItem(SETTINGS_KEY);
-    setProfiles([signedOutProfile]);
-    setActiveProfileId(signedOutProfile.id);
-    setProfileName(signedOutProfile.name);
-    setSettings(signedOutProfile.settings);
+    window.localStorage.removeItem(LEGACY_PROFILES_KEY);
+    window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
+    setSettings(defaultSettings);
+    setSettingsRecordId("");
     setUsageSummary(null);
     setProfileSyncError("");
     window.localStorage.removeItem(CHAT_HISTORY_KEY);
@@ -1437,55 +1335,9 @@ export default function Home() {
             );
           })}
           </section>}
-          {userId && <section className={styles.advancedSettings} aria-labelledby="profiles-title">
-            <h3 id="profiles-title" className={styles.settingsSectionLabel}>Profiles</h3>
+          {userId && <section className={styles.advancedSettings} aria-labelledby="display-preferences-title">
+            <h3 id="display-preferences-title" className={styles.settingsSectionLabel}>Display preferences</h3>
             <div className={styles.settingsContent}>
-            <div className={styles.historyHeader}>
-              <p className={styles.mutedLabel}>Profile</p>
-            </div>
-          <span className={styles.selectWrap}>
-          <select
-            className={styles.settingsInput}
-            value={activeProfileId}
-            onChange={(event) => {
-              const profile = profiles.find((item) => item.id === event.target.value);
-              if (profile) switchProfile(profile);
-            }}
-            aria-label="Settings profile"
-          >
-            {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-          </select>
-          </span>
-          <input
-            className={styles.settingsInput}
-            value={profileName}
-            onChange={(event) => {
-              const nextName = event.target.value;
-              const isDuplicate = profiles.some((profile) => (
-                profile.id !== activeProfileId
-                && profile.name.trim().toLocaleLowerCase() === nextName.trim().toLocaleLowerCase()
-              ));
-              if (isDuplicate) {
-                setProfileNameError("A profile with that name already exists.");
-                return;
-              }
-              setProfileNameError("");
-              setProfileName(nextName);
-            }}
-            placeholder="Profile name"
-            aria-label="Profile name"
-          />
-          {profileNameError && <p className={styles.authError}>{profileNameError}</p>}
-          <div className={styles.profileIconActions} aria-label="Profile actions">
-            <button type="button" className={styles.folderAction} onClick={saveNewProfile} aria-label="Save as new profile" title="Save as new profile">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
-            <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} onClick={deleteProfile} disabled={profiles.length <= 1} aria-label="Delete profile" title="Delete profile"><TrashIcon /></button>
-          </div>
-          <div className={styles.displayPreferences} aria-labelledby="display-preferences-title">
-          <h3 id="display-preferences-title" className={styles.settingsSectionLabel}>Display preferences</h3>
           <label className={styles.providerCheck}>
             <input
               type="checkbox"
@@ -1506,8 +1358,6 @@ export default function Home() {
                 aria-pressed={isDark} onClick={() => setIsDark(true)}>Dark</button>
             </div>
           </div>
-          </div>
-
             </div>
           </section>}
             </div>
