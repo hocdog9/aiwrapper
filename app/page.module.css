@@ -1741,7 +1741,8 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .shopCard { display: flex; flex-direction: column; min-width: 0; gap: 7px; padding: 12px; border: 1px solid #94a3b840; border-radius: 12px; }
 .shopCard h4 { font-size: .9rem; overflow-wrap: anywhere; }
-.shopCard .profileButton { width: 100%; margin-top: auto; }
+.shopCard .profileButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: 0 0 42px; width: 100%; min-height: 42px; max-height: 42px; margin-top: auto; }
+.shopCard .profileButton svg { flex-shrink: 0; }
 .shopCard .profileButton:disabled { cursor: not-allowed; }
 .purchaseButton { border-color: #16a34a; background: #16a34a; color: #fff; font-weight: 650; }
 .purchaseButton:hover:not(:disabled) { border-color: #15803d; background: #15803d; color: #fff; }
@@ -1773,7 +1774,8 @@ button.replyQuote { width: 100%; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .confettiBurst i { animation: none; transform: rotate(var(--confetti-angle)) translateY(-36px); opacity: .9; }
 }
-.shopPrice { font-size: .8rem; margin-bottom: 4px; }
+.shopPrice { display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; margin-bottom: 4px; }
+.shopPrice svg { flex-shrink: 0; color: var(--accent-color); }
 .shopPreview { height: 68px; display: flex; gap: 8px; align-items: center; justify-content: center; border-radius: 8px; background: #94a3b812; color: var(--accent-color); overflow: hidden; }
 .lavender i, .mint i { width: 20px; height: 20px; border-radius: 50%; background: #a78bfa; }
 .mint i { background: #6ee7b7; }
@@ -1812,12 +1814,30 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .accountPanel { display: grid; gap: 16px; min-width: 0; }
 .accountSection { display: grid; gap: 10px; min-width: 0; }
 .accountSection h3, .accountSection p { margin: 0; }
+.accountAnalytics { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid #94a3b840; border-radius: 12px; }
+.accountAnalyticsHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.accountAnalyticsHeading h3, .accountAnalyticsHeading p { margin: 0; }
+.accountAnalyticsHeading > strong { color: var(--accent-color); font-size: 1.25rem; white-space: nowrap; }
+.accountAnalyticsHeading > strong span { color: inherit; font-size: .7rem; font-weight: 500; opacity: .72; }
+.accountUsageChart { min-width: 0; padding: 8px 10px 6px; border-radius: 10px; background: #94a3b80a; }
+.accountUsageChart svg { display: block; width: 100%; height: 112px; overflow: visible; }
+.spendComparison { display: grid; gap: 9px; padding-top: 12px; border-top: 1px solid #94a3b840; }
+.comparisonHeadline, .meruneComparison { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.comparisonHeadline span, .meruneComparison span { font-size: .78rem; }
+.comparisonHeadline strong, .meruneComparison strong { font-size: .86rem; white-space: nowrap; }
+.spendComparison ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.spendComparison li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; color: #64748b; font-size: .72rem; }
+.dark .spendComparison li { color: #94a3b8; }
+.spendComparison a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.meruneComparison { padding: 9px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent-color) 10%, transparent); }
+.meruneComparison strong { color: var(--accent-color); }
 @media (max-width: 400px) {
   .shopGrid { grid-template-columns: minmax(0, 1fr); }
   .pricingGrid { grid-template-columns: minmax(0, 1fr); }
   .shopEarn li { flex-wrap: wrap; gap: 4px; }
   .inviteLinkRow { grid-template-columns: minmax(0, 1fr) auto; }
   .inviteLinkRow .profileButton:last-child { grid-column: 1 / -1; }
+  .accountAnalyticsHeading, .comparisonHeadline, .meruneComparison { align-items: flex-start; flex-direction: column; gap: 4px; }
 }
 @media (min-width: 401px) and (max-width: 680px) {
   .pricingGrid { grid-template-columns: minmax(0, 1fr); }

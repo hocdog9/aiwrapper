@@ -9,6 +9,12 @@ const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
   weekly_activity: "Weekly activity",
 };
 
+function CreditIcon({ size = 16 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" /><path d="m12 6 4 6-4 6-4-6Z" />
+  </svg>;
+}
+
 function EarningsLineChart({ events }: { events: ShopCreditEvent[] }) {
   const byDay = new Map<string, number>();
   for (const event of events) {
@@ -182,7 +188,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
       <div className={styles.shopHeading}>
         <h3 id="rewards-title" className={styles.settingsSectionLabel}>Rewards</h3>
         <div className={styles.shopBalance} role="status">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m12 6 4 6-4 6-4-6Z" /></svg>
+          <CreditIcon size={20} />
           <strong>{wallet ? wallet.balance.toLocaleString() : error ? "—" : "…"}</strong> Credits
           {!wallet && !error && <span className={styles.shopSrOnly}>Loading balance</span>}
         </div>
@@ -238,12 +244,12 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
       <div className={styles.shopGrid}>{SHOP_ITEMS.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
         <div className={`${styles.shopPreview} ${styles[item.preview]}`} aria-hidden="true"><i /><i /><i /></div>
         <h4>{item.name}</h4><p className={styles.settingsNote}>{item.category}</p>
-        <span className={styles.shopPrice}>{item.price} credits</span>
+        <span className={styles.shopPrice}><CreditIcon />{item.price} credits</span>
         {item.id === CUSTOM_LOADER_ITEM_ID ? <>
           <p className={styles.settingsNote}>Upload a square PNG, up to 512 × 512 pixels and 500 KB. A transparent background works best.</p>
           <button type="button" className={`${styles.profileButton} ${!customLoaderOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customLoaderOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
             onClick={() => isGuest ? onRequireAccount() : cosmeticInputRef.current?.click()}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customLoaderOwned ? "Replace PNG" : `Buy · ${item.price} credits`}
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customLoaderOwned ? "Replace PNG" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
           {loaderStatus && <p className={styles.settingsNote} role="status">{loaderStatus}</p>}
         </> : item.id === CUSTOM_ACCENT_ITEM_ID ? <>
@@ -254,7 +260,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
           </div>
           <button type="button" className={`${styles.profileButton} ${!customAccentColor ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customAccentColor && (!premium || (wallet?.balance ?? 0) < item.price))}
             onClick={() => isGuest ? onRequireAccount() : void redeemCustomAccent()}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customAccentColor ? "Update color" : `Buy · ${item.price} credits`}
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customAccentColor ? "Update color" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
           {accentStatus && <p className={styles.settingsNote} role="status">{accentStatus}</p>}
         </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}

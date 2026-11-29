@@ -13,6 +13,18 @@ export async function GET(request: NextRequest) {
   if (error || !data) return NextResponse.json({ error: "Usage account unavailable. Apply the billing database migration." }, { status: 503 });
   const { data: topups, error: topupError } = await context.userClient.from("billing_topups").select("credits")
     .eq("user_id", context.user.id).gt("expires_at", new Date().toISOString());
+  const { data: requests, error: historyError } = await context.adminClient.from("consensus_requests")
+    .select("created_at, status")
+    .eq("user_id", context.user.id)
+    .gte("created_at", data.current_period_start)
+    .neq("status", "processing")
+    .order("created_at", { ascending: true })
+    .range(0, 1999);
+  const dailyUsage = new Map<string, number>();
+  for (const requestRow of requests ?? []) {
+    const date = new Date(requestRow.created_at).toISOString().slice(0, 10);
+    dailyUsage.set(date, (dailyUsage.get(date) ?? 0) + 1);
+  }
   const included = data.included_credits + (topups ?? []).reduce((sum, row) => sum + row.credits, 0);
   return NextResponse.json({
     plan: data.plan_id,
@@ -27,5 +39,8 @@ export async function GET(request: NextRequest) {
     includedCredits: included,
     creditsUsed: data.credits_used,
     creditsRemaining: Math.max(0, included - data.credits_used),
+    questionsAsked: historyError ? null : (requests?.length ?? 0),
+    usageHistory: historyError ? [] : [...dailyUsage].map(([date, count]) => ({ date, count })),
+    usageHistoryAvailable: !historyError,
   });
 }

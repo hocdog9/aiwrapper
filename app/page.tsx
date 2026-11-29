@@ -23,6 +23,7 @@ import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
 import Shop from "./components/Shop";
 import Pricing from "./components/Pricing";
+import AccountUsage from "./components/AccountUsage";
 
 const THEME_KEY = "consensus-ai-theme";
 
@@ -87,11 +88,15 @@ type UsageSummary = {
   billingInterval?: BillingInterval;
   subscriptionPeriodEnd?: string;
   hasBillingAccount: boolean;
+  periodStart: string;
   periodEnd: string;
   includedCredits: number;
   creditsUsed: number;
   creditsRemaining: number;
   topupAvailable?: boolean;
+  questionsAsked?: number | null;
+  usageHistory?: Array<{ date: string; count: number }>;
+  usageHistoryAvailable?: boolean;
 };
 
 type ProviderSettings = {
@@ -1395,6 +1400,13 @@ export default function Home() {
 
                 {usageSummary?.plan === "premium" && !["active", "trialing"].includes(usageSummary.subscriptionStatus) &&
                   <p className={styles.authError}>Update your payment details to resume Premium.</p>}
+
+                {usageSummary && <AccountUsage
+                  periodStart={usageSummary.periodStart}
+                  questionsAsked={usageSummary.questionsAsked ?? null}
+                  history={usageSummary.usageHistory ?? []}
+                  historyAvailable={usageSummary.usageHistoryAvailable !== false}
+                />}
 
                 <Pricing
                   plan={usageSummary?.plan === "premium" ? "premium" : "free"}
