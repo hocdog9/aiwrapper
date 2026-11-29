@@ -1327,8 +1327,8 @@ select.settingsInput {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #a5b4fc;
-  box-shadow: 0 0 7px #a5b4fc66;
+  background: var(--accent-color);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--accent-color) 45%, transparent);
   transform: translate(var(--dot-x), var(--dot-y));
   animation: convergeDots 2.2s ease-in-out infinite;
 }
@@ -1626,6 +1626,25 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .answerActions .replyAction {
   margin-top: 0;
 }
+
+.rerunPicker { position: relative; }
+.rerunPickerMenu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 12px;
+  width: min(420px, calc(100vw - 40px));
+  padding: 16px;
+  border: 1px solid #94a3b866;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 32px #0004;
+}
+.dark .rerunPickerMenu { background: #111827; }
+.rerunPickerFooter { display: flex; justify-content: flex-end; padding-top: 2px; }
+.rerunPickerFooter .profileButton { flex: 0 0 auto; min-width: 112px; }
 
 .answerActions .compareButton,
 .answerActions .regenerateButton,

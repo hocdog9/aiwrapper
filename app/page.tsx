@@ -284,18 +284,45 @@ function ConsensusDetails({
   result,
   onRetry,
   disabled,
+  settings,
+  modelCatalog,
+  modelDiscoveryErrors,
+  onPickerOpen,
   defaultOpen = false,
   children,
 }: {
   result: ResponsePayload;
-  onRetry: () => void;
+  onRetry: (settings: AppSettings) => void;
   disabled: boolean;
+  settings: AppSettings;
+  modelCatalog: ModelCatalog;
+  modelDiscoveryErrors: Partial<Record<ProviderName, string>>;
+  onPickerOpen: () => void;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
   const comparison = result.comparison;
   const [open, setOpen] = useState(defaultOpen);
+  const [rerunOpen, setRerunOpen] = useState(false);
+  const [rerunSettings, setRerunSettings] = useState<AppSettings>(() => normalizeSettings(settings));
   const panelId = useId();
+  const rerunPickerRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!rerunOpen) return;
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Node && !rerunPickerRef.current?.contains(event.target)) setRerunOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setRerunOpen(false); };
+    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", dismiss, true); document.removeEventListener("keydown", escape); };
+  }, [rerunOpen]);
+
+  function openRerunPicker() {
+    setRerunSettings(normalizeSettings(settings));
+    setRerunOpen(true);
+    onPickerOpen();
+  }
 
   return (
     <div className={styles.consensusDetailsWrap}>
@@ -305,16 +332,40 @@ function ConsensusDetails({
           aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
           Compare models
         </button>
-      <button
-        type="button"
-        className={styles.regenerateButton}
-        onClick={onRetry}
-        disabled={disabled}
-        aria-label="Rerun with selected models"
-        title="Rerun with selected models"
-      >
-        <span aria-hidden="true">↻</span> Rerun with selected models
-      </button>
+      <div ref={rerunPickerRef} className={styles.rerunPicker}>
+        <button type="button" className={styles.regenerateButton} onClick={openRerunPicker} disabled={disabled}
+          aria-haspopup="dialog" aria-expanded={rerunOpen} aria-label="Choose models and rerun" title="Choose models and rerun">
+          <span aria-hidden="true">↻</span> Rerun with different models
+        </button>
+        {rerunOpen && <div className={styles.rerunPickerMenu} role="dialog" aria-label="Choose models for this rerun">
+          <p className={styles.modelPickerTitle}>Models for this rerun</p>
+          {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => {
+            const enabledCount = (["GPT", "Gemini", "Claude"] as ProviderName[]).filter(item => rerunSettings[item].enabled).length;
+            const options = [...new Set([rerunSettings[provider].model, ...modelCatalog[provider]])];
+            return <div key={provider}>
+              <div className={styles.modelPickerRow}>
+                <label className={styles.providerCheck}>
+                  <input type="checkbox" checked={rerunSettings[provider].enabled}
+                    disabled={rerunSettings[provider].enabled && enabledCount === 1}
+                    onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], enabled: event.target.checked } }))} />
+                  {provider}
+                </label>
+                <span className={styles.selectWrap}><select className={styles.settingsInput} value={rerunSettings[provider].model}
+                  aria-label={`${provider} model for this rerun`} disabled={!rerunSettings[provider].enabled}
+                  onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], model: event.target.value, manualModel: true } }))}>
+                  {options.map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
+                </select></span>
+              </div>
+              {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
+            </div>;
+          })}
+          <div className={styles.rerunPickerFooter}>
+            <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} onClick={() => { setRerunOpen(false); onRetry(rerunSettings); }}>
+              <span aria-hidden="true">↻</span> Rerun
+            </button>
+          </div>
+        </div>}
+      </div>
         {children}
       </div>
       <div id={panelId} className={styles.consensusDetails} hidden={!open}>
@@ -1013,18 +1064,19 @@ export default function Home() {
     setSettings(current => ({ ...current, [provider]: { ...current[provider], model, manualModel: true } }));
   }
 
-  async function rerunAnswer(answerIndex: number) {
+  async function rerunAnswer(answerIndex: number, rerunSettings: AppSettings) {
     if (isLoading || !activeSession) return;
     const answer = chat[answerIndex];
     const messages = chat.slice(0, answerIndex);
     const userTurn = messages[messages.length - 1];
     if (!answer?.result || userTurn?.role !== "user") return;
     const requestId = crypto.randomUUID();
+    setSettings(rerunSettings);
     setLastRequest({ messages, userTurn, sessionId: activeSession.id, requestId, retryable: false });
     setError(null);
     setIsLoading(true);
-    setStatusText("Rerunning with selected models…");
-    await runRequest(messages, activeSession.id, requestId, settings,
+    setStatusText(`Asking ${getEnabledProviderLabel(rerunSettings)}…`);
+    await runRequest(messages, activeSession.id, requestId, rerunSettings,
       answer.result.retryable ? answer.result.requestId : undefined);
   }
 
@@ -1649,8 +1701,12 @@ export default function Home() {
                   <ConsensusDetails
                     key={String(settings.consensusDropdownDefaultOpen)}
                     result={message.result}
-                    onRetry={() => void rerunAnswer(index)}
+                    onRetry={(rerunSettings) => void rerunAnswer(index, rerunSettings)}
                     disabled={isLoading || index !== chat.length - 1}
+                    settings={settings}
+                    modelCatalog={modelCatalog}
+                    modelDiscoveryErrors={modelDiscoveryErrors}
+                    onPickerOpen={() => setModelRefresh(value => value + 1)}
                     defaultOpen={settings.consensusDropdownDefaultOpen}
                   >
                 <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} disabled={isLoading} title="Reply to this message" aria-label="Reply to Merune’s message" onClick={() => {
