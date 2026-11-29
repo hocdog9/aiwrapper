@@ -1363,7 +1363,8 @@ export default function Home() {
               shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={Boolean(customLoaderUrl)} customAccentColor={customAccentColor} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
                 onCosmeticUpdated={(imageDataUrl) => { setCustomLoaderUrl(imageDataUrl); setEquippedLoadingItemId(CUSTOM_LOADER_ITEM_ID); }}
-                onAccentUpdated={(color) => { setCustomAccentColor(color); setAccentDraft(color); setEquippedAccentColor(color); }} />}
+                onAccentUpdated={(color) => { setCustomAccentColor(color); setAccentDraft(color); setEquippedAccentColor(color); }}
+                onPurchased={() => setSettingsTab(0)} />}
               account={<div className={styles.accountPanel}>
                 <section className={styles.accountSection} aria-labelledby="account-title">
                   <h3 id="account-title" className={styles.settingsSectionLabel}>Account</h3>
@@ -1476,7 +1477,7 @@ export default function Home() {
           </div>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Loading icon</p>
-            <p className={styles.settingsNote}>{customLoaderUrl ? "Choose the standard animation or your redeemed custom PNG." : "Redeem a custom loading icon from Rewards → Shop to use it here."}</p>
+            <p className={styles.settingsNote}>{customLoaderUrl ? "Select Custom PNG to use it while answers generate. Replace the image anytime from Rewards → Shop; square transparent PNGs work best." : "Redeem a custom loading icon from Rewards → Shop to use it here."}</p>
             {customLoaderUrl && <>
               <div className={styles.customLoaderPreview}><span role="img" aria-label="Your custom loading icon" style={{ backgroundImage: `url(${customLoaderUrl})` }} /></div>
               <div className={styles.profileActions} role="group" aria-label="Loading icon">
@@ -1496,7 +1497,7 @@ export default function Home() {
           </div>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Accent color</p>
-            <p className={styles.settingsNote}>{customAccentColor ? "Choose the standard Merune accent or your redeemed custom color." : "Redeem a custom accent color from Rewards → Shop to use it here."}</p>
+            <p className={styles.settingsNote}>{customAccentColor ? "Choose Custom color to apply it across Merune. Pick a new shade and select Save color whenever you want to change it." : "Redeem a custom accent color from Rewards → Shop to use it here."}</p>
             {customAccentColor && <>
               <div className={styles.accentEditor}>
                 <input type="color" value={accentDraft} onChange={event => setAccentDraft(event.target.value.toUpperCase())} aria-label="Custom accent color" />

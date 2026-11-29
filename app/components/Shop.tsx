@@ -61,12 +61,13 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentColor, request, onRequireAccount, onCosmeticUpdated, onAccentUpdated }: {
+export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentColor, request, onRequireAccount, onCosmeticUpdated, onAccentUpdated, onPurchased }: {
   userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentColor: string;
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
   onCosmeticUpdated: (imageDataUrl: string, balance: number) => void;
   onAccentUpdated: (color: string, balance: number) => void;
+  onPurchased: () => void;
 }) {
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
   const [earnings, setEarnings] = useState<ShopCreditEvent[]>([]);
@@ -77,8 +78,10 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   const [loaderStatus, setLoaderStatus] = useState("");
   const [accentStatus, setAccentStatus] = useState("");
   const [cosmeticBusy, setCosmeticBusy] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
   const [accentChoice, setAccentChoice] = useState(customAccentColor || "#818CF8");
   const cosmeticInputRef = useRef<HTMLInputElement | null>(null);
+  const purchaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabId = useId();
   useEffect(() => {
     if (!userId) return;
@@ -113,6 +116,17 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
     })();
     return () => controller.abort();
   }, [userId, isGuest, request]);
+  useEffect(() => () => {
+    if (purchaseTimerRef.current) clearTimeout(purchaseTimerRef.current);
+  }, []);
+
+  function celebratePurchase() {
+    setCelebrating(true);
+    purchaseTimerRef.current = setTimeout(() => {
+      setCelebrating(false);
+      onPurchased();
+    }, 900);
+  }
 
   const inviteLink = invite && typeof window !== "undefined" ? `${window.location.origin}/?ref=${encodeURIComponent(invite.code)}` : "";
   async function copyInvite() {
@@ -129,6 +143,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   }
   async function redeemCustomLoader(file: File) {
     if (cosmeticBusy) return;
+    const isPurchase = !customLoaderOwned;
     setCosmeticBusy(true); setLoaderStatus("");
     const form = new FormData(); form.set("file", file);
     try {
@@ -138,11 +153,13 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
       setWallet({ balance: Number(payload.balance) || 0 });
       onCosmeticUpdated(payload.imageDataUrl, Number(payload.balance) || 0);
       setLoaderStatus(payload.status === "updated" ? "Custom loading icon updated." : "Redeemed and equipped. You can change it anytime in Settings.");
+      if (isPurchase && payload.status === "redeemed") celebratePurchase();
     } catch (redeemError) { setLoaderStatus(redeemError instanceof Error ? redeemError.message : "Could not redeem this loading icon."); }
     finally { setCosmeticBusy(false); }
   }
   async function redeemCustomAccent() {
     if (cosmeticBusy) return;
+    const isPurchase = !customAccentColor;
     setCosmeticBusy(true); setAccentStatus("");
     try {
       const response = await request("/api/shop/cosmetics/accent", { method: "POST", body: JSON.stringify({ color: accentChoice }) });
@@ -152,10 +169,15 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
       setAccentChoice(payload.color);
       onAccentUpdated(payload.color, Number(payload.balance) || 0);
       setAccentStatus(payload.status === "updated" ? "Custom accent updated." : "Redeemed and equipped. You can change it anytime in Settings.");
+      if (isPurchase && payload.status === "redeemed") celebratePurchase();
     } catch (accentError) { setAccentStatus(accentError instanceof Error ? accentError.message : "Could not redeem this accent color."); }
     finally { setCosmeticBusy(false); }
   }
   return <section className={styles.shop} aria-labelledby="rewards-title">
+    {celebrating && <div className={styles.purchaseCelebration} role="status" aria-live="polite">
+      <span className={styles.shopSrOnly}>Purchase complete. Opening Settings.</span>
+      <div className={styles.confettiBurst} aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</div>
+    </div>}
     <div className={styles.rewardsStickyHeader}>
       <div className={styles.shopHeading}>
         <h3 id="rewards-title" className={styles.settingsSectionLabel}>Rewards</h3>
@@ -219,9 +241,9 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         <span className={styles.shopPrice}>{item.price} credits</span>
         {item.id === CUSTOM_LOADER_ITEM_ID ? <>
           <p className={styles.settingsNote}>Upload a square PNG, up to 512 × 512 pixels and 500 KB. A transparent background works best.</p>
-          <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (!isGuest && !customLoaderOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
+          <button type="button" className={`${styles.profileButton} ${!customLoaderOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customLoaderOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
             onClick={() => isGuest ? onRequireAccount() : cosmeticInputRef.current?.click()}>
-            {cosmeticBusy ? "Uploading…" : isGuest ? "Create an account" : customLoaderOwned ? "Replace PNG" : !premium ? "Premium required" : (wallet?.balance ?? 0) < item.price ? `Need ${item.price} credits` : "Upload PNG and redeem"}
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customLoaderOwned ? "Replace PNG" : `Buy · ${item.price} credits`}
           </button>
           {loaderStatus && <p className={styles.settingsNote} role="status">{loaderStatus}</p>}
         </> : item.id === CUSTOM_ACCENT_ITEM_ID ? <>
@@ -230,9 +252,9 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
             <input type="color" value={accentChoice} onChange={event => setAccentChoice(event.target.value.toUpperCase())} aria-label="Choose custom accent color" />
             <code>{accentChoice}</code>
           </div>
-          <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (!isGuest && !customAccentColor && (!premium || (wallet?.balance ?? 0) < item.price))}
+          <button type="button" className={`${styles.profileButton} ${!customAccentColor ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customAccentColor && (!premium || (wallet?.balance ?? 0) < item.price))}
             onClick={() => isGuest ? onRequireAccount() : void redeemCustomAccent()}>
-            {cosmeticBusy ? "Saving…" : isGuest ? "Create an account" : customAccentColor ? "Update color" : !premium ? "Premium required" : (wallet?.balance ?? 0) < item.price ? `Need ${item.price} credits` : "Redeem color"}
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customAccentColor ? "Update color" : `Buy · ${item.price} credits`}
           </button>
           {accentStatus && <p className={styles.settingsNote} role="status">{accentStatus}</p>}
         </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}

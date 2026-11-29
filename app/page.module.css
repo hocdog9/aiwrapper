@@ -1743,6 +1743,36 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopCard h4 { font-size: .9rem; overflow-wrap: anywhere; }
 .shopCard .profileButton { width: 100%; margin-top: auto; }
 .shopCard .profileButton:disabled { cursor: not-allowed; }
+.purchaseButton { border-color: #16a34a; background: #16a34a; color: #fff; font-weight: 650; }
+.purchaseButton:hover:not(:disabled) { border-color: #15803d; background: #15803d; color: #fff; }
+.dark .purchaseButton { border-color: #22c55e; background: #22c55e; color: #052e16; }
+.dark .purchaseButton:hover:not(:disabled) { border-color: #4ade80; background: #4ade80; color: #052e16; }
+.purchaseCelebration { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; pointer-events: none; background: rgba(15,23,42,.08); }
+.confettiBurst { position: relative; width: 48px; height: 48px; }
+.confettiBurst i { --confetti-angle: 0deg; position: absolute; left: 20px; top: 20px; width: 8px; height: 12px; border-radius: 2px; background: #22c55e; animation: confetti-pop .85s cubic-bezier(.2,.8,.2,1) both; transform: rotate(var(--confetti-angle)) translateY(0); }
+.confettiBurst i:nth-child(2n) { background: var(--accent-color); }
+.confettiBurst i:nth-child(3n) { background: #fbbf24; }
+.confettiBurst i:nth-child(4n) { background: #38bdf8; }
+.confettiBurst i:nth-child(1) { --confetti-angle: 0deg; }
+.confettiBurst i:nth-child(2) { --confetti-angle: 30deg; }
+.confettiBurst i:nth-child(3) { --confetti-angle: 60deg; }
+.confettiBurst i:nth-child(4) { --confetti-angle: 90deg; }
+.confettiBurst i:nth-child(5) { --confetti-angle: 120deg; }
+.confettiBurst i:nth-child(6) { --confetti-angle: 150deg; }
+.confettiBurst i:nth-child(7) { --confetti-angle: 180deg; }
+.confettiBurst i:nth-child(8) { --confetti-angle: 210deg; }
+.confettiBurst i:nth-child(9) { --confetti-angle: 240deg; }
+.confettiBurst i:nth-child(10) { --confetti-angle: 270deg; }
+.confettiBurst i:nth-child(11) { --confetti-angle: 300deg; }
+.confettiBurst i:nth-child(12) { --confetti-angle: 330deg; }
+@keyframes confetti-pop {
+  0% { opacity: 0; transform: rotate(var(--confetti-angle)) translateY(0) scale(.4); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--confetti-angle)) translateY(-92px) rotate(210deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confettiBurst i { animation: none; transform: rotate(var(--confetti-angle)) translateY(-36px); opacity: .9; }
+}
 .shopPrice { font-size: .8rem; margin-bottom: 4px; }
 .shopPreview { height: 68px; display: flex; gap: 8px; align-items: center; justify-content: center; border-radius: 8px; background: #94a3b812; color: var(--accent-color); overflow: hidden; }
 .lavender i, .mint i { width: 20px; height: 20px; border-radius: 50%; background: #a78bfa; }
