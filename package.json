@@ -19,7 +19,7 @@
     "fast-xml-parser": "^5.12.1",
     "jszip": "^3.10.2",
     "katex": "^0.18.7",
-    "next": "^16.4.2",
+    "next": "16.4.6",
     "openai": "^6.49.0",
     "pdfjs-dist": "^5.6.205",
     "react": "19.2.8",
@@ -39,7 +39,7 @@
     "@types/react-dom": "^19",
     "@types/ws": "^8.18.2",
     "eslint": "^9",
-    "eslint-config-next": "^16.4.2",
+    "eslint-config-next": "16.4.6",
     "tsx": "^4.23.15",
     "typescript": "^5"
   },
