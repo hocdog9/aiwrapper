@@ -1345,7 +1345,7 @@ export default function Home() {
 
       {showSettings && (
         <div className={styles.settingsBackdrop} onMouseDown={() => setShowSettings(false)}>
-          <div className={styles.settingsPanel} role="dialog" aria-modal="true" aria-label="Settings, shop, and pricing" onMouseDown={(event) => event.stopPropagation()}>
+          <div className={styles.settingsPanel} role="dialog" aria-modal="true" aria-label="Settings, account, and rewards" onMouseDown={(event) => event.stopPropagation()}>
             <SettingsTabs
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
@@ -1422,6 +1422,7 @@ export default function Home() {
                 />
                 {provider}
               </label>
+              <span className={styles.selectWrap}>
               <select
                 className={styles.settingsInput}
                 value={settings[provider].model}
@@ -1431,6 +1432,7 @@ export default function Home() {
               >
                 {modelIds.map((modelId) => <option key={modelId} value={modelId}>{modelId}</option>)}
               </select>
+              </span>
               {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
             </div>
             );
@@ -1442,6 +1444,7 @@ export default function Home() {
             <div className={styles.historyHeader}>
               <p className={styles.mutedLabel}>Profile and providers</p>
             </div>
+          <span className={styles.selectWrap}>
           <select
             className={styles.settingsInput}
             value={activeProfileId}
@@ -1453,6 +1456,7 @@ export default function Home() {
           >
             {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
           </select>
+          </span>
           <input
             className={styles.settingsInput}
             value={profileName}
@@ -1700,11 +1704,13 @@ export default function Home() {
                     }))} />
                   {provider}
                 </label>
+                <span className={styles.selectWrap}>
                 <select className={styles.settingsInput} aria-label={`${provider} model for your next message`}
                   value={settings[provider].model} disabled={isLoading}
                   onChange={event => void changeModel(provider, event.target.value)}>
                   {modelCatalog[provider].map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
                 </select>
+                </span>
                 </div>
                 {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
                 </div>

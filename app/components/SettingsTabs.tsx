@@ -3,7 +3,7 @@
 import { type ReactNode, useId } from "react";
 import styles from "../page.module.css";
 
-const TAB_NAMES = ["Settings", "Account", "Shop"] as const;
+const TAB_NAMES = ["Settings", "Account", "Rewards"] as const;
 
 export default function SettingsTabs({ children, account, shop, onClose, selected, onSelect }: {
   children: ReactNode;

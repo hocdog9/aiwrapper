@@ -21,14 +21,14 @@ export default function Shop({ userId, premium, request }: {
         if (!Number.isSafeInteger(payload.wallet?.balance) || payload.wallet.balance < 0) throw new Error("Invalid balance");
         if (!controller.signal.aborted) setWallet(payload.wallet);
       } catch {
-        if (!controller.signal.aborted) setError("Your credit balance is temporarily unavailable. Please reopen Shop to try again.");
+        if (!controller.signal.aborted) setError("Your credit balance is temporarily unavailable. Please reopen Rewards to try again.");
       }
     })();
     return () => controller.abort();
   }, [userId, request]);
-  return <section className={styles.shop} aria-labelledby="shop-title">
+  return <section className={styles.shop} aria-labelledby="rewards-title">
     <div className={styles.shopHeading}>
-      <h3 id="shop-title">Shop</h3>
+      <h3 id="rewards-title">Rewards</h3>
       <div className={styles.shopBalance} role="status">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m12 6 4 6-4 6-4-6Z" /></svg>
         <strong>{wallet ? wallet.balance.toLocaleString() : error ? "—" : "…"}</strong> Credits
