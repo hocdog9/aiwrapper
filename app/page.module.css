@@ -1663,6 +1663,8 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shop { display: grid; gap: 14px; min-width: 0; }
 .shop [hidden] { display: none !important; }
 .shop h3, .shop h4, .shop p { margin: 0; }
+.rewardsStickyHeader { position: sticky; top: -4px; z-index: 3; display: grid; gap: 12px; padding-top: 4px; background: white; }
+.dark .rewardsStickyHeader { background: #111827; }
 .shopHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .shopHeading h3 { font-size: .76rem; }
 .shopBalance { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid #94a3b840; border-radius: 999px; font-size: .85rem; }
@@ -1704,6 +1706,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .inviteLinkRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 7px; }
 .inviteLinkRow .settingsInput { min-width: 0; margin: 0; }
 .inviteLinkRow .profileButton { flex: none; min-width: 64px; }
+.inviteLinkRow .inviteIconButton { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; width: 42px; padding: 7px; }
 .shopUpcoming { font-size: .75rem; color: #64748b; white-space: nowrap; }
 .dark .shopUpcoming { color: #94a3b8; }
 .rewardsShopPanel { display: grid; gap: 12px; min-width: 0; }

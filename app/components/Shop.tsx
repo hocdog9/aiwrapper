@@ -121,29 +121,31 @@ export default function Shop({ userId, premium, isGuest, request, onRequireAccou
     catch { /* Closing the native share sheet is not an error. */ }
   }
   return <section className={styles.shop} aria-labelledby="rewards-title">
-    <div className={styles.shopHeading}>
-      <h3 id="rewards-title" className={styles.settingsSectionLabel}>Rewards</h3>
-      <div className={styles.shopBalance} role="status">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m12 6 4 6-4 6-4-6Z" /></svg>
-        <strong>{wallet ? wallet.balance.toLocaleString() : error ? "—" : "…"}</strong> Credits
-        {!wallet && !error && <span className={styles.shopSrOnly}>Loading balance</span>}
+    <div className={styles.rewardsStickyHeader}>
+      <div className={styles.shopHeading}>
+        <h3 id="rewards-title" className={styles.settingsSectionLabel}>Rewards</h3>
+        <div className={styles.shopBalance} role="status">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m12 6 4 6-4 6-4-6Z" /></svg>
+          <strong>{wallet ? wallet.balance.toLocaleString() : error ? "—" : "…"}</strong> Credits
+          {!wallet && !error && <span className={styles.shopSrOnly}>Loading balance</span>}
+        </div>
+      </div>
+      <div className={styles.rewardsTabs} role="tablist" aria-label="Rewards sections">
+        {(["earn", "shop"] as const).map((tab, index, tabs) => <button key={tab} type="button" role="tab"
+          id={`${tabId}-${tab}-tab`} aria-controls={`${tabId}-${tab}-panel`} aria-selected={section === tab}
+          tabIndex={section === tab ? 0 : -1} onClick={() => setSection(tab)}
+          onKeyDown={event => {
+            const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
+              event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length :
+              event.key === "ArrowRight" ? (index + 1) % tabs.length : null;
+            if (next === null) return;
+            event.preventDefault();
+            setSection(tabs[next]);
+            document.getElementById(`${tabId}-${tabs[next]}-tab`)?.focus();
+          }}>{tab === "earn" ? "Earn" : "Shop"}</button>)}
       </div>
     </div>
     {error && <p role="alert" className={styles.authError}>{error}</p>}
-    <div className={styles.rewardsTabs} role="tablist" aria-label="Rewards sections">
-      {(["earn", "shop"] as const).map((tab, index, tabs) => <button key={tab} type="button" role="tab"
-        id={`${tabId}-${tab}-tab`} aria-controls={`${tabId}-${tab}-panel`} aria-selected={section === tab}
-        tabIndex={section === tab ? 0 : -1} onClick={() => setSection(tab)}
-        onKeyDown={event => {
-          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
-            event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length :
-            event.key === "ArrowRight" ? (index + 1) % tabs.length : null;
-          if (next === null) return;
-          event.preventDefault();
-          setSection(tabs[next]);
-          document.getElementById(`${tabId}-${tabs[next]}-tab`)?.focus();
-        }}>{tab === "earn" ? "Earn" : "Shop"}</button>)}
-    </div>
     <section id={`${tabId}-earn-panel`} role="tabpanel" aria-labelledby={`${tabId}-earn-tab`} hidden={section !== "earn"} className={styles.shopEarn}>
       <h4 id="earn-title" className={styles.settingsSectionLabel}>Earn credits</h4>
       <div className={styles.earningsAnalytics}>
@@ -156,7 +158,11 @@ export default function Shop({ userId, premium, isGuest, request, onRequireAccou
         {isGuest ? <button type="button" className={styles.profileButton} onClick={onRequireAccount}>Create an account to invite</button> : invite ? <>
           <div className={styles.inviteLinkRow}>
             <input className={styles.settingsInput} value={inviteLink} readOnly aria-label="Your invite link" onFocus={event => event.currentTarget.select()} />
-            <button type="button" className={styles.profileButton} onClick={() => void copyInvite()}>Copy</button>
+            <button type="button" className={`${styles.profileButton} ${styles.inviteIconButton}`} onClick={() => void copyInvite()} aria-label="Copy invite link" title="Copy invite link">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2" /><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" />
+              </svg>
+            </button>
             {typeof navigator !== "undefined" && "share" in navigator && <button type="button" className={styles.profileButton} onClick={() => void shareInvite()}>Share</button>}
           </div>
           <p className={styles.settingsNote}>{invite.invitedCount} friend{invite.invitedCount === 1 ? "" : "s"} joined · {invite.creditsEarned} credits earned</p>
