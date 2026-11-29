@@ -1352,7 +1352,7 @@ export default function Home() {
               shop={<Shop key={userId ?? "guest"} userId={userId} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch} />}
               account={<div className={styles.accountPanel}>
                 <section className={styles.accountSection} aria-labelledby="account-title">
-                  <h3 id="account-title">Account</h3>
+                  <h3 id="account-title" className={styles.settingsSectionLabel}>Account</h3>
                   <p className={styles.settingsNote}>{userEmail ? "Your preferences and chats sync across browsers." : "Start chatting for free. No signup needed."}</p>
                   {profileSyncError && <p className={styles.authError}>{profileSyncError}</p>}
                   {userEmail ? (
@@ -1437,11 +1437,11 @@ export default function Home() {
             );
           })}
           </section>}
-          {userId && <section className={styles.advancedSettings} aria-labelledby="profile-display-title">
-            <h3 id="profile-display-title" className={styles.settingsSectionLabel}>Profiles and display preferences</h3>
+          {userId && <section className={styles.advancedSettings} aria-labelledby="profiles-title">
+            <h3 id="profiles-title" className={styles.settingsSectionLabel}>Profiles</h3>
             <div className={styles.settingsContent}>
             <div className={styles.historyHeader}>
-              <p className={styles.mutedLabel}>Profile and providers</p>
+              <p className={styles.mutedLabel}>Profile</p>
             </div>
           <span className={styles.selectWrap}>
           <select
@@ -1476,10 +1476,16 @@ export default function Home() {
             aria-label="Profile name"
           />
           {profileNameError && <p className={styles.authError}>{profileNameError}</p>}
-          <div className={styles.profileActions}>
-            <button type="button" className={styles.profileButton} onClick={saveNewProfile}>Save as new</button>
-            <button type="button" className={`${styles.profileButton} ${styles.dangerAction}`} onClick={deleteProfile} disabled={profiles.length <= 1}>Delete profile</button>
+          <div className={styles.profileIconActions} aria-label="Profile actions">
+            <button type="button" className={styles.folderAction} onClick={saveNewProfile} aria-label="Save as new profile" title="Save as new profile">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+            <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} onClick={deleteProfile} disabled={profiles.length <= 1} aria-label="Delete profile" title="Delete profile"><TrashIcon /></button>
           </div>
+          <div className={styles.displayPreferences} aria-labelledby="display-preferences-title">
+          <h3 id="display-preferences-title" className={styles.settingsSectionLabel}>Display preferences</h3>
           <label className={styles.providerCheck}>
             <input
               type="checkbox"
@@ -1499,6 +1505,7 @@ export default function Home() {
               <button type="button" className={`${styles.profileButton} ${isDark ? styles.selectedPreference : ""}`}
                 aria-pressed={isDark} onClick={() => setIsDark(true)}>Dark</button>
             </div>
+          </div>
           </div>
 
             </div>

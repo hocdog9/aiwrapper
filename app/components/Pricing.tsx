@@ -42,7 +42,7 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
   const premium = plan === "premium" && subscriptionActive;
   return <section className={styles.pricing} aria-labelledby="plans-title">
     <div className={styles.pricingHeading}>
-      <h3 id="plans-title">Plans</h3>
+      <h3 id="plans-title" className={styles.settingsSectionLabel}>Plans</h3>
       <p className={styles.settingsNote}>Choose monthly flexibility or save with annual billing.</p>
     </div>
     <div className={styles.pricingGrid}>

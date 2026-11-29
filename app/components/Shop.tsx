@@ -28,7 +28,7 @@ export default function Shop({ userId, premium, request }: {
   }, [userId, request]);
   return <section className={styles.shop} aria-labelledby="rewards-title">
     <div className={styles.shopHeading}>
-      <h3 id="rewards-title">Rewards</h3>
+      <h3 id="rewards-title" className={styles.settingsSectionLabel}>Rewards</h3>
       <div className={styles.shopBalance} role="status">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m12 6 4 6-4 6-4-6Z" /></svg>
         <strong>{wallet ? wallet.balance.toLocaleString() : error ? "—" : "…"}</strong> Credits
@@ -37,7 +37,7 @@ export default function Shop({ userId, premium, request }: {
     </div>
     {error && <p role="alert" className={styles.authError}>{error}</p>}
     <section className={styles.shopEarn} aria-labelledby="earn-title">
-      <h4 id="earn-title">Earn credits</h4>
+      <h4 id="earn-title" className={styles.settingsSectionLabel}>Earn credits</h4>
       <p className={styles.settingsNote}>Earning credits is coming soon. Collect credits to personalize your space.</p>
       <ul>{SHOP_REWARDS.map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming</span></li>)}</ul>
     </section>
