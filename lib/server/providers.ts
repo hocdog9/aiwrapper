@@ -17,7 +17,40 @@ export type ProviderResult = {
 };
 
 const TIMEOUT_MS = 45_000;
-const NON_TEXT_MODEL_TERMS = ["embedding", "moderation", "whisper", "tts", "transcribe", "realtime", "image", "audio", "live", "robotics", "computer-use", "deep-research", "codex", "search", "instruct"];
+const NON_TEXT_MODEL_TERMS = ["embedding", "moderation", "whisper", "tts", "transcribe", "realtime", "image", "audio", "live", "robotics", "computer-use", "deep-research", "codex", "search", "instruct", "customtools"];
+const MODEL_MENU_LIMIT = 3;
+
+type ListedModel = { id: string; createdAt?: number };
+
+function versionParts(id: string): number[] {
+  const withoutDate = id.replace(/-\d{4}-\d{2}-\d{2}$|-\d{8}$/, "");
+  return [...withoutDate.matchAll(/\d+(?:\.\d+)?/g)].flatMap(match => match[0].split(".").map(Number));
+}
+
+function undatedModelId(id: string): string {
+  return id.replace(/-\d{4}-\d{2}-\d{2}$|-\d{8}$/, "");
+}
+
+/** Keep a compact menu of current models, preferring provider timestamps then model versions. */
+export function selectRecentModels(entries: ListedModel[], limit = MODEL_MENU_LIMIT): string[] {
+  const unique = [...new Map(entries.map(entry => [entry.id, entry])).values()];
+  const ids = new Set(unique.map(entry => entry.id));
+  const withoutDuplicateSnapshots = unique.filter(entry => {
+    const alias = undatedModelId(entry.id);
+    return alias === entry.id || !ids.has(alias);
+  });
+  return withoutDuplicateSnapshots.sort((left, right) => {
+    if (left.createdAt && right.createdAt && left.createdAt !== right.createdAt) return right.createdAt - left.createdAt;
+    const leftParts = versionParts(left.id);
+    const rightParts = versionParts(right.id);
+    for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index += 1) {
+      const difference = (rightParts[index] ?? 0) - (leftParts[index] ?? 0);
+      if (difference) return difference;
+    }
+    const previewDifference = Number(left.id.includes("preview")) - Number(right.id.includes("preview"));
+    return previewDifference || left.id.localeCompare(right.id);
+  }).slice(0, limit).map(entry => entry.id);
+}
 
 export function safeProviderError(error: unknown): string {
   const candidate = error as { status?: number; statusCode?: number; name?: string } | null;
@@ -103,23 +136,23 @@ export async function invokeProvider(input: {
 }
 
 export async function listTextModels(provider: ProviderName, apiKey: string): Promise<string[]> {
-  const models: string[] = [];
+  const models: ListedModel[] = [];
   if (provider === "GPT") {
     const client = new OpenAI({ apiKey, timeout: 10_000, maxRetries: 0 });
     for await (const model of client.models.list()) {
-      if (/^(gpt-|o[1-9](?:-|$)|chatgpt-)/i.test(model.id) && !NON_TEXT_MODEL_TERMS.some((term) => model.id.toLowerCase().includes(term))) models.push(model.id);
+      if (/^(gpt-|o[1-9](?:-|$)|chatgpt-)/i.test(model.id) && !NON_TEXT_MODEL_TERMS.some((term) => model.id.toLowerCase().includes(term))) models.push({ id: model.id, createdAt: model.created });
     }
   } else if (provider === "Gemini") {
     const client = new GoogleGenAI({ apiKey, httpOptions: { timeout: 10_000, retryOptions: { attempts: 1 } } });
     for await (const model of await client.models.list()) {
       const modelId = model.name?.replace(/^models\//, "");
-      if (modelId?.startsWith("gemini-") && !NON_TEXT_MODEL_TERMS.some(term => modelId.toLowerCase().includes(term)) && model.supportedActions?.includes("generateContent")) models.push(modelId);
+      if (modelId?.startsWith("gemini-") && !NON_TEXT_MODEL_TERMS.some(term => modelId.toLowerCase().includes(term)) && model.supportedActions?.includes("generateContent")) models.push({ id: modelId });
     }
   } else {
     const client = new Anthropic({ apiKey, timeout: 10_000, maxRetries: 0 });
     for await (const model of client.models.list()) {
-      if (model.id.startsWith("claude-") && !NON_TEXT_MODEL_TERMS.some((term) => model.id.toLowerCase().includes(term))) models.push(model.id);
+      if (model.id.startsWith("claude-") && !NON_TEXT_MODEL_TERMS.some((term) => model.id.toLowerCase().includes(term))) models.push({ id: model.id, createdAt: Date.parse(model.created_at) });
     }
   }
-  return [...new Set(models)].sort((left, right) => left.localeCompare(right));
+  return selectRecentModels(models);
 }

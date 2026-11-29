@@ -1,5 +1,6 @@
 import "server-only";
 import { discoverModels } from "./model-discovery";
+import { selectRecentModels } from "./providers";
 import { resolveProviderCredential } from "./credentials";
 import { ECONOMY_MODELS } from "../model-defaults";
 
@@ -36,7 +37,7 @@ export function resolveModelChoices(configured: unknown): Record<ProviderName, s
     const models = [...new Set(candidates.filter((model): model is string => typeof model === "string")
       .map((model) => model.trim()).filter((model) => /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,159}$/.test(model)))];
     if (!models.length) throw new Error("No valid models configured for this provider.");
-    return [provider, models];
+    return [provider, selectRecentModels(models.map(id => ({ id })))];
   })) as Record<ProviderName, string[]>;
 }
 
