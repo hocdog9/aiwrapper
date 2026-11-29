@@ -1396,15 +1396,15 @@ export default function Home() {
                 />
 
                 {usageSummary?.topupAvailable && <section className={styles.usageCard} aria-label="Additional usage">
-                  <p>You’ve reached your monthly limit. Add extra usage for a one-time CA$4.20, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
-                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("topup")}>{billingBusy ? "Opening…" : "Add usage · CA$4.20"}</button>
+                  <p>You’ve reached your monthly limit. Add extra usage for a one-time C$4.20, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
+                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("topup")}>{billingBusy ? "Opening…" : "Add usage · C$4.20"}</button>
                   <p className={styles.settingsNote}>Valid until your monthly allowance resets. Your subscription stays the same.</p>
                 </section>}
               </div>}
             >
             <div className={styles.settingsContent}>
           {userId && <section className={styles.settingsContent} aria-labelledby="model-choices-title">
-            <h3 id="model-choices-title">Models</h3>
+            <h3 id="model-choices-title" className={styles.settingsSectionLabel}>Models</h3>
           <p className={styles.settingsNote}>Choose one provider for a normal chat, or several to compare answers. Changes apply to your next message. To repeat a question, choose “Rerun with selected models” below its answer.</p>
           {(["GPT", "Gemini", "Claude"] as ProviderName[]).map((provider) => {
             const modelIds = modelCatalog[provider];
@@ -1439,7 +1439,7 @@ export default function Home() {
           })}
           </section>}
           {userId && <section className={styles.advancedSettings} aria-labelledby="profile-display-title">
-            <h3 id="profile-display-title">Profiles and display preferences</h3>
+            <h3 id="profile-display-title" className={styles.settingsSectionLabel}>Profiles and display preferences</h3>
             <div className={styles.settingsContent}>
             <div className={styles.historyHeader}>
               <p className={styles.mutedLabel}>Profile and providers</p>
@@ -1588,7 +1588,7 @@ export default function Home() {
           {error && (
             <div className={styles.errorCard}>
               <span className={styles.errorMessage}>{error}</span>
-              {usageSummary?.topupAvailable ? <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => { setSettingsTab(1); setShowSettings(true); }}>Add usage · CA$4.20</button> :
+              {usageSummary?.topupAvailable ? <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => { setSettingsTab(1); setShowSettings(true); }}>Add usage · C$4.20</button> :
                 userId && <button type="button" className={styles.profileButton} onClick={() => { setSettingsTab(1); setShowSettings(true); }}>View plan and account</button>}
               {lastRequest && (
                 <button type="button" className={styles.retryButton} onClick={retryLastRequest} disabled={isLoading}>

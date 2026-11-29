@@ -17,23 +17,23 @@ const TIERS = [
   {
     id: "free",
     name: "Free",
-    price: "CA$0",
+    price: "C$0",
     cadence: "No payment required",
-    description: "Try Merune and compare answers with the standard monthly allowance.",
+    features: ["Compare answers across models", "Standard monthly access", "No credit card required"],
   },
   {
     id: "month",
     name: "Premium monthly",
     price: PREMIUM_PRICES.month.label,
     cadence: "Billed monthly",
-    description: "Higher monthly usage, account syncing, and future access to cosmetic redemption.",
+    features: ["Higher monthly access", "Chats sync across browsers", "Rewards access coming soon"],
   },
   {
     id: "year",
     name: "Premium annual",
     price: PREMIUM_PRICES.year.label,
-    cadence: "CA$5.75 per month, billed annually",
-    description: "The same Premium features with CA$13.80 saved each year.",
+    cadence: "Billed annually",
+    features: ["All Premium features", "C$5.75 per month", "Save C$13.80 each year"],
   },
 ] as const;
 
@@ -55,7 +55,9 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
           </div>
           <strong className={styles.pricingPrice}>{tier.price}</strong>
           <p className={styles.settingsNote}>{tier.cadence}</p>
-          <p>{tier.description}</p>
+          <ul className={styles.pricingFeatures}>
+            {tier.features.map(feature => <li key={feature}>{feature}</li>)}
+          </ul>
           {tier.id === "free" ?
             <button type="button" className={styles.profileButton} disabled>Included</button> :
             current || (premium && hasBillingAccount) ?

@@ -1,7 +1,7 @@
 export type BillingInterval = "month" | "year";
 export const PREMIUM_PRICES = {
-  month: { amount: 690, label: "CA$6.90 / month" },
-  year: { amount: 6900, label: "CA$69 / year" },
+  month: { amount: 690, label: "C$6.90 / month" },
+  year: { amount: 6900, label: "C$69 / year" },
 } as const;
 export function premiumPriceId(interval: BillingInterval): string | undefined {
   return interval === "year" ? process.env.BILLING_PREMIUM_ANNUAL_PRICE_ID
