@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET } from "../shop";
 
-test("shop previews remain inactive while invite rewards are enabled", () => {
-  assert.equal(SHOP_ITEMS.length, 9);
-  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 9);
+test("shop lists only implemented cosmetics while invite rewards are enabled", () => {
+  assert.equal(SHOP_ITEMS.length, 3);
+  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 3);
   assert.ok(SHOP_ITEMS.every(item => item.price > 0));
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_LOADER_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");

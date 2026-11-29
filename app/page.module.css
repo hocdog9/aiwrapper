@@ -1,5 +1,6 @@
 .shell {
   --accent-color: #818cf8;
+  --credit-color: #818cf8;
   display: flex;
   height: 100vh;
   overflow: hidden;
@@ -1754,6 +1755,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .shopHeading h3 { font-size: .76rem; }
 .shopBalance { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid #94a3b840; border-radius: 999px; font-size: .85rem; }
+.shopBalance svg { color: var(--credit-color); }
 .rewardsTabs { display: flex; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid #94a3b840; }
 .rewardsTabs button { min-width: 86px; padding: 8px 16px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: inherit; font: inherit; font-size: .82rem; cursor: pointer; }
 .rewardsTabs button:hover { background: color-mix(in srgb, var(--accent-color) 8%, transparent); }
@@ -1833,7 +1835,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
   .confettiBurst i { animation: none; transform: rotate(var(--confetti-angle)) translateY(-36px); opacity: .9; }
 }
 .shopPrice { display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; margin-bottom: 4px; }
-.shopPrice svg { flex-shrink: 0; color: var(--accent-color); }
+.shopPrice svg { flex-shrink: 0; color: var(--credit-color); }
 .shopPreview { height: 68px; display: flex; gap: 8px; align-items: center; justify-content: center; border-radius: 8px; background: #94a3b812; color: var(--accent-color); overflow: hidden; }
 .lavender i, .mint i { width: 20px; height: 20px; border-radius: 50%; background: #a78bfa; }
 .mint i { background: #6ee7b7; }

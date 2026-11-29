@@ -14,14 +14,8 @@ export const CUSTOM_ACCENT_ITEM_ID = "custom-accent";
 export const CUSTOM_ACCENT_PRICE = 250;
 export const CUSTOM_TEXT_ITEM_ID = "custom-text";
 export const CUSTOM_TEXT_PRICE = 250;
-// Catalog prices are illustrative. Reward amounts are centralized for earning flows.
+// Only purchasable, implemented cosmetics belong in the live catalog.
 export const SHOP_ITEMS: readonly ShopItem[] = [
-  { id: "lavender", name: "Lavender", category: "Accent color", price: 100, preview: "lavender", state: "coming-soon" },
-  { id: "mint", name: "Mint", category: "Accent color", price: 100, preview: "mint", state: "coming-soon" },
-  { id: "orbit", name: "Orbit", category: "Loading animation", price: 200, preview: "orbit", state: "coming-soon" },
-  { id: "constellation", name: "Constellation", category: "Loading animation", price: 200, preview: "constellation", state: "coming-soon" },
-  { id: "soft", name: "Soft bubbles", category: "Chat style", price: 150, preview: "soft", state: "coming-soon" },
-  { id: "minimal", name: "Clean lines", category: "Chat style", price: 150, preview: "minimal", state: "coming-soon" },
   { id: CUSTOM_LOADER_ITEM_ID, name: "Custom loading icon", category: "Loading animation", price: CUSTOM_LOADER_PRICE, preview: "customLoader", state: "available" },
   { id: CUSTOM_ACCENT_ITEM_ID, name: "Custom accent color", category: "Accent color", price: CUSTOM_ACCENT_PRICE, preview: "customAccent", state: "available" },
   { id: CUSTOM_TEXT_ITEM_ID, name: "Custom text color", category: "Text color", price: CUSTOM_TEXT_PRICE, preview: "customText", state: "available" },
