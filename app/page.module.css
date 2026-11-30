@@ -1821,6 +1821,14 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopUpcoming { font-size: .75rem; color: #64748b; white-space: nowrap; }
 .dark .shopUpcoming { color: #94a3b8; }
 .rewardsShopPanel { display: grid; gap: 12px; min-width: 0; }
+.feedbackPanel { display: grid; gap: 14px; min-width: 0; padding: 14px; border: 1px solid #94a3b840; border-radius: 12px; }
+.feedbackPanel h4, .feedbackPanel p { margin: 0; }
+.feedbackForm { display: grid; gap: 10px; }
+.feedbackForm > label:not(.legalConsent) { display: grid; gap: 6px; font-size: .76rem; font-weight: 600; }
+.feedbackForm textarea { box-sizing: border-box; width: 100%; min-height: 120px; resize: vertical; line-height: 1.45; }
+.feedbackCount { margin-top: -6px; color: #64748b; font-size: .68rem; text-align: right; }
+.dark .feedbackCount { color: #94a3b8; }
+.feedbackForm .purchaseButton { justify-self: end; min-width: 140px; }
 .shopGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .shopCard { display: flex; flex-direction: column; min-width: 0; gap: 7px; padding: 12px; border: 1px solid #94a3b840; border-radius: 12px; }
 .shopCard h4 { font-size: .9rem; overflow-wrap: anywhere; }

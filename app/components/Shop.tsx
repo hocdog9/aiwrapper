@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
@@ -76,12 +76,18 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
   const [earnings, setEarnings] = useState<ShopCreditEvent[]>([]);
   const [error, setError] = useState("");
-  const [section, setSection] = useState<"earn" | "shop">("earn");
+  const [section, setSection] = useState<"earn" | "shop" | "feedback">("earn");
   const [invite, setInvite] = useState<{ code: string; rewardCredits: number; invitedCount: number; creditsEarned: number } | null>(null);
   const [inviteStatus, setInviteStatus] = useState("");
   const [purchaseStatus, setPurchaseStatus] = useState("");
   const [cosmeticBusy, setCosmeticBusy] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
+  const [feedbackCategory, setFeedbackCategory] = useState("idea");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [feedbackMayContact, setFeedbackMayContact] = useState(false);
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [feedbackStatus, setFeedbackStatus] = useState("");
+  const [feedbackError, setFeedbackError] = useState("");
   const purchaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabId = useId();
   useEffect(() => {
@@ -156,6 +162,22 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
     } catch (purchaseError) { setPurchaseStatus(purchaseError instanceof Error ? purchaseError.message : "Could not complete this purchase."); }
     finally { setCosmeticBusy(false); }
   }
+  async function submitFeedback(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isGuest) { onRequireAccount(); return; }
+    if (feedbackBusy) return;
+    setFeedbackBusy(true); setFeedbackError(""); setFeedbackStatus("");
+    try {
+      const response = await request("/api/feedback", { method: "POST", body: JSON.stringify({
+        category: feedbackCategory, message: feedbackMessage, mayContact: feedbackMayContact,
+      }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Could not send your feedback.");
+      setFeedbackMessage(""); setFeedbackMayContact(false);
+      setFeedbackStatus("Thanks—your feedback was sent.");
+    } catch (submitError) { setFeedbackError(submitError instanceof Error ? submitError.message : "Could not send your feedback."); }
+    finally { setFeedbackBusy(false); }
+  }
   return <section className={styles.shop} aria-labelledby="rewards-title">
     {celebrating && <div className={styles.purchaseCelebration} role="status" aria-live="polite">
       <span className={styles.shopSrOnly}>Purchase complete. Opening Settings.</span>
@@ -171,7 +193,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </div>
       </div>
       <div className={styles.rewardsTabs} role="tablist" aria-label="Rewards sections">
-        {(["earn", "shop"] as const).map((tab, index, tabs) => <button key={tab} type="button" role="tab"
+        {(["earn", "shop", "feedback"] as const).map((tab, index, tabs) => <button key={tab} type="button" role="tab"
           id={`${tabId}-${tab}-tab`} aria-controls={`${tabId}-${tab}-panel`} aria-selected={section === tab}
           tabIndex={section === tab ? 0 : -1} onClick={() => setSection(tab)}
           onKeyDown={event => {
@@ -182,7 +204,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
             event.preventDefault();
             setSection(tabs[next]);
             document.getElementById(`${tabId}-${tabs[next]}-tab`)?.focus();
-          }}>{tab === "earn" ? "Earn" : "Shop"}</button>)}
+          }}>{tab === "earn" ? "Earn" : tab === "shop" ? "Shop" : "Feedback"}</button>)}
       </div>
     </div>
     {error && <p role="alert" className={styles.authError}>{error}</p>}
@@ -238,6 +260,25 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>
       {purchaseStatus && <p className={styles.authError} role="alert">{purchaseStatus}</p>}
+    </section>
+    <section id={`${tabId}-feedback-panel`} role="tabpanel" aria-labelledby={`${tabId}-feedback-tab`} hidden={section !== "feedback"} className={styles.feedbackPanel}>
+      <div><h4 className={styles.settingsSectionLabel}>Share feedback</h4><p className={styles.settingsNote}>Tell us what would make Merune more useful. Feedback does not currently award credits.</p></div>
+      <form className={styles.feedbackForm} onSubmit={submitFeedback}>
+        <label><span>Type</span><select className={styles.settingsInput} value={feedbackCategory} onChange={event => setFeedbackCategory(event.target.value)}>
+          <option value="idea">Feature idea</option><option value="problem">Problem or confusing experience</option><option value="other">Other feedback</option>
+        </select></label>
+        <label><span>Feedback</span><textarea className={styles.settingsInput} rows={6} minLength={10} maxLength={4000} required value={feedbackMessage}
+          onChange={event => setFeedbackMessage(event.target.value)} placeholder="What happened, or what would you like to see?" /></label>
+        <div className={styles.feedbackCount}>{feedbackMessage.length.toLocaleString()} / 4,000</div>
+        <label className={styles.legalConsent}><input type="checkbox" checked={feedbackMayContact} onChange={event => setFeedbackMayContact(event.target.checked)} />
+          <span>Merune may contact me at my account email about this feedback. This is optional and is not marketing consent.</span></label>
+        {feedbackError && <p className={styles.authError} role="alert">{feedbackError}</p>}
+        {feedbackStatus && <p className={styles.settingsNote} role="status">{feedbackStatus}</p>}
+        <button type={isGuest ? "button" : "submit"} onClick={isGuest ? onRequireAccount : undefined}
+          className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={feedbackBusy || (!isGuest && feedbackMessage.trim().length < 10)}>
+          {feedbackBusy ? "Sending…" : isGuest ? "Create an account to send" : "Send feedback"}
+        </button>
+      </form>
     </section>
   </section>;
 }

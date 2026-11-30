@@ -9,6 +9,7 @@ export default function PrivacyPage() {
       <li><strong>Chat and project data:</strong> prompts, replies, model selections, saved chats, project names, and extracted file content. Uploaded documents are read in the browser, while content needed for a request and any saved chat or project is sent to Merune&apos;s services and stored through Supabase.</li>
       <li><strong>Public answer cards:</strong> when you explicitly publish a card, its question, consolidated answer, response status, model votes, and comparison breakdown are available to anyone with the link until you disable it. The card excludes your account identity, attached files, project context, and raw model responses.</li>
       <li><strong>Billing data:</strong> Stripe customer and subscription identifiers, plan status, billing interval, and top-up records. Stripe, not Merune, collects full payment-card details.</li>
+      <li><strong>Feedback:</strong> feedback category, message, account identifier, submission time, and whether you separately allowed contact about that submission. Contact permission is optional and is not marketing consent.</li>
       <li><strong>Security and operations data:</strong> provider request identifiers, timestamps, errors, usage counts, and a one-way keyed hash derived from a guest&apos;s network address for abuse prevention. Hosting and service providers may process IP address, user agent, and request logs.</li>
     </ul>
     <h2>How information is used</h2>
