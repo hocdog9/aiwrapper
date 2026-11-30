@@ -378,6 +378,29 @@
   gap: 7px;
 }
 
+.legalConsent { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; font-size: .72rem; line-height: 1.45; }
+.legalConsent input { margin-top: 3px; }
+.legalConsent a, .policyLinks a, .billingDisclosure a, .usageCard a { color: #2563eb; text-underline-offset: 2px; }
+.dark .legalConsent a, .dark .policyLinks a, .dark .billingDisclosure a, .dark .usageCard a { color: #93c5fd; }
+.policyLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: .75rem; }
+.browserDataRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid #94a3b840; border-radius: 10px; }
+.browserDataRow p { margin-top: 4px; }
+.billingDisclosure { font-size: .7rem; line-height: 1.45; }
+.shareDialog { display: grid; gap: 12px; margin-top: 12px; padding: 14px; border: 1px solid #94a3b840; border-radius: 14px; background: #f8fafc; }
+.dark .shareDialog { background: #0f172a; }
+.sharePreview { display: grid; gap: 10px; padding: 16px; border: 1px solid #94a3b840; border-radius: 12px; background: white; }
+.dark .sharePreview { background: #111827; }
+.sharePreview h4, .sharePreview p { margin: 0; }
+.sharePreview ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sharePreview li { display: flex; justify-content: space-between; gap: 12px; font-size: .74rem; }
+.sharePreviewLink { color: var(--accent-color); font-weight: 650; }
+.sharePreviewBreakdown { display: grid; gap: 10px; }
+.sharePreviewBreakdown > summary { cursor: pointer; }
+.sharePreviewBreakdown[open] > summary { margin-bottom: 10px; }
+.shareLinkRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.shareActions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.shareActions a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
 .authError {
   margin: 0;
   color: #b91c1c;
@@ -1917,6 +1940,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
   .inviteLinkRow .profileButton:last-child { grid-column: 1 / -1; }
   .accountAnalyticsHeading, .comparisonHeadline, .meruneComparison { align-items: flex-start; flex-direction: column; gap: 4px; }
   .streakMetrics { grid-template-columns: minmax(0, 1fr); }
+  .policyLinks, .browserDataRow { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 401px) and (max-width: 680px) {
   .pricingGrid { grid-template-columns: minmax(0, 1fr); }

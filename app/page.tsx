@@ -1,6 +1,7 @@
 "use client";
 
 import { type CSSProperties, type ReactNode, FormEvent, useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { generationDots, generationLabel, readGenerationResponse, type GenerationPhase } from "@/lib/generation-progress";
 import { normalizeMarkdown } from "@/lib/markdown-format";
 import { ECONOMY_MODELS } from "@/lib/model-defaults";
@@ -25,6 +26,7 @@ import Shop from "./components/Shop";
 import Pricing from "./components/Pricing";
 import AccountUsage from "./components/AccountUsage";
 import { FREE_CHAT_LIMIT, FREE_PROJECT_LIMIT, hasUnlimitedWorkspace } from "@/lib/workspace-limits";
+import { answerVotes } from "@/lib/share-card";
 
 const THEME_KEY = "consensus-ai-theme";
 
@@ -295,6 +297,9 @@ function ConsensusDetails({
   modelCatalog,
   modelDiscoveryErrors,
   onPickerOpen,
+  question,
+  isGuest,
+  onRequireAccount,
   defaultOpen = false,
   children,
 }: {
@@ -305,6 +310,9 @@ function ConsensusDetails({
   modelCatalog: ModelCatalog;
   modelDiscoveryErrors: Partial<Record<ProviderName, string>>;
   onPickerOpen: () => void;
+  question: string;
+  isGuest: boolean;
+  onRequireAccount: () => void;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -312,6 +320,11 @@ function ConsensusDetails({
   const [open, setOpen] = useState(defaultOpen);
   const [rerunOpen, setRerunOpen] = useState(false);
   const [rerunSettings, setRerunSettings] = useState<AppSettings>(() => normalizeSettings(settings));
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareError, setShareError] = useState("");
+  const [shareId, setShareId] = useState("");
+  const [sharePath, setSharePath] = useState("");
   const panelId = useId();
   const rerunPickerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -334,6 +347,32 @@ function ConsensusDetails({
     setRerunOpen(true);
     onPickerOpen();
   }
+
+  async function publishShare() {
+    if (isGuest) { onRequireAccount(); return; }
+    setShareBusy(true); setShareError("");
+    try {
+      const response = await authenticatedFetch("/api/shares", { method: "POST", body: JSON.stringify({ requestId: result.requestId, question }) });
+      const payload = await response.json() as { id?: string; path?: string; error?: string };
+      if (!response.ok || !payload.id || !payload.path) throw new Error(payload.error ?? "Could not publish this card.");
+      setShareId(payload.id); setSharePath(payload.path);
+    } catch (error) { setShareError(error instanceof Error ? error.message : "Could not publish this card."); }
+    finally { setShareBusy(false); }
+  }
+
+  async function disableShare() {
+    if (!shareId) return;
+    setShareBusy(true); setShareError("");
+    try {
+      const response = await authenticatedFetch("/api/shares", { method: "DELETE", body: JSON.stringify({ id: shareId }) });
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Could not disable this link.");
+      setShareId(""); setSharePath(""); setShareOpen(false);
+    } catch (error) { setShareError(error instanceof Error ? error.message : "Could not disable this link."); }
+    finally { setShareBusy(false); }
+  }
+
+  const shareVotes = answerVotes(comparison ?? null);
 
   return (
     <div className={styles.consensusDetailsWrap}>
@@ -378,7 +417,31 @@ function ConsensusDetails({
         </div>}
       </div>
         {children}
+        <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} onClick={() => { setShareOpen(value => !value); setShareError(""); }} aria-expanded={shareOpen}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>
+          Share
+        </button>
       </div>
+      {shareOpen && <div className={styles.shareDialog} role="dialog" aria-label="Preview public answer card">
+        <div className={styles.historyHeader}><strong>Public answer preview</strong><button type="button" className={styles.folderAction} aria-label="Close share preview" onClick={() => setShareOpen(false)}>×</button></div>
+        <p className={styles.settingsNote}>Only this question, consolidated answer, response status, model votes, and comparison breakdown will be public. Your account, chat, files, project, and raw model responses stay private.</p>
+        <article className={styles.sharePreview}>
+          <span className={styles.messageRole}>Question</span><h4>{question}</h4>
+          <FormattedMarkdown>{result.consensus}</FormattedMarkdown>
+          <p className={styles.comparisonStatus}>{comparisonStatus(result)}</p>
+          {shareVotes.length ? <ul>{shareVotes.map((vote, index) => <li key={`${vote.question}-${vote.provider}-${index}`}><span>{vote.question ? `${vote.question} · ` : ""}{vote.provider}</span><strong>{vote.choice}</strong></li>)}</ul> : null}
+          {comparison && <details className={styles.sharePreviewBreakdown}>
+            <summary className={styles.sharePreviewLink}>Compare the reasoning</summary>
+            <ComparisonBreakdown comparison={comparison} />
+          </details>}
+        </article>
+        {sharePath ? <div className={styles.shareLinkRow}><input className={styles.settingsInput} readOnly aria-label="Public share link" value={`${window.location.origin}${sharePath}`} /><button type="button" className={styles.profileButton} onClick={() => void navigator.clipboard.writeText(`${window.location.origin}${sharePath}`)}>Copy</button></div> : null}
+        {shareError && <p className={styles.authError} role="alert">{shareError}</p>}
+        <div className={styles.shareActions}>
+          {sharePath ? <><a className={styles.profileButton} href={sharePath} target="_blank" rel="noreferrer">Open public card</a><button type="button" className={`${styles.profileButton} ${styles.dangerAction}`} disabled={shareBusy} onClick={() => void disableShare()}>Disable link</button></> :
+            <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={shareBusy} onClick={() => void publishShare()}>{shareBusy ? "Publishing…" : isGuest ? "Sign in to publish" : "Publish public link"}</button>}
+        </div>
+      </div>}
       <div id={panelId} className={styles.consensusDetails} hidden={!open}>
         <div className={styles.consensusBody}>
           {comparison ? <ComparisonBreakdown comparison={comparison} /> :
@@ -452,8 +515,10 @@ export default function Home() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [authError, setAuthError] = useState("");
   const [profileSyncError, setProfileSyncError] = useState("");
+  const [browserDataNotice, setBrowserDataNotice] = useState("");
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
   const [modelRefresh, setModelRefresh] = useState(0);
@@ -1250,6 +1315,10 @@ export default function Home() {
   async function handleAuth(event: FormEvent) {
     event.preventDefault();
     if (authBusy) return;
+    if (authMode === "signup" && !acceptedTerms) {
+      setAuthError("Agree to the Terms of Service and acknowledge the Privacy Policy to create an account.");
+      return;
+    }
     setAuthBusy(true);
     setAuthError("");
     setAuthNotice("");
@@ -1289,6 +1358,16 @@ export default function Home() {
     setUserId("");
     setIsGuest(true);
     await ensureBrowserSession().catch(() => setGuestError("Guest access is unavailable. Please sign in or try again later."));
+  }
+
+  function clearBrowserData() {
+    window.localStorage.removeItem(THEME_KEY);
+    window.localStorage.removeItem(CHAT_HISTORY_KEY);
+    window.localStorage.removeItem(REFERRAL_CODE_KEY);
+    window.localStorage.removeItem(LEGACY_PROFILES_KEY);
+    window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
+    setPendingReferralCode("");
+    setBrowserDataNotice("Merune’s local theme, chat cache, and pending referral data were cleared. Authentication remains active.");
   }
 
   function deleteChat(session: ChatSession) {
@@ -1501,6 +1580,10 @@ export default function Home() {
                       <p className={styles.settingsNote}>An account is only needed for Premium or to access your chats on another device.</p>
                       <input className={styles.settingsInput} type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="Email" required />
                       <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
+                      {authMode === "signup" && <label className={styles.legalConsent}>
+                        <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required />
+                        <span>I agree to the <Link href="/terms">Terms of Service</Link> and acknowledge the <Link href="/privacy">Privacy Policy</Link>. Email is required for account access and billing; Merune does not request marketing consent because it does not send marketing messages.</span>
+                      </label>}
                       {authError && <p className={styles.authError}>{authError}</p>}
                       {authNotice && <p role="status">{authNotice}</p>}
                       <button type="submit" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create free account"}</button>
@@ -1512,6 +1595,20 @@ export default function Home() {
                   ) : (
                     <div className={styles.accountRow}><span>Browsing as a guest</span><button type="button" className={styles.profileButton} onClick={() => { setShowAccountForm(true); setAuthMode("login"); }}>Sign in</button></div>
                   )}
+                </section>
+
+                <section className={styles.accountSection} aria-labelledby="policies-title">
+                  <h3 id="policies-title" className={styles.settingsSectionLabel}>Terms &amp; privacy</h3>
+                  <p className={styles.settingsNote}>Review the terms that govern your account, payments, data, and browser storage.</p>
+                  <nav className={styles.policyLinks} aria-label="Policies">
+                    <Link href="/terms">Terms of Service</Link><Link href="/privacy">Privacy Policy</Link>
+                    <Link href="/refunds">Refund Policy</Link><Link href="/cookies">Cookie &amp; storage policy</Link>
+                  </nav>
+                  <div className={styles.browserDataRow}>
+                    <div><strong>Browser data</strong><p className={styles.settingsNote}>No optional analytics or advertising tracking is active. Clear Merune&apos;s theme, local chat cache, and pending referral data here.</p></div>
+                    <button type="button" className={styles.profileButton} onClick={clearBrowserData}>Clear local data</button>
+                  </div>
+                  {browserDataNotice && <p className={styles.settingsNote} role="status">{browserDataNotice}</p>}
                 </section>
 
                 {usageSummary?.plan === "premium" && !["active", "trialing"].includes(usageSummary.subscriptionStatus) &&
@@ -1542,7 +1639,7 @@ export default function Home() {
                 {usageSummary?.topupAvailable && <section className={styles.usageCard} aria-label="Additional usage">
                   <p>You’ve reached your monthly limit. Add extra usage for a one-time C$4.20, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
                   <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("topup")}>{billingBusy ? "Opening…" : "Add usage · C$4.20"}</button>
-                  <p className={styles.settingsNote}>Valid until your monthly allowance resets. Your subscription stays the same.</p>
+                  <p className={styles.settingsNote}>C$4.20 CAD, charged once for 100 requests. Merune adds no separate fee; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/refunds">Refund policy</Link>.</p>
                 </section>}
               </div>}
             >
@@ -1724,6 +1821,12 @@ export default function Home() {
                     modelCatalog={modelCatalog}
                     modelDiscoveryErrors={modelDiscoveryErrors}
                     onPickerOpen={() => setModelRefresh(value => value + 1)}
+                    question={(() => {
+                      const source = chat.slice(0, index).reverse().find(turn => turn.role === "user");
+                      return source ? messageDisplay(source).text || "Question about an attached file" : "Shared question";
+                    })()}
+                    isGuest={isGuest}
+                    onRequireAccount={() => { setAuthMode("signup"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}
                     defaultOpen={settings.consensusDropdownDefaultOpen}
                   >
                 <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} disabled={isLoading} title="Reply to this message" aria-label="Reply to Merune’s message" onClick={() => {

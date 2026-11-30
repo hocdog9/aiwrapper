@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { PREMIUM_PRICES, type BillingInterval } from "@/lib/billing-plans";
 import styles from "../page.module.css";
 
@@ -55,6 +56,12 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
           </div>
           <strong className={styles.pricingPrice}>{tier.price}</strong>
           <p className={styles.settingsNote}>{tier.cadence}</p>
+          {tier.id !== "free" && <p className={styles.billingDisclosure}>
+            {tier.id === "month"
+              ? "C$6.90 CAD billed every month until cancelled."
+              : "C$69.00 CAD billed every year until cancelled."}
+            {" "}Merune adds no separate fee; applicable tax is shown at checkout. Renews automatically. Cancel future renewals through Manage subscription. <Link href="/refunds">Refund policy</Link>.
+          </p>}
           <ul className={styles.pricingFeatures}>
             {tier.features.map(feature => <li key={feature}>{feature}</li>)}
           </ul>

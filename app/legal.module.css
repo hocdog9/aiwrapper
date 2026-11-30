@@ -1,0 +1,21 @@
+.page { min-height: 100dvh; padding: 32px 18px 64px; background: #f8fafc; color: #111827; }
+.article { width: min(820px, 100%); margin: 0 auto; }
+.nav { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 24px; }
+.nav a, .article a { color: #2563eb; text-underline-offset: 3px; }
+.article h1 { margin: 0 0 8px; font-size: clamp(2rem, 6vw, 3rem); }
+.article h2 { margin: 30px 0 8px; font-size: 1.2rem; }
+.article p, .article li { line-height: 1.65; }
+.article ul { padding-left: 22px; }
+.meta { color: #64748b; }
+.review { margin: 22px 0; padding: 16px; border: 1px solid #f59e0b66; border-radius: 12px; background: #fffbeb; }
+.review strong { display: block; margin-bottom: 6px; }
+.tableWrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.table th, .table td { padding: 10px; border: 1px solid #94a3b84d; text-align: left; vertical-align: top; }
+@media (prefers-color-scheme: dark) {
+  .page { background: #0f172a; color: #e5e7eb; }
+  .article a, .nav a { color: #93c5fd; }
+  .meta { color: #94a3b8; }
+  .review { background: #4220064d; border-color: #f59e0b66; }
+}
+
