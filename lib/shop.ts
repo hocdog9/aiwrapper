@@ -1,6 +1,6 @@
 /** Cosmetic credits are separate from billing credits / chat request allowances. */
 export type ShopWallet = { balance: number };
-export type ShopCreditEvent = { source: "referral" | "weekly_activity"; amount: number; createdAt: string };
+export type ShopCreditEvent = { source: "referral" | "weekly_activity" | "feedback"; amount: number; createdAt: string };
 export const EMPTY_SHOP_WALLET: ShopWallet = { balance: 0 };
 export type ShopItemState = "coming-soon" | "locked" | "available" | "owned";
 export type ShopItem = {
@@ -22,9 +22,11 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
 ];
 export const SHOP_REWARDS = [
   { id: "invite", label: "Invite a friend", credits: 100, enabled: true },
+  { id: "feedback", label: "Share your first feedback", credits: 50, enabled: true },
   { id: "weekly", label: "Use the app on three separate days in a week", credits: 50, enabled: false },
 ] as const;
 export const INVITE_REWARD_CREDITS = SHOP_REWARDS.find(reward => reward.id === "invite")!.credits;
+export const FEEDBACK_REWARD_CREDITS = SHOP_REWARDS.find(reward => reward.id === "feedback")!.credits;
 export const SHOP_STATE_LABELS: Record<ShopItemState, string> = {
   "coming-soon": "Coming soon", locked: "Premium required", available: "Redeem", owned: "Owned",
 };

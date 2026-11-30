@@ -12,6 +12,7 @@ test("shop lists only implemented cosmetics while invite rewards are enabled", (
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_TEXT_ITEM_ID)?.state, "available");
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "invite")?.enabled, true);
+  assert.equal(SHOP_REWARDS.find(reward => reward.id === "feedback")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.enabled, false);
   assert.deepEqual(EMPTY_SHOP_WALLET, { balance: 0 });
 });

@@ -7,6 +7,7 @@ import styles from "../page.module.css";
 const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
   referral: "Friend invites",
   weekly_activity: "Weekly activity",
+  feedback: "Feedback",
 };
 
 function CreditIcon({ size = 16 }: { size?: number }) {
@@ -49,17 +50,20 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   const totals = events.reduce<Record<ShopCreditEvent["source"], number>>((result, event) => {
     result[event.source] += event.amount;
     return result;
-  }, { referral: 0, weekly_activity: 0 });
-  const total = totals.referral + totals.weekly_activity;
+  }, { referral: 0, weekly_activity: 0, feedback: 0 });
+  const total = totals.referral + totals.weekly_activity + totals.feedback;
   const referralPercent = total ? (totals.referral / total) * 100 : 0;
+  const weeklyPercent = total ? (totals.weekly_activity / total) * 100 : 0;
+  const feedbackPercent = total ? (totals.feedback / total) * 100 : 0;
   return <div className={styles.sourceChart}>
     <strong>Earnings by source</strong>
     <div className={styles.sourceChartBody}>
-      <svg viewBox="0 0 42 42" role="img" aria-label={total ? `${totals.referral} credits from friend invites and ${totals.weekly_activity} from weekly activity` : "No earnings by source yet"}>
+      <svg viewBox="0 0 42 42" role="img" aria-label={total ? `${totals.referral} credits from friend invites, ${totals.weekly_activity} from weekly activity, and ${totals.feedback} from feedback` : "No earnings by source yet"}>
         <circle cx="21" cy="21" r="15.9" className={styles.pieBackground} />
         {total > 0 && <>
           <circle cx="21" cy="21" r="15.9" className={styles.pieReferral} strokeDasharray={`${referralPercent} ${100 - referralPercent}`} />
-          <circle cx="21" cy="21" r="15.9" className={styles.pieWeekly} strokeDasharray={`${100 - referralPercent} ${referralPercent}`} strokeDashoffset={-referralPercent} />
+          <circle cx="21" cy="21" r="15.9" className={styles.pieWeekly} strokeDasharray={`${weeklyPercent} ${100 - weeklyPercent}`} strokeDashoffset={-referralPercent} />
+          <circle cx="21" cy="21" r="15.9" className={styles.pieFeedback} strokeDasharray={`${feedbackPercent} ${100 - feedbackPercent}`} strokeDashoffset={-(referralPercent + weeklyPercent)} />
         </>}
       </svg>
       <ul>{(Object.keys(totals) as ShopCreditEvent["source"][]).map(source => <li key={source}><i className={styles[source]} /><span>{SOURCE_LABELS[source]}</span><strong>{totals[source]}</strong></li>)}</ul>
@@ -76,7 +80,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
   const [earnings, setEarnings] = useState<ShopCreditEvent[]>([]);
   const [error, setError] = useState("");
-  const [section, setSection] = useState<"earn" | "shop" | "feedback">("earn");
+  const [section, setSection] = useState<"earn" | "shop">("earn");
   const [invite, setInvite] = useState<{ code: string; rewardCredits: number; invitedCount: number; creditsEarned: number } | null>(null);
   const [inviteStatus, setInviteStatus] = useState("");
   const [purchaseStatus, setPurchaseStatus] = useState("");
@@ -100,7 +104,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         const payload = await response.json();
         if (!Number.isSafeInteger(payload.wallet?.balance) || payload.wallet.balance < 0) throw new Error("Invalid balance");
         const history = Array.isArray(payload.earnings) ? payload.earnings.filter((event: ShopCreditEvent) =>
-          ["referral", "weekly_activity"].includes(event.source) && Number.isSafeInteger(event.amount) && event.amount > 0 && typeof event.createdAt === "string") : [];
+          ["referral", "weekly_activity", "feedback"].includes(event.source) && Number.isSafeInteger(event.amount) && event.amount > 0 && typeof event.createdAt === "string") : [];
         if (!controller.signal.aborted) { setWallet(payload.wallet); setEarnings(history); }
       } catch {
         if (!controller.signal.aborted) setError("Your credit balance is temporarily unavailable. Please reopen Rewards to try again.");
@@ -173,8 +177,10 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
       }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Could not send your feedback.");
+      if (Number.isSafeInteger(payload.balance) && payload.balance >= 0) setWallet({ balance: payload.balance });
+      if (payload.rewarded && payload.creditsAwarded > 0) setEarnings(current => [...current, { source: "feedback", amount: payload.creditsAwarded, createdAt: payload.createdAt }]);
       setFeedbackMessage(""); setFeedbackMayContact(false);
-      setFeedbackStatus("Thanks—your feedback was sent.");
+      setFeedbackStatus(payload.rewarded ? `Thanks—your feedback was sent and ${payload.creditsAwarded} credits were added.` : "Thanks—your feedback was sent. Your one-time feedback reward was already earned.");
     } catch (submitError) { setFeedbackError(submitError instanceof Error ? submitError.message : "Could not send your feedback."); }
     finally { setFeedbackBusy(false); }
   }
@@ -193,7 +199,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </div>
       </div>
       <div className={styles.rewardsTabs} role="tablist" aria-label="Rewards sections">
-        {(["earn", "shop", "feedback"] as const).map((tab, index, tabs) => <button key={tab} type="button" role="tab"
+        {(["earn", "shop"] as const).map((tab, index, tabs) => <button key={tab} type="button" role="tab"
           id={`${tabId}-${tab}-tab`} aria-controls={`${tabId}-${tab}-panel`} aria-selected={section === tab}
           tabIndex={section === tab ? 0 : -1} onClick={() => setSection(tab)}
           onKeyDown={event => {
@@ -204,7 +210,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
             event.preventDefault();
             setSection(tabs[next]);
             document.getElementById(`${tabId}-${tabs[next]}-tab`)?.focus();
-          }}>{tab === "earn" ? "Earn" : tab === "shop" ? "Shop" : "Feedback"}</button>)}
+          }}>{tab === "earn" ? "Earn" : "Shop"}</button>)}
       </div>
     </div>
     {error && <p role="alert" className={styles.authError}>{error}</p>}
@@ -231,7 +237,27 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </> : !inviteStatus ? <p className={styles.settingsNote}>Preparing your invite link…</p> : null}
         {inviteStatus && <p className={styles.settingsNote} role="status">{inviteStatus}</p>}
       </div>
-      <ul>{SHOP_REWARDS.filter(reward => reward.id !== "invite").map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming · +{reward.credits}</span></li>)}</ul>
+      <div className={styles.inviteReward}>
+        <div className={styles.rewardHeading}><strong>Share feedback</strong><span>{earnings.some(event => event.source === "feedback") ? "Reward earned" : `+${SHOP_REWARDS.find(reward => reward.id === "feedback")!.credits} credits`}</span></div>
+        <p className={styles.settingsNote}>Earn credits for your first valid feedback submission. You can continue sending feedback afterward without another reward.</p>
+        <form className={styles.feedbackForm} onSubmit={submitFeedback}>
+          <label><span>Type</span><select className={styles.settingsInput} value={feedbackCategory} onChange={event => setFeedbackCategory(event.target.value)}>
+            <option value="idea">Feature idea</option><option value="problem">Problem or confusing experience</option><option value="other">Other feedback</option>
+          </select></label>
+          <label><span>Feedback</span><textarea className={styles.settingsInput} rows={5} minLength={10} maxLength={4000} required value={feedbackMessage}
+            onChange={event => setFeedbackMessage(event.target.value)} placeholder="What happened, or what would you like to see?" /></label>
+          <div className={styles.feedbackCount}>{feedbackMessage.length.toLocaleString()} / 4,000</div>
+          <label className={styles.legalConsent}><input type="checkbox" checked={feedbackMayContact} onChange={event => setFeedbackMayContact(event.target.checked)} />
+            <span>Merune may contact me at my account email about this feedback. This is optional and is not marketing consent.</span></label>
+          {feedbackError && <p className={styles.authError} role="alert">{feedbackError}</p>}
+          {feedbackStatus && <p className={styles.settingsNote} role="status">{feedbackStatus}</p>}
+          <button type={isGuest ? "button" : "submit"} onClick={isGuest ? onRequireAccount : undefined}
+            className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={feedbackBusy || (!isGuest && feedbackMessage.trim().length < 10)}>
+            {feedbackBusy ? "Sending…" : isGuest ? "Create an account to earn" : "Send feedback"}
+          </button>
+        </form>
+      </div>
+      <ul>{SHOP_REWARDS.filter(reward => !["invite", "feedback"].includes(reward.id)).map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming · +{reward.credits}</span></li>)}</ul>
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
       <p className={styles.settingsNote}>Redeemed cosmetics appear in Settings, where you can equip or change them.</p>
@@ -260,25 +286,6 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>
       {purchaseStatus && <p className={styles.authError} role="alert">{purchaseStatus}</p>}
-    </section>
-    <section id={`${tabId}-feedback-panel`} role="tabpanel" aria-labelledby={`${tabId}-feedback-tab`} hidden={section !== "feedback"} className={styles.feedbackPanel}>
-      <div><h4 className={styles.settingsSectionLabel}>Share feedback</h4><p className={styles.settingsNote}>Tell us what would make Merune more useful. Feedback does not currently award credits.</p></div>
-      <form className={styles.feedbackForm} onSubmit={submitFeedback}>
-        <label><span>Type</span><select className={styles.settingsInput} value={feedbackCategory} onChange={event => setFeedbackCategory(event.target.value)}>
-          <option value="idea">Feature idea</option><option value="problem">Problem or confusing experience</option><option value="other">Other feedback</option>
-        </select></label>
-        <label><span>Feedback</span><textarea className={styles.settingsInput} rows={6} minLength={10} maxLength={4000} required value={feedbackMessage}
-          onChange={event => setFeedbackMessage(event.target.value)} placeholder="What happened, or what would you like to see?" /></label>
-        <div className={styles.feedbackCount}>{feedbackMessage.length.toLocaleString()} / 4,000</div>
-        <label className={styles.legalConsent}><input type="checkbox" checked={feedbackMayContact} onChange={event => setFeedbackMayContact(event.target.checked)} />
-          <span>Merune may contact me at my account email about this feedback. This is optional and is not marketing consent.</span></label>
-        {feedbackError && <p className={styles.authError} role="alert">{feedbackError}</p>}
-        {feedbackStatus && <p className={styles.settingsNote} role="status">{feedbackStatus}</p>}
-        <button type={isGuest ? "button" : "submit"} onClick={isGuest ? onRequireAccount : undefined}
-          className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={feedbackBusy || (!isGuest && feedbackMessage.trim().length < 10)}>
-          {feedbackBusy ? "Sending…" : isGuest ? "Create an account to send" : "Send feedback"}
-        </button>
-      </form>
     </section>
   </section>;
 }

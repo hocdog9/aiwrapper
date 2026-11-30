@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateRequest } from "@/lib/server/auth";
+import { FEEDBACK_REWARD_CREDITS } from "@/lib/shop";
 
 const CATEGORIES = new Set(["idea", "problem", "other"]);
 
@@ -15,16 +16,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Choose a category and enter 10–4,000 characters." }, { status: 400 });
   }
 
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const recent = await context.adminClient.from("product_feedback").select("id", { count: "exact", head: true })
-    .eq("user_id", context.user.id).gte("created_at", since);
-  if (recent.error) return NextResponse.json({ error: "Run the feedback migration before accepting submissions." }, { status: 503 });
-  if ((recent.count ?? 0) >= 5) return NextResponse.json({ error: "You’ve sent several notes today. Please try again tomorrow." }, { status: 429 });
-
-  const saved = await context.adminClient.from("product_feedback").insert({
-    user_id: context.user.id, category, message, may_contact: mayContact,
-  }).select("id").single();
-  if (saved.error) return NextResponse.json({ error: "Your feedback could not be saved. Please try again." }, { status: 500 });
-  return NextResponse.json({ submitted: true, id: saved.data.id }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
+  const saved = await context.adminClient.rpc("submit_product_feedback", {
+    p_user_id: context.user.id, p_category: category, p_message: message, p_may_contact: mayContact,
+  });
+  if (saved.error?.message.includes("FEEDBACK_RATE_LIMIT")) return NextResponse.json({ error: "You’ve sent several notes today. Please try again tomorrow." }, { status: 429 });
+  if (saved.error || !saved.data) return NextResponse.json({ error: "Run the updated feedback migration before accepting submissions." }, { status: 503 });
+  const result = saved.data as { submitted: boolean; id: string; rewarded: boolean; creditsAwarded: number; balance: number };
+  if (result.rewarded && result.creditsAwarded !== FEEDBACK_REWARD_CREDITS) return NextResponse.json({ error: "The feedback reward is configured incorrectly." }, { status: 500 });
+  return NextResponse.json({ ...result, createdAt: new Date().toISOString() }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 }
 
