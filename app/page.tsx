@@ -538,6 +538,12 @@ export default function Home() {
   const modelPickerRef = useRef<HTMLDetailsElement | null>(null);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("settings") !== "account") return;
+    const timer = window.setTimeout(() => { setSettingsTab(1); setShowSettings(true); }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
     void authenticatedFetch("/api/shop/cosmetics", { signal: controller.signal }).then(async response => {
@@ -1597,20 +1603,6 @@ export default function Home() {
                   )}
                 </section>
 
-                <section className={styles.accountSection} aria-labelledby="policies-title">
-                  <h3 id="policies-title" className={styles.settingsSectionLabel}>Terms &amp; privacy</h3>
-                  <p className={styles.settingsNote}>Review the terms that govern your account, payments, data, and browser storage.</p>
-                  <nav className={styles.policyLinks} aria-label="Policies">
-                    <Link href="/terms">Terms of Service</Link><Link href="/privacy">Privacy Policy</Link>
-                    <Link href="/refunds">Refund Policy</Link><Link href="/cookies">Cookie &amp; storage policy</Link>
-                  </nav>
-                  <div className={styles.browserDataRow}>
-                    <div><strong>Browser data</strong><p className={styles.settingsNote}>No optional analytics or advertising tracking is active. Clear Merune&apos;s theme, local chat cache, and pending referral data here.</p></div>
-                    <button type="button" className={styles.profileButton} onClick={clearBrowserData}>Clear local data</button>
-                  </div>
-                  {browserDataNotice && <p className={styles.settingsNote} role="status">{browserDataNotice}</p>}
-                </section>
-
                 {usageSummary?.plan === "premium" && !["active", "trialing"].includes(usageSummary.subscriptionStatus) &&
                   <p className={styles.authError}>Update your payment details to resume Premium.</p>}
 
@@ -1641,6 +1633,20 @@ export default function Home() {
                   <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("topup")}>{billingBusy ? "Opening…" : "Add usage · C$4.20"}</button>
                   <p className={styles.settingsNote}>C$4.20 CAD, charged once for 100 requests. Merune adds no separate fee; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/refunds">Refund policy</Link>.</p>
                 </section>}
+
+                <section className={styles.accountSection} aria-labelledby="policies-title">
+                  <h3 id="policies-title" className={styles.settingsSectionLabel}>Terms &amp; privacy</h3>
+                  <p className={styles.settingsNote}>Review the terms that govern your account, payments, data, and browser storage.</p>
+                  <nav className={styles.policyLinks} aria-label="Policies">
+                    <Link href="/terms">Terms of Service</Link><Link href="/privacy">Privacy Policy</Link>
+                    <Link href="/refunds">Refund Policy</Link><Link href="/cookies">Cookie &amp; storage policy</Link>
+                  </nav>
+                  <div className={styles.browserDataRow}>
+                    <div><strong>Browser data</strong><p className={styles.settingsNote}>No optional analytics or advertising tracking is active. Clear Merune&apos;s theme, local chat cache, and pending referral data here.</p></div>
+                    <button type="button" className={styles.profileButton} onClick={clearBrowserData}>Clear local data</button>
+                  </div>
+                  {browserDataNotice && <p className={styles.settingsNote} role="status">{browserDataNotice}</p>}
+                </section>
               </div>}
             >
             <div className={styles.settingsContent}>
