@@ -1851,6 +1851,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 }
 .cleanMode button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .cleanMode .answerActions .actionLabel { display: none; }
+.cleanMode .replyAction .actionLabel { display: none; }
 .cleanMode .answerActions .compareButton,
 .cleanMode .answerActions .regenerateButton,
 .cleanMode .answerActions .replyAction {
@@ -1861,6 +1862,19 @@ button.replyQuote { width: 100%; cursor: pointer; }
   gap: 0;
 }
 .cleanMode .answerActions .compareButton { justify-content: center; }
+.cleanMode .answerActions .compareButton::after { position: relative; left: -1px; top: -1px; }
+.cleanMode .messageBubble .replyAction {
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 8px;
+  gap: 0;
+  border-color: var(--accent-color);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-color) 9%, transparent);
+  color: var(--accent-color);
+}
+.cleanMode .messageBubble .replyAction:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
 .customBackgroundColor .chatArea { background: var(--custom-background-color); }
 .customBackgroundImage .chatArea {
   background-color: transparent;

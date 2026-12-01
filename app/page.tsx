@@ -424,7 +424,7 @@ function ConsensusDetails({
         </button>
       </div>
       {shareOpen && <div className={styles.shareDialog} role="dialog" aria-label="Preview public answer card">
-        <div className={styles.historyHeader}><strong>Public answer preview</strong><button type="button" className={styles.folderAction} aria-label="Close share preview" onClick={() => setShareOpen(false)}>×</button></div>
+        <div className={styles.historyHeader}><strong>Public answer preview</strong><button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Close share preview" onClick={() => setShareOpen(false)}>×</button></div>
         <p className={styles.settingsNote}>Only this question, consolidated answer, response status, model votes, and comparison breakdown will be public. Your account, chat, files, project, and raw model responses stay private.</p>
         <article className={styles.sharePreview}>
           <span className={styles.messageRole}>Question</span><h4>{question}</h4>
@@ -1655,7 +1655,7 @@ export default function Home() {
         if (event.key === "Escape") { event.preventDefault(); setChatMenu(null); }
       }}>
         <div ref={chatMenuRef} className={styles.chatMenu} style={{ ...chatMenuPosition, maxHeight: `calc(100dvh - ${chatMenuPosition.top + 12}px)` }} role="dialog" aria-label="Chat actions" onClick={event => event.stopPropagation()}>
-          <div className={styles.historyHeader}><strong>Move chat to</strong><button type="button" className={styles.folderAction} aria-label="Close chat actions" onClick={() => setChatMenu(null)}>×</button></div>
+          <div className={styles.historyHeader}><strong>Move chat to</strong><button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Close chat actions" onClick={() => setChatMenu(null)}>×</button></div>
           {[{ id: null, name: "Chats" }, ...projects].map(project => <button key={project.id ?? "personal"} type="button" className={styles.folderRow}
             disabled={navigationBusy || !projectReady || (sessions.find(s => s.id === chatMenu)?.project_id ?? null) === project.id}
             onClick={() => moveChat(chatMenu, project.id)}>{folderIcon}<span>{project.name}</span></button>)}
@@ -1930,7 +1930,7 @@ export default function Home() {
               <div className={styles.colorEditorDialog} role="dialog" aria-modal="true" aria-labelledby="color-editor-title" onMouseDown={event => event.stopPropagation()}>
                 <div className={styles.historyHeader}>
                   <strong id="color-editor-title">{colorEditor === "accent" ? "Custom accent color" : colorEditor === "text" ? "Custom text color" : "Custom background color"}</strong>
-                  <button type="button" className={styles.folderAction} aria-label="Close color picker" title="Close" onClick={closeColorEditor}>×</button>
+                  <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label={`Close ${colorEditor === "accent" ? "custom accent color" : colorEditor === "text" ? "custom text color" : "custom background color"} editor`} title="Close" onClick={closeColorEditor}>×</button>
                 </div>
                 <label className={styles.colorEditorPicker}>
                   <span>Choose a color</span>
@@ -2100,7 +2100,7 @@ export default function Home() {
           </div>}
           {replyTo && <div className={styles.replyDraft}>
             <div className={styles.replyQuote} role="status"><strong>Replying to {replyTo.role === "user" ? "you" : "Merune"}</strong><span>{replyTo.text}</span></div>
-            <button type="button" className={styles.folderAction} aria-label="Cancel reply" title="Cancel reply" onClick={() => setReplyTo(null)}>×</button>
+            <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Cancel reply" title="Cancel reply" onClick={() => setReplyTo(null)}>×</button>
           </div>}
           <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} multiple hidden
             onChange={event => {
@@ -2113,7 +2113,7 @@ export default function Home() {
           {attachedDocuments.length > 0 && <div className={styles.documentAttachments}>
             {attachedDocuments.map((file, index) => <span key={`${file.name}-${index}`} className={styles.documentChip}>
               {file.name}{file.pages ? ` · ${file.pages.length} pages · text reference` : ""}
-              <button type="button" disabled={isReadingFiles} aria-label={`Remove ${file.name}`} onClick={() => {
+              <button type="button" className={styles.dangerAction} disabled={isReadingFiles} aria-label={`Remove ${file.name}`} onClick={() => {
                 setAttachedDocuments(current => current.filter((_, i) => i !== index));
                 setAttachmentError(null);
               }}>×</button>
