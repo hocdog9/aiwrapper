@@ -380,13 +380,13 @@ function ConsensusDetails({
       <p className={styles.comparisonStatus}>{comparisonStatus(result)}</p>
       <div className={styles.answerActions}>
         <button type="button" className={`${styles.consensusSummary} ${styles.compareButton}`}
-          aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
-          Compare models
+          aria-expanded={open} aria-controls={panelId} aria-label="Compare models" title="Compare models" onClick={() => setOpen(value => !value)}>
+          <span className={styles.actionLabel}>Compare models</span>
         </button>
       <div ref={rerunPickerRef} className={styles.rerunPicker}>
         <button type="button" className={styles.regenerateButton} onClick={openRerunPicker} disabled={disabled}
           aria-haspopup="dialog" aria-expanded={rerunOpen} aria-label="Choose models and rerun" title="Choose models and rerun">
-          <span aria-hidden="true">↻</span> Rerun with different models
+          <span aria-hidden="true">↻</span><span className={styles.actionLabel}>Rerun with different models</span>
         </button>
         {rerunOpen && <div className={styles.rerunPickerMenu} role="dialog" aria-label="Choose models for this rerun">
           <p className={styles.modelPickerTitle}>Models for this rerun</p>
@@ -418,9 +418,9 @@ function ConsensusDetails({
         </div>}
       </div>
         {children}
-        <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} onClick={() => { setShareOpen(value => !value); setShareError(""); }} aria-expanded={shareOpen}>
+        <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} onClick={() => { setShareOpen(value => !value); setShareError(""); }} aria-expanded={shareOpen} aria-label="Share answer" title="Share answer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>
-          Share
+          <span className={styles.actionLabel}>Share</span>
         </button>
       </div>
       {shareOpen && <div className={styles.shareDialog} role="dialog" aria-label="Preview public answer card">
@@ -1983,7 +1983,7 @@ export default function Home() {
                   composerRef.current?.focus();
                 }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5-6 6 6 6M3 11h10a7 7 0 0 1 7 7" /></svg>
-                  Reply
+                  <span className={styles.actionLabel}>Reply</span>
                 </button>
                   </ConsensusDetails>
                 )}
@@ -1994,7 +1994,7 @@ export default function Home() {
                   composerRef.current?.focus();
                 }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5-6 6 6 6M3 11h10a7 7 0 0 1 7 7" /></svg>
-                  Reply
+                  <span className={styles.actionLabel}>Reply</span>
                 </button>
                 )}
 

@@ -1837,6 +1837,17 @@ button.replyQuote { width: 100%; cursor: pointer; }
   box-shadow: 0 3px 12px rgba(15, 23, 42, .09), inset 0 0 0 1px rgba(255, 255, 255, .025);
 }
 .cleanMode button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.cleanMode .answerActions .actionLabel { display: none; }
+.cleanMode .answerActions .compareButton,
+.cleanMode .answerActions .regenerateButton,
+.cleanMode .answerActions .replyAction {
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 8px;
+  gap: 0;
+}
+.cleanMode .answerActions .compareButton { justify-content: center; }
 .customBackgroundColor .chatArea { background: var(--custom-background-color); }
 .customBackgroundImage .chatArea {
   background-color: transparent;
