@@ -1837,6 +1837,18 @@ button.replyQuote { width: 100%; cursor: pointer; }
   box-shadow: 0 3px 12px rgba(15, 23, 42, .09), inset 0 0 0 1px rgba(255, 255, 255, .025);
 }
 .cleanMode button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.customBackgroundColor .chatArea { background: var(--custom-background-color); }
+.customBackgroundImage .chatArea {
+  background-color: transparent;
+  background-image: linear-gradient(rgba(245, 245, 244, .48), rgba(245, 245, 244, .48)), var(--custom-background-image);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+.dark.customBackgroundImage .chatArea {
+  background-image: linear-gradient(rgba(15, 23, 42, .5), rgba(15, 23, 42, .5)), var(--custom-background-image);
+}
+.backgroundControls { display: grid; gap: 8px; }
 .shopEarn ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 4px 0 0; }
 .shopEarn li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .85rem; }
 .inviteReward { display: grid; gap: 9px; padding: 12px; border: 1px solid #94a3b840; border-radius: 10px; }

@@ -38,6 +38,8 @@ test("paid subscription rewards are atomic, idempotent, and server-only", async 
     assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 225 }]);
     await db.exec(`select purchase_shop_item('${user}', 'clean-mode', 100)`);
     assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 125 }]);
+    await db.exec(`select purchase_shop_item('${user}', 'custom-background', 100)`);
+    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 25 }]);
     await assert.rejects(db.exec(`set role authenticated; select grant_subscription_shop_credits('${user}', 'in_client', 'sub_test', 'month', 25)`), /permission denied/);
   } finally { await db.close(); }
 });

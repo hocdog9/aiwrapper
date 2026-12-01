@@ -7,9 +7,22 @@ alter table public.shop_credit_events add constraint shop_credit_events_source_c
   check (source in ('referral', 'weekly_activity', 'feedback', 'subscription'));
 
 alter table public.shop_preferences add column if not exists clean_mode boolean not null default false;
+alter table public.shop_preferences add column if not exists background_enabled boolean not null default false;
+create table if not exists public.shop_custom_backgrounds (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('color', 'image')),
+  value text not null,
+  mime_type text check (mime_type is null or mime_type in ('image/png', 'image/gif')),
+  updated_at timestamptz not null default now(),
+  check ((kind = 'color' and value ~ '^#[0-9A-Fa-f]{6}$' and mime_type is null)
+    or (kind = 'image' and value ~ '^data:image/(png|gif);base64,' and mime_type is not null and octet_length(value) <= 2800000))
+);
+alter table public.shop_custom_backgrounds enable row level security;
+revoke all on public.shop_custom_backgrounds from public, anon, authenticated;
+grant all on public.shop_custom_backgrounds to service_role;
 alter table public.shop_purchases drop constraint if exists shop_purchases_item_id_check;
 alter table public.shop_purchases add constraint shop_purchases_item_id_check
-  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode'));
+  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background'));
 
 create table if not exists public.shop_subscription_rewards (
   id uuid primary key default gen_random_uuid(),
@@ -40,7 +53,7 @@ as $$
 declare
   v_balance integer;
 begin
-  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode') or p_price <> 100 then
+  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background') or p_price <> 100 then
     raise exception 'INVALID_SHOP_ITEM';
   end if;
   if exists(select 1 from public.shop_purchases where user_id = p_user_id and item_id = p_item_id) then

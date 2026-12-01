@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
+import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
 const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
@@ -74,8 +74,8 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, cleanModeOwned, request, onRequireAccount, onPurchased }: {
-  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean; customTextOwned: boolean; cleanModeOwned: boolean;
+export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, cleanModeOwned, customBackgroundOwned, request, onRequireAccount, onPurchased }: {
+  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean; customTextOwned: boolean; cleanModeOwned: boolean; customBackgroundOwned: boolean;
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
   onPurchased: (itemId: string, balance: number) => void;
@@ -297,6 +297,12 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
           <button type="button" className={`${styles.profileButton} ${!cleanModeOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !cleanModeOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
             onClick={() => isGuest ? onRequireAccount() : cleanModeOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : cleanModeOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
+          </button>
+        </> : item.id === CUSTOM_BACKGROUND_ITEM_ID ? <>
+          <p className={styles.settingsNote}>Personalize the chat background with a solid color, PNG, or animated GIF.</p>
+          <button type="button" className={`${styles.profileButton} ${!customBackgroundOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customBackgroundOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
+            onClick={() => isGuest ? onRequireAccount() : customBackgroundOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customBackgroundOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>
