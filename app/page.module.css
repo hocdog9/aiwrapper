@@ -1803,17 +1803,19 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .dark .chartLabels { color: #94a3b8; }
 .sourceChartBody { display: grid; grid-template-columns: 94px minmax(0, 1fr); align-items: center; gap: 10px; }
 .sourceChart svg { width: 94px; height: 94px; transform: rotate(-90deg); }
-.pieBackground, .pieReferral, .pieWeekly, .pieFeedback { fill: none; stroke-width: 7; }
+.pieBackground, .pieReferral, .pieWeekly, .pieFeedback, .pieSubscription { fill: none; stroke-width: 7; }
 .pieBackground { stroke: #94a3b830; }
 .pieReferral { stroke: var(--accent-color); }
 .pieWeekly { stroke: #34d399; }
 .pieFeedback { stroke: #f59e0b; }
+.pieSubscription { stroke: #38bdf8; }
 .shopEarn .sourceChart ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .shopEarn .sourceChart li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: .7rem; }
 .sourceChart li i { width: 8px; height: 8px; border-radius: 50%; }
 .sourceChart li i.referral { background: var(--accent-color); }
 .sourceChart li i.weekly_activity { background: #34d399; }
 .sourceChart li i.feedback { background: #f59e0b; }
+.sourceChart li i.subscription { background: #38bdf8; }
 .shopEarn ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 4px 0 0; }
 .shopEarn li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .85rem; }
 .inviteReward { display: grid; gap: 9px; padding: 12px; border: 1px solid #94a3b840; border-radius: 10px; }

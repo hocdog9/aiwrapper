@@ -7,13 +7,14 @@ import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP
 test("shop lists only implemented cosmetics while invite rewards are enabled", () => {
   assert.equal(SHOP_ITEMS.length, 3);
   assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 3);
-  assert.ok(SHOP_ITEMS.every(item => item.price > 0));
+  assert.ok(SHOP_ITEMS.every(item => item.price === 100));
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_LOADER_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_TEXT_ITEM_ID)?.state, "available");
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "invite")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "feedback")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.enabled, false);
+  assert.ok(SHOP_REWARDS.every(reward => reward.credits === 100));
   assert.deepEqual(EMPTY_SHOP_WALLET, { balance: 0 });
 });
 
@@ -66,11 +67,11 @@ test("referral awards are atomic, single-use, and reject self referrals", async 
     assert.equal((await db.query("select * from shop_referrals")).rows.length, 1);
     assert.deepEqual((await db.query("select source, amount from shop_credit_events")).rows, [{ source: "referral", amount: 100 }]);
     await db.exec(`update shop_wallets set balance = 800 where user_id = '${alice}';
-      select redeem_custom_loader('${alice}', 300, 'data:image/png;base64,AAAA');
-      select redeem_custom_loader('${alice}', 300, 'data:image/png;base64,BBBB');
-      select redeem_custom_accent('${alice}', 250, '#123abc');
-      select redeem_custom_accent('${alice}', 250, '#ABCDEF');`);
-    assert.deepEqual((await db.query(`select balance from shop_wallets where user_id = '${alice}'`)).rows, [{ balance: 250 }]);
+      select redeem_custom_loader('${alice}', 100, 'data:image/png;base64,AAAA');
+      select redeem_custom_loader('${alice}', 100, 'data:image/png;base64,BBBB');
+      select redeem_custom_accent('${alice}', 100, '#123abc');
+      select redeem_custom_accent('${alice}', 100, '#ABCDEF');`);
+    assert.deepEqual((await db.query(`select balance from shop_wallets where user_id = '${alice}'`)).rows, [{ balance: 600 }]);
     assert.deepEqual((await db.query("select item_id, image_data_url from shop_cosmetics")).rows,
       [{ item_id: "custom-loader", image_data_url: "data:image/png;base64,BBBB" }]);
     assert.deepEqual((await db.query("select color from shop_custom_accents")).rows, [{ color: "#ABCDEF" }]);

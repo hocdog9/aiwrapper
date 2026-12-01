@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { paidTopup } from "@/lib/billing-topup";
 import { createAdminClient } from "@/lib/server/auth";
+import { subscriptionRewardCredits, type SubscriptionRewardInterval } from "@/lib/subscription-rewards";
 
 export const runtime = "nodejs";
 
@@ -31,6 +32,26 @@ async function applySubscription(
     p_event_created: eventCreated,
   });
   if (error) throw new Error("Could not update billing entitlement.");
+}
+
+async function grantSubscriptionReward(
+  admin: NonNullable<ReturnType<typeof createAdminClient>>,
+  invoice: Stripe.Invoice,
+  subscription: Stripe.Subscription,
+) {
+  const item = subscription.items.data[0];
+  const interval = item?.price.recurring?.interval;
+  const userId = subscription.metadata.userId ?? invoice.metadata?.userId;
+  if (!userId || subscription.metadata.planId !== "premium" || invoice.status !== "paid" || invoice.amount_paid <= 0 ||
+      (interval !== "month" && interval !== "year") || !["active", "trialing"].includes(subscription.status)) return;
+  const { error } = await admin.rpc("grant_subscription_shop_credits", {
+    p_user_id: userId,
+    p_invoice_id: invoice.id,
+    p_subscription_id: subscription.id,
+    p_interval: interval,
+    p_credits: subscriptionRewardCredits(interval as SubscriptionRewardInterval),
+  });
+  if (error) throw new Error("Could not grant subscription reward.");
 }
 
 export async function POST(request: NextRequest) {
@@ -93,6 +114,7 @@ export async function POST(request: NextRequest) {
       if (subscriptionId) {
         const subscription = await new Stripe(secretKey).subscriptions.retrieve(subscriptionId);
         await applySubscription(admin, subscription, verifiedEvent.created);
+        if (verifiedEvent.type === "invoice.paid") await grantSubscriptionReward(admin, invoice, subscription);
       }
     }
 

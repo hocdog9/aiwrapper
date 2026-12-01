@@ -8,6 +8,7 @@ const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
   referral: "Friend invites",
   weekly_activity: "Weekly activity",
   feedback: "Feedback",
+  subscription: "Premium subscription",
 };
 
 function CreditIcon({ size = 16 }: { size?: number }) {
@@ -50,20 +51,22 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   const totals = events.reduce<Record<ShopCreditEvent["source"], number>>((result, event) => {
     result[event.source] += event.amount;
     return result;
-  }, { referral: 0, weekly_activity: 0, feedback: 0 });
-  const total = totals.referral + totals.weekly_activity + totals.feedback;
+  }, { referral: 0, weekly_activity: 0, feedback: 0, subscription: 0 });
+  const total = totals.referral + totals.weekly_activity + totals.feedback + totals.subscription;
   const referralPercent = total ? (totals.referral / total) * 100 : 0;
   const weeklyPercent = total ? (totals.weekly_activity / total) * 100 : 0;
   const feedbackPercent = total ? (totals.feedback / total) * 100 : 0;
+  const subscriptionPercent = total ? (totals.subscription / total) * 100 : 0;
   return <div className={styles.sourceChart}>
     <strong>Earnings by source</strong>
     <div className={styles.sourceChartBody}>
-      <svg viewBox="0 0 42 42" role="img" aria-label={total ? `${totals.referral} credits from friend invites, ${totals.weekly_activity} from weekly activity, and ${totals.feedback} from feedback` : "No earnings by source yet"}>
+      <svg viewBox="0 0 42 42" role="img" aria-label={total ? `${totals.referral} credits from friend invites, ${totals.weekly_activity} from weekly activity, ${totals.feedback} from feedback, and ${totals.subscription} from Premium subscriptions` : "No earnings by source yet"}>
         <circle cx="21" cy="21" r="15.9" className={styles.pieBackground} />
         {total > 0 && <>
           <circle cx="21" cy="21" r="15.9" className={styles.pieReferral} strokeDasharray={`${referralPercent} ${100 - referralPercent}`} />
           <circle cx="21" cy="21" r="15.9" className={styles.pieWeekly} strokeDasharray={`${weeklyPercent} ${100 - weeklyPercent}`} strokeDashoffset={-referralPercent} />
           <circle cx="21" cy="21" r="15.9" className={styles.pieFeedback} strokeDasharray={`${feedbackPercent} ${100 - feedbackPercent}`} strokeDashoffset={-(referralPercent + weeklyPercent)} />
+          <circle cx="21" cy="21" r="15.9" className={styles.pieSubscription} strokeDasharray={`${subscriptionPercent} ${100 - subscriptionPercent}`} strokeDashoffset={-(referralPercent + weeklyPercent + feedbackPercent)} />
         </>}
       </svg>
       <ul>{(Object.keys(totals) as ShopCreditEvent["source"][]).map(source => <li key={source}><i className={styles[source]} /><span>{SOURCE_LABELS[source]}</span><strong>{totals[source]}</strong></li>)}</ul>
@@ -104,7 +107,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         const payload = await response.json();
         if (!Number.isSafeInteger(payload.wallet?.balance) || payload.wallet.balance < 0) throw new Error("Invalid balance");
         const history = Array.isArray(payload.earnings) ? payload.earnings.filter((event: ShopCreditEvent) =>
-          ["referral", "weekly_activity", "feedback"].includes(event.source) && Number.isSafeInteger(event.amount) && event.amount > 0 && typeof event.createdAt === "string") : [];
+          ["referral", "weekly_activity", "feedback", "subscription"].includes(event.source) && Number.isSafeInteger(event.amount) && event.amount > 0 && typeof event.createdAt === "string") : [];
         if (!controller.signal.aborted) { setWallet(payload.wallet); setEarnings(history); }
       } catch {
         if (!controller.signal.aborted) setError("Your credit balance is temporarily unavailable. Please reopen Rewards to try again.");
@@ -219,6 +222,10 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
       <div className={styles.earningsAnalytics}>
         <EarningsLineChart events={earnings} />
         <EarningsSourceChart events={earnings} />
+      </div>
+      <div className={styles.inviteReward}>
+        <div className={styles.rewardHeading}><strong>Premium subscription</strong><span>+25 credits / month</span></div>
+        <p className={styles.settingsNote}>Monthly Premium earns 25 credits after each successful payment. Annual Premium earns the equivalent 300 credits after its annual payment.</p>
       </div>
       <div className={styles.inviteReward}>
         <div className={styles.rewardHeading}><strong>Invite a friend</strong><span>+{SHOP_REWARDS[0].credits} credits</span></div>

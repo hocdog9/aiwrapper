@@ -25,8 +25,8 @@ test("only the first valid feedback atomically awards credits", async () => {
     await db.exec(migration); await db.exec(migration);
     await db.exec(`select submit_product_feedback('${user}', 'idea', 'Please add a useful feature.', false);
       select submit_product_feedback('${user}', 'problem', 'This part was confusing to use.', true);`);
-    assert.deepEqual((await db.query(`select balance from shop_wallets where user_id = '${user}'`)).rows, [{ balance: 50 }]);
-    assert.deepEqual((await db.query("select source, amount from shop_credit_events where source='feedback'")).rows, [{ source: "feedback", amount: 50 }]);
+    assert.deepEqual((await db.query(`select balance from shop_wallets where user_id = '${user}'`)).rows, [{ balance: 100 }]);
+    assert.deepEqual((await db.query("select source, amount from shop_credit_events where source='feedback'")).rows, [{ source: "feedback", amount: 100 }]);
     assert.equal((await db.query("select * from product_feedback")).rows.length, 2);
   } finally { await db.close(); }
 });

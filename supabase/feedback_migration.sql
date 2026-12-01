@@ -20,7 +20,7 @@ create index if not exists product_feedback_user_created_idx on public.product_f
 -- submissions cannot claim the reward twice.
 alter table public.shop_credit_events drop constraint if exists shop_credit_events_source_check;
 alter table public.shop_credit_events add constraint shop_credit_events_source_check
-  check (source in ('referral', 'weekly_activity', 'feedback'));
+  check (source in ('referral', 'weekly_activity', 'feedback', 'subscription'));
 
 create or replace function public.submit_product_feedback(
   p_user_id uuid,
@@ -34,7 +34,7 @@ set search_path = public
 as $$
 declare
   v_feedback_id uuid;
-  v_reward integer := 50;
+  v_reward integer := 100;
   v_balance integer;
   v_awarded boolean := false;
 begin

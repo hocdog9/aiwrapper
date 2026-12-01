@@ -207,9 +207,9 @@ declare
   v_expected_price integer;
 begin
   v_expected_price := case p_item_id
-    when 'custom-loader' then 300
-    when 'custom-accent' then 250
-    when 'custom-text' then 250
+    when 'custom-loader' then 100
+    when 'custom-accent' then 100
+    when 'custom-text' then 100
     else null
   end;
   if v_expected_price is null or p_price <> v_expected_price then
