@@ -1887,6 +1887,11 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .cleanMode .composerUploadButton:hover:not(:disabled),
 .cleanMode .modelPickerButton:hover { background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
 .customBackgroundColor .chatArea { background: var(--custom-background-color); }
+.cleanMode.customBackgroundColor .sidebar {
+  background: var(--custom-background-color);
+  border-right-color: transparent;
+  backdrop-filter: none;
+}
 .cleanMode.customBackgroundColor .composer {
   background: transparent;
   border-top-color: transparent;

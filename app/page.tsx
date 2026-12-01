@@ -716,6 +716,30 @@ export default function Home() {
     setColorEditor(null);
   }
 
+  async function resetDisplayDefaults() {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setCosmeticError("");
+    try {
+      const updates: Promise<Response>[] = [];
+      if (ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics", { method: "PUT", body: JSON.stringify({ loadingItemId: null }) }));
+      if (ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/accent", { method: "PUT", body: JSON.stringify({ color: null }) }));
+      if (ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/text", { method: "PUT", body: JSON.stringify({ color: null }) }));
+      if (ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/clean", { method: "PUT", body: JSON.stringify({ enabled: false }) }));
+      if (ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/background", { method: "PUT", body: JSON.stringify({ enabled: false }) }));
+      const responses = await Promise.all(updates);
+      if (responses.some(response => !response.ok)) throw new Error("Could not reset every display preference.");
+      setEquippedLoadingItemId(null);
+      setEquippedAccentColor(null);
+      setEquippedBodyTextColor(null);
+      setCleanMode(false);
+      setBackgroundEnabled(false);
+      setIsDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
+      setSettings(current => ({ ...current, consensusDropdownDefaultOpen: false }));
+      closeColorEditor();
+    } catch (resetError) { setCosmeticError(resetError instanceof Error ? resetError.message : "Could not reset display preferences."); }
+    finally { setCosmeticBusy(false); }
+  }
+
   useEffect(() => {
     const url = new URL(window.location.href);
     const incoming = url.searchParams.get("ref")?.trim() ?? "";
@@ -1921,6 +1945,9 @@ export default function Home() {
               </div>
             </>}
           </div>
+          <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => void resetDisplayDefaults()}>
+            {cosmeticBusy ? "Resetting…" : "Reset to defaults"}
+          </button>
           {cosmeticError && <p className={styles.authError} role="alert">{cosmeticError}</p>}
             </div>
           </section>}
