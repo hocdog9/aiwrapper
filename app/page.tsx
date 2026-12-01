@@ -18,7 +18,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
+import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -535,6 +535,7 @@ export default function Home() {
   const [customTextColor, setCustomTextColor] = useState("");
   const [textColorDraft, setTextColorDraft] = useState("#D1D5DB");
   const [equippedBodyTextColor, setEquippedBodyTextColor] = useState<string | null>(null);
+  const [cleanMode, setCleanMode] = useState(false);
   const [cosmeticBusy, setCosmeticBusy] = useState(false);
   const [cosmeticError, setCosmeticError] = useState("");
   const cosmeticFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -550,7 +551,7 @@ export default function Home() {
     if (!userId) return;
     const controller = new AbortController();
     void authenticatedFetch("/api/shop/cosmetics", { signal: controller.signal }).then(async response => {
-      const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; customTextColor?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; equippedBodyTextColor?: string | null; ownedItemIds?: string[]; error?: string };
+      const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; customTextColor?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; equippedBodyTextColor?: string | null; cleanMode?: boolean; ownedItemIds?: string[]; error?: string };
       if (!response.ok) throw new Error(payload.error ?? "Could not load cosmetic settings.");
       if (!controller.signal.aborted) {
         setCustomLoaderUrl(payload.customLoader?.imageDataUrl ?? "");
@@ -561,6 +562,7 @@ export default function Home() {
         setCustomTextColor(payload.customTextColor?.color ?? "");
         setTextColorDraft(payload.customTextColor?.color ?? "#D1D5DB");
         setEquippedBodyTextColor(payload.equippedBodyTextColor ?? null);
+        setCleanMode(payload.cleanMode === true);
         setOwnedCosmetics(Array.isArray(payload.ownedItemIds) ? payload.ownedItemIds : []);
       }
     }).catch(error => {
@@ -644,6 +646,18 @@ export default function Home() {
       if (!response.ok) throw new Error(payload.error ?? "Could not change the text color.");
       setEquippedBodyTextColor(payload.equippedBodyTextColor ?? null);
     } catch (textError) { setCosmeticError(textError instanceof Error ? textError.message : "Could not change the text color."); }
+    finally { setCosmeticBusy(false); }
+  }
+
+  async function equipCleanMode(enabled: boolean) {
+    if (cosmeticBusy) return;
+    setCosmeticBusy(true); setCosmeticError("");
+    try {
+      const response = await authenticatedFetch("/api/shop/cosmetics/clean", { method: "PUT", body: JSON.stringify({ enabled }) });
+      const payload = await response.json() as { cleanMode?: boolean; error?: string };
+      if (!response.ok || typeof payload.cleanMode !== "boolean") throw new Error(payload.error ?? "Could not change Clean mode.");
+      setCleanMode(payload.cleanMode);
+    } catch (cleanError) { setCosmeticError(cleanError instanceof Error ? cleanError.message : "Could not change Clean mode."); }
     finally { setCosmeticBusy(false); }
   }
 
@@ -1498,7 +1512,7 @@ export default function Home() {
   }
 
   return (
-    <main className={`${styles.shell} ${isDark ? styles.dark : styles.light}`} style={{ ...(equippedAccentColor ? { "--accent-color": equippedAccentColor } : {}), ...(equippedBodyTextColor ? { "--body-text-color": equippedBodyTextColor } : {}) } as CSSProperties}>
+    <main className={`${styles.shell} ${isDark ? styles.dark : styles.light} ${cleanMode ? styles.cleanMode : ""}`} style={{ ...(equippedAccentColor ? { "--accent-color": equippedAccentColor } : {}), ...(equippedBodyTextColor ? { "--body-text-color": equippedBodyTextColor } : {}) } as CSSProperties}>
       <aside className={styles.sidebar}>
         <div className={styles.sidebarTop}>
           <div className={styles.brandWrap}>
@@ -1613,7 +1627,7 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} cleanModeOwned={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId) => { setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]); setSettingsTab(0); }} />}
               account={<div className={styles.accountPanel}>
@@ -1754,11 +1768,23 @@ export default function Home() {
             </div>
           </div>
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Rewards</h3>
-          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID].includes(item.id)).map(item => (
+          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CLEAN_MODE_ITEM_ID].includes(item.id)).map(item => (
             <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
               <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
             </div>
           ))}
+          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CLEAN_MODE_ITEM_ID) ? "" : styles.lockedFeature}`}>
+            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Clean mode <FeatureLockIcon unlocked={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} /></p>
+            {ownedCosmetics.includes(CLEAN_MODE_ITEM_ID) && <>
+              <p className={styles.settingsNote}>Clean mode removes decorative dividers and gives controls softer edges while preserving cards and keyboard focus.</p>
+              <div className={styles.profileActions} role="group" aria-label="Interface style">
+                <button type="button" className={`${styles.profileButton} ${!cleanMode ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={!cleanMode} onClick={() => void equipCleanMode(false)}>Standard</button>
+                <button type="button" className={`${styles.profileButton} ${cleanMode ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={cleanMode} onClick={() => void equipCleanMode(true)}>Clean</button>
+              </div>
+            </>}
+          </div>
           <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) ? "" : styles.lockedFeature}`}>
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom loading icon <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) && <>

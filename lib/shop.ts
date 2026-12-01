@@ -14,6 +14,8 @@ export const CUSTOM_ACCENT_ITEM_ID = "custom-accent";
 export const CUSTOM_ACCENT_PRICE = 100;
 export const CUSTOM_TEXT_ITEM_ID = "custom-text";
 export const CUSTOM_TEXT_PRICE = 100;
+export const CLEAN_MODE_ITEM_ID = "clean-mode";
+export const CLEAN_MODE_PRICE = 100;
 export const SUBSCRIPTION_MONTHLY_REWARD_CREDITS = 25;
 export const SUBSCRIPTION_ANNUAL_REWARD_CREDITS = SUBSCRIPTION_MONTHLY_REWARD_CREDITS * 12;
 // Only purchasable, implemented cosmetics belong in the live catalog.
@@ -21,6 +23,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: CUSTOM_LOADER_ITEM_ID, name: "Custom loading icon", category: "Loading animation", price: CUSTOM_LOADER_PRICE, preview: "customLoader", state: "available" },
   { id: CUSTOM_ACCENT_ITEM_ID, name: "Custom accent color", category: "Accent color", price: CUSTOM_ACCENT_PRICE, preview: "customAccent", state: "available" },
   { id: CUSTOM_TEXT_ITEM_ID, name: "Custom text color", category: "Text color", price: CUSTOM_TEXT_PRICE, preview: "customText", state: "available" },
+  { id: CLEAN_MODE_ITEM_ID, name: "Clean mode", category: "Chat style", price: CLEAN_MODE_PRICE, preview: "minimal", state: "available" },
 ];
 export const SHOP_REWARDS = [
   { id: "invite", label: "Invite a friend", credits: 100, enabled: true },

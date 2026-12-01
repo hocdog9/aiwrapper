@@ -6,6 +6,11 @@ alter table public.shop_credit_events drop constraint if exists shop_credit_even
 alter table public.shop_credit_events add constraint shop_credit_events_source_check
   check (source in ('referral', 'weekly_activity', 'feedback', 'subscription'));
 
+alter table public.shop_preferences add column if not exists clean_mode boolean not null default false;
+alter table public.shop_purchases drop constraint if exists shop_purchases_item_id_check;
+alter table public.shop_purchases add constraint shop_purchases_item_id_check
+  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode'));
+
 create table if not exists public.shop_subscription_rewards (
   id uuid primary key default gen_random_uuid(),
   invoice_id text not null unique check (char_length(invoice_id) between 1 and 255),
@@ -35,7 +40,7 @@ as $$
 declare
   v_balance integer;
 begin
-  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text') or p_price <> 100 then
+  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode') or p_price <> 100 then
     raise exception 'INVALID_SHOP_ITEM';
   end if;
   if exists(select 1 from public.shop_purchases where user_id = p_user_id and item_id = p_item_id) then

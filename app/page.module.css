@@ -1816,12 +1816,40 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .sourceChart li i.weekly_activity { background: #34d399; }
 .sourceChart li i.feedback { background: #f59e0b; }
 .sourceChart li i.subscription { background: #38bdf8; }
+
+/* Clean mode keeps structural cards and focus rings while softening decorative chrome. */
+.cleanMode .sidebar { border-right-color: transparent; }
+.cleanMode .settingsHeader,
+.cleanMode .settingsTabsHeader,
+.cleanMode .providerSetting,
+.cleanMode .consensusBody,
+.cleanMode .composer,
+.cleanMode .advancedSettings,
+.cleanMode .rewardsSettingsHeading,
+.cleanMode .rewardsTabs,
+.cleanMode .spendComparison { border-color: transparent; }
+.cleanMode .messageContent hr,
+.cleanMode .providerContent hr,
+.cleanMode .resultBody hr { display: none; }
+.cleanMode button:not(.authSwitch) {
+  border-color: color-mix(in srgb, currentColor 13%, transparent);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .09), inset 0 0 0 1px rgba(255, 255, 255, .025);
+}
+.cleanMode button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .shopEarn ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 4px 0 0; }
 .shopEarn li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .85rem; }
 .inviteReward { display: grid; gap: 9px; padding: 12px; border: 1px solid #94a3b840; border-radius: 10px; }
 .rewardHeading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .rewardHeading span { color: #4f46e5; font-size: .78rem; font-weight: 600; white-space: nowrap; }
 .dark .rewardHeading span { color: #c7d2fe; }
+.feedbackReward > summary { cursor: pointer; list-style: none; }
+.feedbackReward > summary::-webkit-details-marker { display: none; }
+.feedbackReward > summary::after { content: "›"; flex: 0 0 auto; color: #64748b; font-size: 1.15rem; line-height: 1; transition: transform .18s ease; }
+.dark .feedbackReward > summary::after { color: #94a3b8; }
+.feedbackReward[open] > summary::after { transform: rotate(90deg); }
+.feedbackReward > summary:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 4px; border-radius: 4px; }
+.feedbackRewardBody { display: grid; gap: 9px; padding-top: 9px; }
 .inviteLinkRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 7px; }
 .inviteLinkRow .settingsInput { min-width: 0; margin: 0; }
 .inviteLinkRow .profileButton { flex: none; min-width: 64px; }
@@ -1919,7 +1947,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .dark .currentPlanBadge { color: #c7d2fe; }
 .pricingPrice { font-size: 1.08rem; }
 .pricingFeatures { flex: 1; display: grid; align-content: start; gap: 7px; margin: 2px 0 4px; padding-left: 18px; font-size: .78rem; line-height: 1.35; }
-.pricingCard .profileButton { flex: 0 0 38px; width: 100%; min-height: 38px; max-height: 38px; margin-top: auto; }
+.pricingCard .profileButton { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 38px; width: 100%; min-height: 38px; max-height: 38px; margin-top: auto; padding-inline: 4px; font-size: .68rem; line-height: 1.15; white-space: nowrap; }
 .accountPanel { display: grid; gap: 16px; min-width: 0; }
 .accountSection { display: grid; gap: 10px; min-width: 0; }
 .accountSection h3, .accountSection p { margin: 0; }

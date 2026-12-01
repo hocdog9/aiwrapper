@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
+import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
 const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
@@ -74,8 +74,8 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, request, onRequireAccount, onPurchased }: {
-  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean; customTextOwned: boolean;
+export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, cleanModeOwned, request, onRequireAccount, onPurchased }: {
+  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean; customTextOwned: boolean; cleanModeOwned: boolean;
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
   onPurchased: (itemId: string, balance: number) => void;
@@ -244,10 +244,11 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </> : !inviteStatus ? <p className={styles.settingsNote}>Preparing your invite link…</p> : null}
         {inviteStatus && <p className={styles.settingsNote} role="status">{inviteStatus}</p>}
       </div>
-      <div className={styles.inviteReward}>
-        <div className={styles.rewardHeading}><strong>Share feedback</strong><span>{earnings.some(event => event.source === "feedback") ? "Reward earned" : `+${SHOP_REWARDS.find(reward => reward.id === "feedback")!.credits} credits`}</span></div>
-        <p className={styles.settingsNote}>Earn credits for your first valid feedback submission. You can continue sending feedback afterward without another reward.</p>
-        <form className={styles.feedbackForm} onSubmit={submitFeedback}>
+      <details className={`${styles.inviteReward} ${styles.feedbackReward}`}>
+        <summary className={styles.rewardHeading}><strong>Share feedback</strong><span>{earnings.some(event => event.source === "feedback") ? "Reward earned" : `+${SHOP_REWARDS.find(reward => reward.id === "feedback")!.credits} credits`}</span></summary>
+        <div className={styles.feedbackRewardBody}>
+          <p className={styles.settingsNote}>Earn credits for your first valid feedback submission. You can continue sending feedback afterward without another reward.</p>
+          <form className={styles.feedbackForm} onSubmit={submitFeedback}>
           <label><span>Type</span><select className={styles.settingsInput} value={feedbackCategory} onChange={event => setFeedbackCategory(event.target.value)}>
             <option value="idea">Feature idea</option><option value="problem">Problem or confusing experience</option><option value="other">Other feedback</option>
           </select></label>
@@ -262,8 +263,9 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
             className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={feedbackBusy || (!isGuest && feedbackMessage.trim().length < 10)}>
             {feedbackBusy ? "Sending…" : isGuest ? "Create an account to earn" : "Send feedback"}
           </button>
-        </form>
-      </div>
+          </form>
+        </div>
+      </details>
       <ul>{SHOP_REWARDS.filter(reward => !["invite", "feedback"].includes(reward.id)).map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming · +{reward.credits}</span></li>)}</ul>
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
@@ -289,6 +291,12 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
           <button type="button" className={`${styles.profileButton} ${!customTextOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customTextOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
             onClick={() => isGuest ? onRequireAccount() : customTextOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customTextOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
+          </button>
+        </> : item.id === CLEAN_MODE_ITEM_ID ? <>
+          <p className={styles.settingsNote}>Hide decorative divider lines and soften control edges for a calmer interface.</p>
+          <button type="button" className={`${styles.profileButton} ${!cleanModeOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !cleanModeOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
+            onClick={() => isGuest ? onRequireAccount() : cleanModeOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : cleanModeOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>

@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     context.adminClient.from("shop_cosmetics").select("image_data_url").eq("user_id", context.user.id).eq("item_id", CUSTOM_LOADER_ITEM_ID).maybeSingle(),
     context.adminClient.from("shop_custom_accents").select("color").eq("user_id", context.user.id).maybeSingle(),
     context.adminClient.from("shop_custom_text_colors").select("color").eq("user_id", context.user.id).maybeSingle(),
-    context.adminClient.from("shop_preferences").select("loading_item_id, accent_color, body_text_color").eq("user_id", context.user.id).maybeSingle(),
+    context.adminClient.from("shop_preferences").select("loading_item_id, accent_color, body_text_color, clean_mode").eq("user_id", context.user.id).maybeSingle(),
     context.adminClient.from("shop_purchases").select("item_id").eq("user_id", context.user.id),
   ]);
   if (cosmetic.error || accent.error || textColor.error || preference.error || purchases.error) return unavailable();
@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
     equippedLoadingItemId: preference.data?.loading_item_id ?? null,
     equippedAccentColor: preference.data?.accent_color ?? null,
     equippedBodyTextColor: preference.data?.body_text_color ?? null,
+    cleanMode: preference.data?.clean_mode === true,
     ownedItemIds: purchases.data?.map(purchase => purchase.item_id) ?? [],
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -44,10 +44,12 @@ create table if not exists public.shop_preferences (
   loading_item_id text check (loading_item_id is null or loading_item_id = 'custom-loader'),
   accent_color text check (accent_color is null or accent_color ~ '^#[0-9A-Fa-f]{6}$'),
   body_text_color text check (body_text_color is null or body_text_color ~ '^#[0-9A-Fa-f]{6}$'),
+  clean_mode boolean not null default false,
   updated_at timestamptz not null default now()
 );
 alter table public.shop_preferences add column if not exists accent_color text;
 alter table public.shop_preferences add column if not exists body_text_color text;
+alter table public.shop_preferences add column if not exists clean_mode boolean not null default false;
 alter table public.shop_preferences drop constraint if exists shop_preferences_accent_color_check;
 alter table public.shop_preferences add constraint shop_preferences_accent_color_check
   check (accent_color is null or accent_color ~ '^#[0-9A-Fa-f]{6}$');
@@ -71,14 +73,14 @@ create table if not exists public.shop_custom_text_colors (
 
 create table if not exists public.shop_purchases (
   user_id uuid not null references auth.users(id) on delete cascade,
-  item_id text not null check (item_id in ('custom-loader', 'custom-accent', 'custom-text')),
+  item_id text not null check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode')),
   price_paid integer not null check (price_paid > 0),
   purchased_at timestamptz not null default now(),
   primary key (user_id, item_id)
 );
 alter table public.shop_purchases drop constraint if exists shop_purchases_item_id_check;
 alter table public.shop_purchases add constraint shop_purchases_item_id_check
-  check (item_id in ('custom-loader', 'custom-accent', 'custom-text'));
+  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode'));
 
 -- Preserve ownership from the earlier configure-and-redeem flow.
 insert into public.shop_purchases (user_id, item_id, price_paid, purchased_at)
@@ -210,6 +212,7 @@ begin
     when 'custom-loader' then 100
     when 'custom-accent' then 100
     when 'custom-text' then 100
+    when 'clean-mode' then 100
     else null
   end;
   if v_expected_price is null or p_price <> v_expected_price then

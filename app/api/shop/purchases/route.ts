@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_ACCENT_PRICE, CUSTOM_LOADER_ITEM_ID, CUSTOM_LOADER_PRICE, CUSTOM_TEXT_ITEM_ID, CUSTOM_TEXT_PRICE } from "@/lib/shop";
+import { CLEAN_MODE_ITEM_ID, CLEAN_MODE_PRICE, CUSTOM_ACCENT_ITEM_ID, CUSTOM_ACCENT_PRICE, CUSTOM_LOADER_ITEM_ID, CUSTOM_LOADER_PRICE, CUSTOM_TEXT_ITEM_ID, CUSTOM_TEXT_PRICE } from "@/lib/shop";
 import { authenticateRequest } from "@/lib/server/auth";
 
 const PRICES: Record<string, number> = {
   [CUSTOM_LOADER_ITEM_ID]: CUSTOM_LOADER_PRICE,
   [CUSTOM_ACCENT_ITEM_ID]: CUSTOM_ACCENT_PRICE,
   [CUSTOM_TEXT_ITEM_ID]: CUSTOM_TEXT_PRICE,
+  [CLEAN_MODE_ITEM_ID]: CLEAN_MODE_PRICE,
 };
 
 export async function POST(request: NextRequest) {
