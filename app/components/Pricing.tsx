@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { PREMIUM_PRICES, type BillingInterval } from "@/lib/billing-plans";
+import { SUBSCRIPTION_ANNUAL_REWARD_CREDITS, SUBSCRIPTION_MONTHLY_REWARD_CREDITS } from "@/lib/shop";
 import styles from "../page.module.css";
 
 type PricingProps = {
@@ -27,14 +28,14 @@ const TIERS = [
     name: "Premium monthly",
     price: PREMIUM_PRICES.month.label,
     cadence: "Billed monthly",
-    features: ["Higher monthly access", "Chats sync across browsers", "Rewards access coming soon"],
+    features: ["Higher monthly access", "Chats sync across browsers", `Earn ${SUBSCRIPTION_MONTHLY_REWARD_CREDITS} reward credits each month`],
   },
   {
     id: "year",
     name: "Premium annual",
     price: PREMIUM_PRICES.year.label,
     cadence: "Billed annually",
-    features: ["All Premium features", "C$5.75 per month", "Save C$13.80 each year"],
+    features: ["All Premium features", `Earn ${SUBSCRIPTION_ANNUAL_REWARD_CREDITS} reward credits each year`, "C$5.75 per month", "Save C$13.80 each year"],
   },
 ] as const;
 
