@@ -182,14 +182,15 @@
 .settingsCloseButton {
   width: 34px;
   height: 34px;
-  border: 1px solid #d1d5db;
+  border: 1px solid #ef444466;
   border-radius: 999px;
   background: transparent;
-  color: inherit;
+  color: #dc2626;
   font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
 }
+.settingsCloseButton:hover { border-color: #dc2626; background: #ef444414; color: #b91c1c; }
 
 .settingsContent {
   display: grid;
@@ -209,8 +210,10 @@
 }
 
 .dark .settingsCloseButton {
-  border-color: rgba(148, 163, 184, 0.3);
+  border-color: #f8717166;
+  color: #f87171;
 }
+.dark .settingsCloseButton:hover { border-color: #f87171; background: #f8717118; color: #fca5a5; }
 
 .billingSettings,
 .usageCard {
@@ -1298,6 +1301,16 @@ select.settingsInput {
 .accentEditor input[type="color"], .shopAccentPicker input[type="color"] { width: 44px; height: 36px; padding: 2px; border: 1px solid #94a3b840; border-radius: 8px; background: transparent; cursor: pointer; }
 .accentEditor code, .shopAccentPicker code { font-size: .75rem; }
 .accentEditor .profileButton { flex: 0 1 auto; margin-left: auto; }
+.colorPreferenceRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; align-items: stretch; gap: 8px; }
+.colorPreferenceRow .profileButton { min-width: 0; }
+.colorSwatchButton { display: grid; place-items: center; width: 40px; min-height: 36px; padding: 4px; border: 1px solid #94a3b866; border-radius: 9px; background: transparent; cursor: pointer; }
+.colorSwatchButton span { width: 100%; height: 100%; min-height: 24px; border-radius: 5px; box-shadow: inset 0 0 0 1px #fff4; }
+.colorEditorOverlay { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: #0f172a80; }
+.colorEditorDialog { display: grid; gap: 14px; width: min(340px, 100%); padding: 18px; border: 1px solid #94a3b866; border-radius: 16px; background: #fff; box-shadow: 0 18px 50px #0005; }
+.dark .colorEditorDialog { background: #111827; }
+.colorEditorPicker { display: grid; grid-template-columns: 1fr 72px; align-items: center; gap: 12px; font-size: .85rem; }
+.colorEditorPicker input[type="color"] { width: 72px; height: 48px; padding: 3px; border: 1px solid #94a3b866; border-radius: 9px; background: transparent; cursor: pointer; }
+.colorEditorValue { font-size: .8rem; color: inherit; }
 
 .selectedPreference {
   border-color: var(--accent-color);

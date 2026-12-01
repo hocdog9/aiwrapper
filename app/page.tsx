@@ -539,6 +539,7 @@ export default function Home() {
   const [customBackground, setCustomBackground] = useState<{ kind: "color" | "image"; value: string; mimeType: string | null } | null>(null);
   const [backgroundEnabled, setBackgroundEnabled] = useState(false);
   const [backgroundColorDraft, setBackgroundColorDraft] = useState("#0F172A");
+  const [colorEditor, setColorEditor] = useState<"accent" | "text" | "background" | null>(null);
   const [cosmeticBusy, setCosmeticBusy] = useState(false);
   const [cosmeticError, setCosmeticError] = useState("");
   const cosmeticFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -614,6 +615,7 @@ export default function Home() {
       setCustomAccentColor(payload.color);
       setAccentDraft(payload.color);
       setEquippedAccentColor(payload.equippedAccentColor ?? payload.color);
+      setColorEditor(null);
     } catch (accentError) { setCosmeticError(accentError instanceof Error ? accentError.message : "Could not save the accent color."); }
     finally { setCosmeticBusy(false); }
   }
@@ -640,6 +642,7 @@ export default function Home() {
       setCustomTextColor(payload.color);
       setTextColorDraft(payload.color);
       setEquippedBodyTextColor(payload.equippedBodyTextColor ?? payload.color);
+      setColorEditor(null);
     } catch (textError) { setCosmeticError(textError instanceof Error ? textError.message : "Could not save the text color."); }
     finally { setCosmeticBusy(false); }
   }
@@ -676,6 +679,7 @@ export default function Home() {
       const payload = await response.json() as { background?: { kind: "color"; value: string; mimeType: null }; enabled?: boolean; error?: string };
       if (!response.ok || !payload.background) throw new Error(payload.error ?? "Could not save the background color.");
       setCustomBackground(payload.background); setBackgroundEnabled(payload.enabled === true); setBackgroundColorDraft(payload.background.value);
+      setColorEditor(null);
     } catch (backgroundError) { setCosmeticError(backgroundError instanceof Error ? backgroundError.message : "Could not save the background color."); }
     finally { setCosmeticBusy(false); }
   }
@@ -703,6 +707,13 @@ export default function Home() {
       setBackgroundEnabled(payload.enabled);
     } catch (backgroundError) { setCosmeticError(backgroundError instanceof Error ? backgroundError.message : "Could not change the background."); }
     finally { setCosmeticBusy(false); }
+  }
+
+  function closeColorEditor() {
+    setAccentDraft(customAccentColor || "#818CF8");
+    setTextColorDraft(customTextColor || "#D1D5DB");
+    if (customBackground?.kind === "color") setBackgroundColorDraft(customBackground.value);
+    setColorEditor(null);
   }
 
   useEffect(() => {
@@ -1834,19 +1845,17 @@ export default function Home() {
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom background <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID) && <>
               <p className={styles.settingsNote}>Use a solid color, PNG, or animated GIF behind your chats.</p>
-              <div className={styles.profileActions} role="group" aria-label="Custom background">
+              <div className={styles.colorPreferenceRow} role="group" aria-label="Custom background">
                 <button type="button" className={`${styles.profileButton} ${!backgroundEnabled ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
                   aria-pressed={!backgroundEnabled} onClick={() => void equipCustomBackground(false)}>Standard</button>
-                <button type="button" className={`${styles.profileButton} ${backgroundEnabled ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customBackground}
-                  aria-pressed={backgroundEnabled} onClick={() => void equipCustomBackground(true)}>Custom</button>
+                <button type="button" className={`${styles.profileButton} ${backgroundEnabled ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={backgroundEnabled} onClick={() => setColorEditor("background")}>Custom</button>
+                <button type="button" className={styles.colorSwatchButton} disabled={cosmeticBusy} onClick={() => setColorEditor("background")}
+                  aria-label="Choose custom background color" title="Choose custom background color">
+                  <span style={{ backgroundColor: backgroundColorDraft }} aria-hidden="true" />
+                </button>
               </div>
               <div className={styles.backgroundControls}>
-                <div className={styles.accentEditor}>
-                  <input type="color" value={backgroundColorDraft} onChange={event => setBackgroundColorDraft(event.target.value.toUpperCase())} aria-label="Custom background color" />
-                  <code>{backgroundColorDraft}</code>
-                  <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (customBackground?.kind === "color" && customBackground.value === backgroundColorDraft)}
-                    onClick={() => void saveBackgroundColor(backgroundColorDraft)}>Save color</button>
-                </div>
                 <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => backgroundFileInputRef.current?.click()}>Upload PNG or GIF</button>
                 <input ref={backgroundFileInputRef} type="file" accept="image/png,image/gif,.png,.gif" hidden onChange={event => {
                   const file = event.target.files?.[0];
@@ -1884,34 +1893,32 @@ export default function Home() {
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom accent color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID) && <>
               <p className={styles.settingsNote}>{equippedAccentColor === null ? customAccentColor ? "Standard accent is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom accent color." : "Custom accent is active. Edit and save it below, or return to Standard."}</p>
-              <div className={styles.profileActions} role="group" aria-label="Accent color">
+              <div className={styles.colorPreferenceRow} role="group" aria-label="Accent color">
                 <button type="button" className={`${styles.profileButton} ${equippedAccentColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
-                  aria-pressed={equippedAccentColor === null} onClick={() => void equipAccent(null)}>Use standard</button>
-                <button type="button" className={`${styles.profileButton} ${equippedAccentColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customAccentColor}
-                  aria-pressed={equippedAccentColor !== null} onClick={() => void equipAccent(customAccentColor)}>Use custom color</button>
+                  aria-pressed={equippedAccentColor === null} onClick={() => void equipAccent(null)}>Standard</button>
+                <button type="button" className={`${styles.profileButton} ${equippedAccentColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={equippedAccentColor !== null} onClick={() => setColorEditor("accent")}>Custom</button>
+                <button type="button" className={styles.colorSwatchButton} disabled={cosmeticBusy} onClick={() => setColorEditor("accent")}
+                  aria-label="Choose custom accent color" title="Choose custom accent color">
+                  <span style={{ backgroundColor: accentDraft }} aria-hidden="true" />
+                </button>
               </div>
-              {(!customAccentColor || equippedAccentColor !== null) && <div className={styles.accentEditor}>
-                <input type="color" value={accentDraft} onChange={event => setAccentDraft(event.target.value.toUpperCase())} aria-label="Custom accent color" />
-                <code>{accentDraft}</code>
-                <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (Boolean(customAccentColor) && accentDraft === customAccentColor)} onClick={() => void saveCustomAccent(accentDraft)}>Save color</button>
-              </div>}
             </>}
           </div>
           <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) ? "" : styles.lockedFeature}`}>
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom text color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) && <>
               <p className={styles.settingsNote}>{equippedBodyTextColor === null ? customTextColor ? "Standard body text is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom body-text color." : "Custom body text is active. Edit and save it below, or return to Standard."}</p>
-              <div className={styles.profileActions} role="group" aria-label="Body text color">
+              <div className={styles.colorPreferenceRow} role="group" aria-label="Body text color">
                 <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
-                  aria-pressed={equippedBodyTextColor === null} onClick={() => void equipBodyTextColor(null)}>Use standard</button>
-                <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy || !customTextColor}
-                  aria-pressed={equippedBodyTextColor !== null} onClick={() => void equipBodyTextColor(customTextColor)}>Use custom color</button>
+                  aria-pressed={equippedBodyTextColor === null} onClick={() => void equipBodyTextColor(null)}>Standard</button>
+                <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor !== null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                  aria-pressed={equippedBodyTextColor !== null} onClick={() => setColorEditor("text")}>Custom</button>
+                <button type="button" className={styles.colorSwatchButton} disabled={cosmeticBusy} onClick={() => setColorEditor("text")}
+                  aria-label="Choose custom body text color" title="Choose custom body text color">
+                  <span style={{ backgroundColor: textColorDraft }} aria-hidden="true" />
+                </button>
               </div>
-              {(!customTextColor || equippedBodyTextColor !== null) && <div className={styles.accentEditor}>
-                <input type="color" value={textColorDraft} onChange={event => setTextColorDraft(event.target.value.toUpperCase())} aria-label="Custom body text color" />
-                <code>{textColorDraft}</code>
-                <button type="button" className={styles.profileButton} disabled={cosmeticBusy || (Boolean(customTextColor) && textColorDraft === customTextColor)} onClick={() => void saveCustomTextColor(textColorDraft)}>Save color</button>
-              </div>}
             </>}
           </div>
           {cosmeticError && <p className={styles.authError} role="alert">{cosmeticError}</p>}
@@ -1919,6 +1926,36 @@ export default function Home() {
           </section>}
             </div>
             </SettingsTabs>
+            {colorEditor && <div className={styles.colorEditorOverlay} onMouseDown={closeColorEditor}>
+              <div className={styles.colorEditorDialog} role="dialog" aria-modal="true" aria-labelledby="color-editor-title" onMouseDown={event => event.stopPropagation()}>
+                <div className={styles.historyHeader}>
+                  <strong id="color-editor-title">{colorEditor === "accent" ? "Custom accent color" : colorEditor === "text" ? "Custom text color" : "Custom background color"}</strong>
+                  <button type="button" className={styles.folderAction} aria-label="Close color picker" title="Close" onClick={closeColorEditor}>×</button>
+                </div>
+                <label className={styles.colorEditorPicker}>
+                  <span>Choose a color</span>
+                  <input autoFocus type="color"
+                    value={colorEditor === "accent" ? accentDraft : colorEditor === "text" ? textColorDraft : backgroundColorDraft}
+                    onChange={event => {
+                      const color = event.target.value.toUpperCase();
+                      if (colorEditor === "accent") setAccentDraft(color);
+                      else if (colorEditor === "text") setTextColorDraft(color);
+                      else setBackgroundColorDraft(color);
+                    }}
+                    aria-label={`Choose ${colorEditor} color`} />
+                </label>
+                <code className={styles.colorEditorValue}>{colorEditor === "accent" ? accentDraft : colorEditor === "text" ? textColorDraft : backgroundColorDraft}</code>
+                <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={cosmeticBusy || (
+                  colorEditor === "accent" ? accentDraft === customAccentColor && equippedAccentColor !== null :
+                  colorEditor === "text" ? textColorDraft === customTextColor && equippedBodyTextColor !== null :
+                  customBackground?.kind === "color" && backgroundColorDraft === customBackground.value && backgroundEnabled
+                )} onClick={() => {
+                  if (colorEditor === "accent") void saveCustomAccent(accentDraft);
+                  else if (colorEditor === "text") void saveCustomTextColor(textColorDraft);
+                  else void saveBackgroundColor(backgroundColorDraft);
+                }}>{cosmeticBusy ? "Saving…" : "Save color"}</button>
+              </div>
+            </div>}
           </div>
         </div>
       )}
