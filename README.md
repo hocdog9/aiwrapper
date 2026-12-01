@@ -68,6 +68,8 @@ Keep `.env.local` and server credentials out of Git. The historical encrypted-ke
 3. Generate `GUEST_LIMIT_SECRET` with `openssl rand -hex 32` and set the same value locally and in Vercel. Keep it server-only and stable; changing it resets network identities.
 4. Deploy. Free visitors can type and send directly. Browser storage preserves their session and database-enforced 10-request allowance. Clearing browser data loses access to guest chats.
 
+The app verifies these dependencies through `/api/guest/status` before marking a guest session ready. In Vercel, `SUPABASE_SERVICE_ROLE_KEY` and `GUEST_LIMIT_SECRET` must be Production variables, while `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` must point to the same Supabase project where Anonymous Sign-Ins and `guest_access_migration.sql` are enabled.
+
 Additional guest limits are atomic in Postgres: 5 attempts per network per minute, 30 per network per UTC calendar month, and 100 total guest attempts per UTC day for this proof of concept. These protective limits count attempts, including failed or repeated requests; the normal plan allowance still refunds failures. Adjust the constants in `guest_access_migration.sql` deliberately as traffic grows. Shared Wi-Fi can hit a shared limit. IPv6 addresses are grouped by /64. Network identifiers are HMAC hashes; raw IP addresses are not stored in the limiter.
 
 Production network identification trusts Vercel's `x-vercel-forwarded-for` header. Local development uses one shared localhost bucket. Other production hosts fail closed until a trusted proxy integration is implemented. Missing limiter configuration or database errors also fail closed for guests. Signed-in permanent accounts retain their normal plan limits.

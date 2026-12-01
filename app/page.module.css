@@ -1495,6 +1495,10 @@ select.settingsInput {
 .composer > .imagePreviewList {
   flex-basis: 100%;
 }
+.guestInitialization { display: flex; align-items: center; gap: 8px; flex-basis: 100%; min-width: 0; color: #64748b; font-size: .74rem; }
+.dark .guestInitialization { color: #94a3b8; }
+.guestInitialization > span { flex: 1; min-width: 0; }
+.guestInitialization .profileButton { flex: none; }
 
 .attachmentNotice {
   margin: 0;

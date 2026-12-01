@@ -1,0 +1,27 @@
+export type GuestInitializationPhase = "loading" | "ready" | "failed";
+export type GuestFailureCode = "anonymous_disabled" | "rate_limited" | "backend_unavailable" | "network";
+
+export class GuestInitializationError extends Error {
+  constructor(public readonly code: GuestFailureCode) {
+    super(guestFailureMessage(code));
+    this.name = "GuestInitializationError";
+  }
+}
+
+export function guestFailureCode(error: unknown): GuestFailureCode {
+  const candidate = error as { code?: string; status?: number; message?: string } | null;
+  const code = candidate?.code?.toLowerCase() ?? "";
+  const message = candidate?.message?.toLowerCase() ?? "";
+  if (code.includes("anonymous_provider_disabled") || message.includes("anonymous sign-ins are disabled") || message.includes("anonymous provider is disabled")) return "anonymous_disabled";
+  if (candidate?.status === 429 || code.includes("rate_limit") || message.includes("rate limit")) return "rate_limited";
+  if (typeof navigator !== "undefined" && !navigator.onLine) return "network";
+  return "backend_unavailable";
+}
+
+export function guestFailureMessage(code: GuestFailureCode): string {
+  if (code === "anonymous_disabled") return "Guest access is not enabled for this deployment. Please retry after it is enabled, or sign in.";
+  if (code === "rate_limited") return "Guest access is temporarily busy. Please wait a moment and retry, or sign in.";
+  if (code === "network") return "Guest access could not connect. Check your connection and retry.";
+  return "Guest access is unavailable right now. Retry or sign in.";
+}
+

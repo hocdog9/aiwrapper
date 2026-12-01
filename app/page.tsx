@@ -27,6 +27,7 @@ import Pricing from "./components/Pricing";
 import AccountUsage from "./components/AccountUsage";
 import { FREE_CHAT_LIMIT, FREE_PROJECT_LIMIT, hasUnlimitedWorkspace } from "@/lib/workspace-limits";
 import { answerVotes } from "@/lib/share-card";
+import { GuestInitializationError, guestFailureCode, guestFailureMessage, type GuestInitializationPhase } from "@/lib/guest-session";
 
 const THEME_KEY = "consensus-ai-theme";
 
@@ -135,7 +136,7 @@ async function ensureBrowserSession() {
   guestSessionPromise ??= supabase.auth.signInAnonymously();
   try {
     const result = await guestSessionPromise;
-    if (result.error || !result.data.session) throw new Error("Guest access is unavailable. Please try again shortly or sign in.");
+    if (result.error || !result.data.session) throw new GuestInitializationError(guestFailureCode(result.error));
     return result.data.session;
   } finally { guestSessionPromise = null; }
 }
@@ -509,6 +510,8 @@ export default function Home() {
   const [isGuest, setIsGuest] = useState(true);
   const [showAccountForm, setShowAccountForm] = useState(false);
   const [guestError, setGuestError] = useState("");
+  const [guestPhase, setGuestPhase] = useState<GuestInitializationPhase>("loading");
+  const [guestRetryNonce, setGuestRetryNonce] = useState(0);
   const [userEmail, setUserEmail] = useState("");
   const [userId, setUserId] = useState("");
   const [authChecked, setAuthChecked] = useState(false);
@@ -731,12 +734,17 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     async function loadAccount() {
+      setGuestPhase("loading");
+      setGuestError("");
       setProjectReady(false);
       setProjects([]);
       try { await ensureBrowserSession(); }
       catch (guestFailure) {
         if (active) {
-          setGuestError(guestFailure instanceof Error ? guestFailure.message : "Guest access is unavailable.");
+          const code = guestFailure instanceof GuestInitializationError ? guestFailure.code : guestFailureCode(guestFailure);
+          setGuestError(guestFailureMessage(code));
+          setGuestPhase("failed");
+          setUserId("");
           setAuthChecked(true);
         }
         return;
@@ -757,9 +765,28 @@ export default function Home() {
         setUserEmail("");
         setUserId("");
         setAuthChecked(true);
+        setGuestPhase("failed");
+        setGuestError(guestFailureMessage("backend_unavailable"));
         return;
       }
+      if (data.user.is_anonymous) {
+        try {
+          const statusResponse = await authenticatedFetch("/api/guest/status", { headers: { "Cache-Control": "no-store" } });
+          const status = await statusResponse.json() as { ready?: boolean; code?: string };
+          if (!statusResponse.ok || !status.ready) throw new GuestInitializationError(status.code === "rate_limited" ? "rate_limited" : "backend_unavailable");
+        } catch (guestFailure) {
+          if (active) {
+            const code = guestFailure instanceof GuestInitializationError ? guestFailure.code : guestFailureCode(guestFailure);
+            setGuestError(guestFailureMessage(code));
+            setGuestPhase("failed");
+            setUserId("");
+            setAuthChecked(true);
+          }
+          return;
+        }
+      }
       setGuestError("");
+      setGuestPhase("ready");
       setIsGuest(data.user.is_anonymous === true);
       setUserEmail(data.user.is_anonymous ? "" : data.user.email ?? "");
       setUserId(data.user.id);
@@ -824,6 +851,8 @@ export default function Home() {
       } else {
         setUserEmail("");
         setUserId("");
+        setIsGuest(true);
+        setGuestPhase("loading");
         setAuthChecked(true);
       }
     });
@@ -831,7 +860,14 @@ export default function Home() {
       active = false;
       listener.subscription.unsubscribe();
     };
-  }, []);
+  }, [guestRetryNonce]);
+
+  function retryGuestInitialization() {
+    setGuestError("");
+    setGuestPhase("loading");
+    setAuthChecked(false);
+    setGuestRetryNonce(value => value + 1);
+  }
 
   useEffect(() => {
     if (!settingsLoaded || !authChecked) return;
@@ -1363,7 +1399,16 @@ export default function Home() {
     setUserEmail("");
     setUserId("");
     setIsGuest(true);
-    await ensureBrowserSession().catch(() => setGuestError("Guest access is unavailable. Please sign in or try again later."));
+    setGuestPhase("loading");
+    setAuthChecked(false);
+    try {
+      await ensureBrowserSession();
+    } catch (guestFailure) {
+      const code = guestFailure instanceof GuestInitializationError ? guestFailure.code : guestFailureCode(guestFailure);
+      setGuestError(guestFailureMessage(code));
+      setGuestPhase("failed");
+      setAuthChecked(true);
+    }
   }
 
   function clearBrowserData() {
@@ -1462,9 +1507,9 @@ export default function Home() {
             </div>
           </div>
         </div>
-        {(error || profileSyncError || guestError) && <div className={styles.sidebarCard} role="alert">
+        {(error || profileSyncError) && <div className={styles.sidebarCard} role="alert">
           <p className={styles.mutedLabel}>Error</p>
-          <p className={styles.statusLine}>{error || profileSyncError || guestError}</p>
+          <p className={styles.statusLine}>{error || profileSyncError}</p>
         </div>}
         <nav className={styles.folderTree} aria-label="Chats and project folders">
           <div className={styles.historyHeader}>
@@ -1787,7 +1832,6 @@ export default function Home() {
               <h2>One question. Multiple perspectives.</h2>
               <p>Compare AI answers in one place.</p>
               {isGuest && <><p className={styles.welcomeNote}>Start free · No signup needed</p><button type="button" className={styles.authSwitch} onClick={() => { setAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
-              {guestError && <p className={styles.authError} role="alert">{guestError}</p>}
             </div>
           )}
 
@@ -1914,6 +1958,11 @@ export default function Home() {
             setIsDraggingFiles(false);
             void attachFiles(Array.from(event.dataTransfer.files));
           }}>
+          {isGuest && guestPhase !== "ready" && <div className={styles.guestInitialization} role={guestPhase === "failed" ? "alert" : "status"} aria-live="polite">
+            <span>{guestPhase === "loading" ? "Preparing your free guest session…" : guestError}</span>
+            {guestPhase === "failed" && <><button type="button" className={styles.profileButton} onClick={retryGuestInitialization}>Retry</button>
+              <button type="button" className={styles.authSwitch} onClick={() => { setAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
+          </div>}
           {replyTo && <div className={styles.replyDraft}>
             <div className={styles.replyQuote} role="status"><strong>Replying to {replyTo.role === "user" ? "you" : "Merune"}</strong><span>{replyTo.text}</span></div>
             <button type="button" className={styles.folderAction} aria-label="Cancel reply" title="Cancel reply" onClick={() => setReplyTo(null)}>×</button>
@@ -2010,8 +2059,8 @@ export default function Home() {
           </details>
           {isLoading ? <button type="button" className={`${styles.submitButton} ${styles.stopButton}`} onClick={() => {
             generationController.current?.abort(); generationController.current = null; setIsLoading(false); setError(null);
-          }}>Stop</button> : <button type="submit" className={styles.submitButton} disabled={!authChecked || !userId || isLoading || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>
-            {!authChecked ? "Getting ready…" : "Send"}
+          }}>Stop</button> : <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isLoading || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>
+            {!authChecked || guestPhase === "loading" ? "Getting ready…" : "Send"}
           </button>}
           </div>
         </form>
