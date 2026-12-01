@@ -2153,7 +2153,7 @@ export default function Home() {
             </div>
           )}
           <div className={styles.composerActions}>
-          <button type="button" className={styles.profileButton} disabled={isLoading || isReadingFiles}
+          <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isLoading || isReadingFiles}
             onClick={() => fileInputRef.current?.click()} aria-label="Upload files" title="Upload files">
             <UploadIcon />
           </button>
