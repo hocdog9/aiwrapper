@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateRequest } from "@/lib/server/auth";
 import type { ProviderName } from "@/lib/server/model-pricing";
+import { normalizeModelPerspective } from "@/lib/model-perspective";
 
 const PROVIDERS: ProviderName[] = ["GPT", "Gemini", "Claude"];
 
-function sanitizeProfileSettings(value: unknown) {
+export function sanitizeProfileSettings(value: unknown) {
   const settings = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const safe: Record<string, unknown> = {
     consensusDropdownDefaultOpen: settings.consensusDropdownDefaultOpen === true,
@@ -19,6 +20,7 @@ function sanitizeProfileSettings(value: unknown) {
       enabled: providerSettings.enabled !== false,
       manualModel: providerSettings.manualModel === true,
       model: typeof providerSettings.model === "string" ? providerSettings.model.slice(0, 160) : "",
+      perspective: normalizeModelPerspective(providerSettings.perspective),
     };
   }
   return safe;

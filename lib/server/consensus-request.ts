@@ -16,9 +16,10 @@ import { getBillingMode, resolveProviderCredential, type BillingMode } from "./c
 import { estimateProviderCostMicros, type ProviderName, type TokenUsage } from "./model-pricing";
 import { invokeProvider, safeProviderError, type ImageAttachment } from "./providers";
 import { getModelAllowlist } from "./model-policy";
+import { applyModelPerspective, normalizeModelPerspective, type ModelPerspective } from "../model-perspective";
 
 type ChatMessage = { role: string; content: string; images?: ImageAttachment[] };
-type ProviderChoice = { enabled?: boolean; model?: string };
+type ProviderChoice = { enabled?: boolean; model?: string; perspective?: ModelPerspective };
 type RequestSettings = Partial<Record<ProviderName, ProviderChoice>>;
 type SafeProviderError = { provider: string; message: string };
 
@@ -217,10 +218,11 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
       const model = typeof requestSettings[provider]?.model === "string" && requestSettings[provider]!.model!.length <= 160
         ? requestSettings[provider]!.model!
         : defaults[provider];
+      const perspective = normalizeModelPerspective(requestSettings[provider]?.perspective);
       const startedAt = Date.now();
       try {
         const credential = await resolveProviderCredential(context, provider, billingMode);
-        const result = await invokeProvider({ provider, apiKey: credential.apiKey, model, prompt, images: latestImages });
+        const result = await invokeProvider({ provider, apiKey: credential.apiKey, model, prompt: applyModelPerspective(prompt, perspective), images: latestImages });
         if (!result.text.trim()) throw new Error("Provider returned no response text.");
         await recordUsage({ context, requestId, conversationId, billingMode, provider, model, callKind: "response", status: "success", usage: result.usage, latencyMs: result.latencyMs, providerRequestId: result.providerRequestId });
         return { provider, model, result };

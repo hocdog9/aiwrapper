@@ -429,6 +429,8 @@
   padding-top: 8px;
   border-top: 1px solid #e5e7eb;
 }
+.providerControls { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(110px, .75fr); gap: 8px; }
+.providerControls .settingsInput { width: 100%; margin: 0; }
 
 .dark .providerSetting {
   border-top-color: rgba(148, 163, 184, 0.2);
@@ -1654,8 +1656,12 @@ select.settingsInput {
 .dark .dangerAction, .dark .deleteButton { color: #f87171; }
 .dark .dangerAction:hover, .dark .deleteButton:hover { color: #fca5a5; }
 
-.modelPickerRow { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 12px; }
+.modelPickerRow { display: grid; grid-template-columns: 88px minmax(0, 1.4fr) minmax(105px, .7fr); align-items: center; gap: 10px; }
 .modelPickerRow .settingsInput { min-width: 0; width: 100%; margin: 0; }
+@media (max-width: 520px) {
+  .modelPickerRow { grid-template-columns: 1fr; gap: 7px; }
+  .providerControls { grid-template-columns: 1fr; }
+}
 
 .projectUploadButton { margin-top: 8px; display: inline-flex; align-items: center; justify-content: center; }
 

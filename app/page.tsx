@@ -8,6 +8,7 @@ import { ECONOMY_MODELS } from "@/lib/model-defaults";
 import { type BillingInterval } from "@/lib/billing-plans";
 import { hydrateLatestResult } from "@/lib/conversation-prompt";
 import { withReplyContext, type MessageReply } from "@/lib/message-reply";
+import { MODEL_PERSPECTIVES, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, type ModelPerspective } from "@/lib/model-perspective";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
@@ -109,6 +110,7 @@ type ProviderSettings = {
   manualModel?: boolean;
   enabled: boolean;
   model: string;
+  perspective: ModelPerspective;
 };
 
 type AppSettings = Record<ProviderName, ProviderSettings> & {
@@ -185,9 +187,9 @@ function FormattedMarkdown({ children }: { children: string }) {
 }
 
 const defaultSettings: AppSettings = {
-  GPT: { enabled: true, model: ECONOMY_MODELS.GPT },
-  Gemini: { enabled: true, model: ECONOMY_MODELS.Gemini },
-  Claude: { enabled: false, model: ECONOMY_MODELS.Claude },
+  GPT: { enabled: true, model: ECONOMY_MODELS.GPT, perspective: "standard" },
+  Gemini: { enabled: true, model: ECONOMY_MODELS.Gemini, perspective: "standard" },
+  Claude: { enabled: false, model: ECONOMY_MODELS.Claude, perspective: "standard" },
   consensusDropdownDefaultOpen: false,
   economyDefaultsApplied: true,
 };
@@ -214,16 +216,19 @@ function normalizeSettings(settings: Partial<AppSettings>): AppSettings {
       enabled: stored.GPT?.enabled !== false,
       model: stored.GPT?.model || defaultSettings.GPT.model,
       manualModel: settings.GPT?.manualModel === true,
+      perspective: normalizeModelPerspective(settings.GPT?.perspective),
     },
     Gemini: {
       enabled: stored.Gemini?.enabled !== false,
       model: stored.Gemini?.model || defaultSettings.Gemini.model,
       manualModel: settings.Gemini?.manualModel === true,
+      perspective: normalizeModelPerspective(settings.Gemini?.perspective),
     },
     Claude: {
       enabled: stored.Claude?.enabled === true,
       model: stored.Claude?.model || defaultSettings.Claude.model,
       manualModel: settings.Claude?.manualModel === true,
+      perspective: normalizeModelPerspective(settings.Claude?.perspective),
     },
     consensusDropdownDefaultOpen: settings.consensusDropdownDefaultOpen === true,
     economyDefaultsApplied: settings.economyDefaultsApplied === true,
@@ -405,6 +410,11 @@ function ConsensusDetails({
                   aria-label={`${provider} model for this rerun`} disabled={!rerunSettings[provider].enabled}
                   onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], model: event.target.value, manualModel: true } }))}>
                   {options.map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
+                </select></span>
+                <span className={styles.selectWrap}><select className={styles.settingsInput} value={rerunSettings[provider].perspective}
+                  aria-label={`${provider} perspective for this rerun`} disabled={!rerunSettings[provider].enabled}
+                  onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) } }))}>
+                  {MODEL_PERSPECTIVES.map(mode => <option key={mode} value={mode}>{MODEL_PERSPECTIVE_LABELS[mode]}</option>)}
                 </select></span>
               </div>
               {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
@@ -1791,7 +1801,7 @@ export default function Home() {
             <div className={styles.settingsContent}>
           {userId && <section className={styles.settingsContent} aria-labelledby="model-choices-title">
             <h3 id="model-choices-title" className={styles.settingsSectionLabel}>Models</h3>
-          <p className={styles.settingsNote}>Choose one provider for a normal chat, or several to compare answers. Changes apply to your next message. To repeat a question, choose “Rerun with selected models” below its answer.</p>
+          <p className={styles.settingsNote}>Choose a model and perspective for each provider. Standard stays neutral; Optimist emphasizes credible upside, while Pessimist emphasizes credible downside. All modes must remain factual and balanced. Changes apply to your next message.</p>
           {(["GPT", "Gemini", "Claude"] as ProviderName[]).map((provider) => {
             const modelIds = modelCatalog[provider];
             return (
@@ -1808,6 +1818,7 @@ export default function Home() {
                 />
                 {provider}
               </label>
+              <div className={styles.providerControls}>
               <span className={styles.selectWrap}>
               <select
                 className={styles.settingsInput}
@@ -1819,6 +1830,14 @@ export default function Home() {
                 {modelIds.map((modelId) => <option key={modelId} value={modelId}>{modelId}</option>)}
               </select>
               </span>
+              <span className={styles.selectWrap}>
+              <select className={styles.settingsInput} value={settings[provider].perspective}
+                onChange={event => setSettings(current => ({ ...current, [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) } }))}
+                aria-label={`${provider} perspective`} disabled={isLoading}>
+                {MODEL_PERSPECTIVES.map(mode => <option key={mode} value={mode}>{MODEL_PERSPECTIVE_LABELS[mode]}</option>)}
+              </select>
+              </span>
+              </div>
               {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
             </div>
             );
@@ -2211,6 +2230,16 @@ export default function Home() {
                   value={settings[provider].model} disabled={isLoading}
                   onChange={event => void changeModel(provider, event.target.value)}>
                   {modelCatalog[provider].map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
+                </select>
+                </span>
+                <span className={styles.selectWrap}>
+                <select className={styles.settingsInput} aria-label={`${provider} perspective for your next message`}
+                  value={settings[provider].perspective} disabled={isLoading || !settings[provider].enabled}
+                  onChange={event => setSettings(current => ({
+                    ...current,
+                    [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) },
+                  }))}>
+                  {MODEL_PERSPECTIVES.map(mode => <option key={mode} value={mode}>{MODEL_PERSPECTIVE_LABELS[mode]}</option>)}
                 </select>
                 </span>
                 </div>
