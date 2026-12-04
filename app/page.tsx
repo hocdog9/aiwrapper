@@ -9,7 +9,7 @@ import { type BillingInterval } from "@/lib/billing-plans";
 import { hydrateLatestResult } from "@/lib/conversation-prompt";
 import { withReplyContext, type MessageReply } from "@/lib/message-reply";
 import { MODEL_PERSPECTIVES, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, type ModelPerspective } from "@/lib/model-perspective";
-import { customModelHint, isCustomModelId } from "@/lib/custom-model";
+import { normalizeCustomMode, type CustomMode } from "@/lib/custom-mode";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
@@ -20,7 +20,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
-import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODEL_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
+import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -32,6 +32,7 @@ import { answerVotes } from "@/lib/share-card";
 import { GuestInitializationError, guestFailureCode, guestFailureMessage, type GuestInitializationPhase } from "@/lib/guest-session";
 
 const THEME_KEY = "consensus-ai-theme";
+const SIDEBAR_COLLAPSED_KEY = "merune-sidebar-collapsed";
 
 type ModelResponse = {
   provider: "GPT" | "Gemini" | "Claude";
@@ -242,6 +243,13 @@ function getEnabledProviderLabel(settings: AppSettings): string {
   return providers.length ? providers.join(", ") : "selected models";
 }
 
+function perspectiveOptions(customModeName: string, customModeAvailable: boolean) {
+  return MODEL_PERSPECTIVES.filter(mode => mode !== "custom" || customModeAvailable).map(mode => ({
+    value: mode,
+    label: mode === "custom" ? customModeName || MODEL_PERSPECTIVE_LABELS.custom : MODEL_PERSPECTIVE_LABELS[mode],
+  }));
+}
+
 function hydrateSessionResults(session: ChatSession): ChatSession {
   return { ...session, chat: hydrateLatestResult(session.chat, session.result) };
 }
@@ -307,6 +315,8 @@ function ConsensusDetails({
   question,
   isGuest,
   onRequireAccount,
+  customModeName,
+  customModeAvailable,
   defaultOpen = false,
   children,
 }: {
@@ -320,6 +330,8 @@ function ConsensusDetails({
   question: string;
   isGuest: boolean;
   onRequireAccount: () => void;
+  customModeName: string;
+  customModeAvailable: boolean;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -397,7 +409,7 @@ function ConsensusDetails({
         {rerunOpen && <div className={styles.rerunPickerMenu} role="dialog" aria-label="Choose models for this rerun">
           <div className={styles.modelPickerHeader}>
             <p className={styles.modelPickerTitle}>Models for this rerun</p>
-            <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Close rerun model picker" title="Close" onClick={() => setRerunOpen(false)}>×</button>
+            <button type="button" className={styles.settingsCloseButton} aria-label="Close rerun model picker" title="Close" onClick={() => setRerunOpen(false)}>×</button>
           </div>
           {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => {
             const enabledCount = (["GPT", "Gemini", "Claude"] as ProviderName[]).filter(item => rerunSettings[item].enabled).length;
@@ -418,7 +430,7 @@ function ConsensusDetails({
                 <span className={styles.selectWrap}><select className={styles.settingsInput} value={rerunSettings[provider].perspective}
                   aria-label={`${provider} perspective for this rerun`} disabled={!rerunSettings[provider].enabled}
                   onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) } }))}>
-                  {MODEL_PERSPECTIVES.map(mode => <option key={mode} value={mode}>{MODEL_PERSPECTIVE_LABELS[mode]}</option>)}
+                  {perspectiveOptions(customModeName, customModeAvailable).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
                 </select></span>
               </div>
               {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
@@ -438,7 +450,7 @@ function ConsensusDetails({
         </button>
       </div>
       {shareOpen && <div className={styles.shareDialog} role="dialog" aria-label="Preview public answer card">
-        <div className={styles.historyHeader}><strong>Public answer preview</strong><button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Close share preview" onClick={() => setShareOpen(false)}>×</button></div>
+        <div className={styles.historyHeader}><strong>Public answer preview</strong><button type="button" className={styles.settingsCloseButton} aria-label="Close share preview" onClick={() => setShareOpen(false)}>×</button></div>
         <p className={styles.settingsNote}>Only this question, consolidated answer, response status, model votes, and comparison breakdown will be public. Your account, chat, files, project, and raw model responses stay private.</p>
         <article className={styles.sharePreview}>
           <span className={styles.messageRole}>Question</span><h4>{question}</h4>
@@ -503,6 +515,7 @@ export default function Home() {
   const [, setStatusText] = useState("Ready to compare model responses.");
   const [error, setError] = useState<string | null>(null);
   const [isDark, setIsDark] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [attachedDocuments, setAttachedDocuments] = useState<AttachedDocument[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [isReadingFiles, setIsReadingFiles] = useState(false);
@@ -539,9 +552,9 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
   const [modelRefresh, setModelRefresh] = useState(0);
-  const [customModelProvider, setCustomModelProvider] = useState<ProviderName>("GPT");
-  const [customModelDraft, setCustomModelDraft] = useState("");
-  const [customModelError, setCustomModelError] = useState("");
+  const [customMode, setCustomMode] = useState<CustomMode | null>(null);
+  const [customModeNameDraft, setCustomModeNameDraft] = useState("");
+  const [customModeInstructionDraft, setCustomModeInstructionDraft] = useState("");
   const [pendingReferralCode, setPendingReferralCode] = useState(initialReferralCode);
   const [customLoaderUrl, setCustomLoaderUrl] = useState("");
   const [ownedCosmetics, setOwnedCosmetics] = useState<string[]>([]);
@@ -573,7 +586,7 @@ export default function Home() {
     if (!userId) return;
     const controller = new AbortController();
     void authenticatedFetch("/api/shop/cosmetics", { signal: controller.signal }).then(async response => {
-      const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; customTextColor?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; equippedBodyTextColor?: string | null; cleanMode?: boolean; customBackground?: { kind: "color" | "image"; value: string; mimeType: string | null } | null; backgroundEnabled?: boolean; ownedItemIds?: string[]; error?: string };
+      const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; customTextColor?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; equippedBodyTextColor?: string | null; cleanMode?: boolean; customBackground?: { kind: "color" | "image"; value: string; mimeType: string | null } | null; customMode?: CustomMode | null; backgroundEnabled?: boolean; ownedItemIds?: string[]; error?: string };
       if (!response.ok) throw new Error(payload.error ?? "Could not load cosmetic settings.");
       if (!controller.signal.aborted) {
         setCustomLoaderUrl(payload.customLoader?.imageDataUrl ?? "");
@@ -586,6 +599,10 @@ export default function Home() {
         setEquippedBodyTextColor(payload.equippedBodyTextColor ?? null);
         setCleanMode(payload.cleanMode === true);
         setCustomBackground(payload.customBackground ?? null);
+        const loadedMode = normalizeCustomMode(payload.customMode);
+        setCustomMode(loadedMode);
+        setCustomModeNameDraft(loadedMode?.name ?? "");
+        setCustomModeInstructionDraft(loadedMode?.instruction ?? "");
         setBackgroundEnabled(payload.backgroundEnabled === true);
         if (payload.customBackground?.kind === "color") setBackgroundColorDraft(payload.customBackground.value);
         setOwnedCosmetics(Array.isArray(payload.ownedItemIds) ? payload.ownedItemIds : []);
@@ -1035,6 +1052,17 @@ export default function Home() {
   }, [isDark]);
 
   useEffect(() => {
+    const collapsed = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
+    const frame = window.requestAnimationFrame(() => setSidebarCollapsed(collapsed));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  function setSidebarVisibility(collapsed: boolean) {
+    setSidebarCollapsed(collapsed);
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(collapsed));
+  }
+
+  useEffect(() => {
     if (viewportRef.current) {
       viewportRef.current.scrollTop = viewportRef.current.scrollHeight;
     }
@@ -1072,7 +1100,7 @@ export default function Home() {
             const nextSettings = { ...current, economyDefaultsApplied: true };
             for (const provider of ["GPT", "Gemini", "Claude"] as ProviderName[]) {
               const available = payload.models?.[provider] ?? [];
-              if (!payload.loaded?.[provider] || !available.length || (!applyEconomy && current[provider].manualModel && (available.includes(current[provider].model) || isCustomModelId(provider, current[provider].model)))) continue;
+              if (!payload.loaded?.[provider] || !available.length || (!applyEconomy && current[provider].manualModel && available.includes(current[provider].model))) continue;
               const preferred = payload.defaults?.[provider] ?? available[0];
               nextSettings[provider] = { ...current[provider], model: preferred };
             }
@@ -1292,15 +1320,19 @@ export default function Home() {
     setSettings(current => ({ ...current, [provider]: { ...current[provider], model, manualModel: true } }));
   }
 
-  function applyCustomModel() {
-    const model = customModelDraft.trim();
-    if (!isCustomModelId(customModelProvider, model)) {
-      setCustomModelError(`Enter a valid ${customModelProvider} model ID (${customModelHint(customModelProvider)}).`);
-      return;
-    }
-    setSettings(current => ({ ...current, [customModelProvider]: { ...current[customModelProvider], enabled: true, model, manualModel: true } }));
-    setCustomModelDraft(model);
-    setCustomModelError("");
+  async function saveCustomMode() {
+    if (cosmeticBusy) return;
+    const mode = normalizeCustomMode({ name: customModeNameDraft, instruction: customModeInstructionDraft });
+    if (!mode) { setCosmeticError("Enter a name up to 40 characters and instructions between 10 and 1,000 characters."); return; }
+    setCosmeticBusy(true); setCosmeticError("");
+    try {
+      const response = await authenticatedFetch("/api/shop/cosmetics/mode", { method: "POST", body: JSON.stringify(mode) });
+      const payload = await response.json() as { customMode?: CustomMode; error?: string };
+      const saved = normalizeCustomMode(payload.customMode);
+      if (!response.ok || !saved) throw new Error(payload.error ?? "Could not save the custom mode.");
+      setCustomMode(saved); setCustomModeNameDraft(saved.name); setCustomModeInstructionDraft(saved.instruction);
+    } catch (error) { setCosmeticError(error instanceof Error ? error.message : "Could not save the custom mode."); }
+    finally { setCosmeticBusy(false); }
   }
 
   async function rerunAnswer(answerIndex: number, rerunSettings: AppSettings) {
@@ -1534,12 +1566,13 @@ export default function Home() {
 
   function clearBrowserData() {
     window.localStorage.removeItem(THEME_KEY);
+    window.localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
     window.localStorage.removeItem(CHAT_HISTORY_KEY);
     window.localStorage.removeItem(REFERRAL_CODE_KEY);
     window.localStorage.removeItem(LEGACY_PROFILES_KEY);
     window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
     setPendingReferralCode("");
-    setBrowserDataNotice("Merune’s local theme, chat cache, and pending referral data were cleared. Authentication remains active.");
+    setBrowserDataNotice("Merune’s local theme, sidebar layout, chat cache, and pending referral data were cleared. Authentication remains active.");
   }
 
   function deleteChat(session: ChatSession) {
@@ -1621,12 +1654,18 @@ export default function Home() {
   return (
     <main className={`${styles.shell} ${isDark ? styles.dark : styles.light} ${cleanMode ? styles.cleanMode : ""} ${backgroundEnabled && customBackground?.kind === "image" ? styles.customBackgroundImage : ""} ${backgroundEnabled && customBackground?.kind === "color" ? styles.customBackgroundColor : ""}`}
       style={{ ...(equippedAccentColor ? { "--accent-color": equippedAccentColor } : {}), ...(equippedBodyTextColor ? { "--body-text-color": equippedBodyTextColor } : {}), ...(backgroundEnabled && customBackground?.kind === "image" ? { "--custom-background-image": `url("${customBackground.value}")` } : {}), ...(backgroundEnabled && customBackground?.kind === "color" ? { "--custom-background-color": customBackground.value } : {}) } as CSSProperties}>
-      <aside className={styles.sidebar}>
+      <aside className={`${styles.sidebar} ${sidebarCollapsed ? styles.sidebarCollapsed : ""}`} aria-label="Chat navigation">
+        {sidebarCollapsed ? <button type="button" className={styles.sidebarToggle} onClick={() => setSidebarVisibility(false)} aria-label="Expand sidebar" title="Expand sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        </button> : <>
         <div className={styles.sidebarTop}>
           <div className={styles.brandWrap}>
             <div>
               <h1>Merune</h1>
             </div>
+            <button type="button" className={styles.sidebarToggle} onClick={() => setSidebarVisibility(true)} aria-label="Collapse sidebar" title="Collapse sidebar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+            </button>
           </div>
         </div>
         {(error || profileSyncError) && <div className={styles.sidebarCard} role="alert">
@@ -1701,13 +1740,14 @@ export default function Home() {
             </svg>
           </button>
         </div>
+        </>}
       </aside>
 
       {chatMenu && <div className={styles.chatMenuBackdrop} onClick={() => setChatMenu(null)} onKeyDown={event => {
         if (event.key === "Escape") { event.preventDefault(); setChatMenu(null); }
       }}>
         <div ref={chatMenuRef} className={styles.chatMenu} style={{ ...chatMenuPosition, maxHeight: `calc(100dvh - ${chatMenuPosition.top + 12}px)` }} role="dialog" aria-label="Chat actions" onClick={event => event.stopPropagation()}>
-          <div className={styles.historyHeader}><strong>Move chat to</strong><button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Close chat actions" onClick={() => setChatMenu(null)}>×</button></div>
+          <div className={styles.historyHeader}><strong>Move chat to</strong><button type="button" className={styles.settingsCloseButton} aria-label="Close chat actions" onClick={() => setChatMenu(null)}>×</button></div>
           {[{ id: null, name: "Chats" }, ...projects].map(project => <button key={project.id ?? "personal"} type="button" className={styles.folderRow}
             disabled={navigationBusy || !projectReady || (sessions.find(s => s.id === chatMenu)?.project_id ?? null) === project.id}
             onClick={() => moveChat(chatMenu, project.id)}>{folderIcon}<span>{project.name}</span></button>)}
@@ -1735,7 +1775,7 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} cleanModeOwned={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} customModelOwned={ownedCosmetics.includes(CUSTOM_MODEL_ITEM_ID)} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} cleanModeOwned={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId) => { setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]); setSettingsTab(0); }} />}
               account={<div className={styles.accountPanel}>
@@ -1809,7 +1849,7 @@ export default function Home() {
                     <Link href="/refunds">Refund Policy</Link><Link href="/cookies">Cookie &amp; storage policy</Link>
                   </nav>
                   <div className={styles.browserDataRow}>
-                    <div><strong>Browser data</strong><p className={styles.settingsNote}>No optional analytics or advertising tracking is active. Clear Merune&apos;s theme, local chat cache, and pending referral data here.</p></div>
+                    <div><strong>Browser data</strong><p className={styles.settingsNote}>No optional analytics or advertising tracking is active. Clear Merune&apos;s theme, sidebar layout, local chat cache, and pending referral data here.</p></div>
                     <button type="button" className={styles.profileButton} onClick={clearBrowserData}>Clear local data</button>
                   </div>
                   {browserDataNotice && <p className={styles.settingsNote} role="status">{browserDataNotice}</p>}
@@ -1821,7 +1861,7 @@ export default function Home() {
             <h3 id="model-choices-title" className={styles.settingsSectionLabel}>Models</h3>
           <p className={styles.settingsNote}>Choose a model and perspective for each provider. Standard stays neutral; Optimist emphasizes credible upside, while Pessimist emphasizes credible downside. All modes must remain factual and balanced. Changes apply to your next message.</p>
           {(["GPT", "Gemini", "Claude"] as ProviderName[]).map((provider) => {
-            const modelIds = [...new Set([settings[provider].model, ...modelCatalog[provider]])];
+            const modelIds = modelCatalog[provider];
             return (
             <div key={provider} className={styles.providerSetting}>
               <label className={styles.providerCheck}>
@@ -1852,7 +1892,7 @@ export default function Home() {
               <select className={styles.settingsInput} value={settings[provider].perspective}
                 onChange={event => setSettings(current => ({ ...current, [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) } }))}
                 aria-label={`${provider} perspective`} disabled={isLoading}>
-                {MODEL_PERSPECTIVES.map(mode => <option key={mode} value={mode}>{MODEL_PERSPECTIVE_LABELS[mode]}</option>)}
+                {perspectiveOptions(customMode?.name ?? "Custom", ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
               </select>
               </span>
               </div>
@@ -1860,22 +1900,18 @@ export default function Home() {
             </div>
             );
           })}
-          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_MODEL_ITEM_ID) ? "" : styles.lockedFeature}`}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom model <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_MODEL_ITEM_ID)} /></p>
-            {ownedCosmetics.includes(CUSTOM_MODEL_ITEM_ID) && <>
-              <p className={styles.settingsNote}>Enter a model ID available to Merune’s provider account. Availability and cost can vary by provider.</p>
-              <div className={styles.customModelControls}>
-                <select className={styles.settingsInput} aria-label="Custom model provider" value={customModelProvider} onChange={event => {
-                  const provider = event.target.value as ProviderName;
-                  setCustomModelProvider(provider); setCustomModelDraft(settings[provider].model); setCustomModelError("");
-                }}>
-                  {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => <option key={provider}>{provider}</option>)}
-                </select>
-                <input className={styles.settingsInput} aria-label="Custom model ID" value={customModelDraft} placeholder={customModelHint(customModelProvider)}
-                  onChange={event => { setCustomModelDraft(event.target.value); setCustomModelError(""); }} />
-                <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} onClick={applyCustomModel}>Apply</button>
+          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID) ? "" : styles.lockedFeature}`}>
+            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom mode <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} /></p>
+            {ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID) && <>
+              <p className={styles.settingsNote}>Name one response mode and describe its viewpoint. Merune still requires factual, balanced answers.</p>
+              <div className={styles.customModeControls}>
+                <input className={styles.settingsInput} aria-label="Custom mode name" maxLength={40} value={customModeNameDraft} placeholder="Skeptic"
+                  onChange={event => setCustomModeNameDraft(event.target.value)} />
+                <textarea className={styles.settingsInput} aria-label="Custom mode instructions" maxLength={1000} value={customModeInstructionDraft}
+                  placeholder="Examine assumptions and emphasize evidence that could disprove the main claim."
+                  onChange={event => setCustomModeInstructionDraft(event.target.value)} />
+                <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={cosmeticBusy} onClick={() => void saveCustomMode()}>Save</button>
               </div>
-              {customModelError && <p className={styles.authError} role="alert">{customModelError}</p>}
             </>}
           </div>
           </section>}
@@ -1903,7 +1939,7 @@ export default function Home() {
             </div>
           </div>
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Rewards</h3>
-          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CLEAN_MODE_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_MODEL_ITEM_ID].includes(item.id)).map(item => (
+          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CLEAN_MODE_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_MODE_ITEM_ID].includes(item.id)).map(item => (
             <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
               <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
             </div>
@@ -2012,7 +2048,7 @@ export default function Home() {
               <div className={styles.colorEditorDialog} role="dialog" aria-modal="true" aria-labelledby="color-editor-title" onMouseDown={event => event.stopPropagation()}>
                 <div className={styles.historyHeader}>
                   <strong id="color-editor-title">{colorEditor === "accent" ? "Custom accent color" : colorEditor === "text" ? "Custom text color" : "Custom background color"}</strong>
-                  <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label={`Close ${colorEditor === "accent" ? "custom accent color" : colorEditor === "text" ? "custom text color" : "custom background color"} editor`} title="Close" onClick={closeColorEditor}>×</button>
+                  <button type="button" className={styles.settingsCloseButton} aria-label={`Close ${colorEditor === "accent" ? "custom accent color" : colorEditor === "text" ? "custom text color" : "custom background color"} editor`} title="Close" onClick={closeColorEditor}>×</button>
                 </div>
                 <label className={styles.colorEditorPicker}>
                   <span>Choose a color</span>
@@ -2093,6 +2129,8 @@ export default function Home() {
                       return source ? messageDisplay(source).text || "Question about an attached file" : "Shared question";
                     })()}
                     isGuest={isGuest}
+                    customModeName={customMode?.name ?? "Custom"}
+                    customModeAvailable={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)}
                     onRequireAccount={() => { setAuthMode("signup"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}
                     defaultOpen={settings.consensusDropdownDefaultOpen}
                   >
@@ -2182,7 +2220,7 @@ export default function Home() {
           </div>}
           {replyTo && <div className={styles.replyDraft}>
             <div className={styles.replyQuote} role="status"><strong>Replying to {replyTo.role === "user" ? "you" : "Merune"}</strong><span>{replyTo.text}</span></div>
-            <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Cancel reply" title="Cancel reply" onClick={() => setReplyTo(null)}>×</button>
+            <button type="button" className={styles.settingsCloseButton} aria-label="Cancel reply" title="Cancel reply" onClick={() => setReplyTo(null)}>×</button>
           </div>}
           <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} multiple hidden
             onChange={event => {
@@ -2195,7 +2233,7 @@ export default function Home() {
           {attachedDocuments.length > 0 && <div className={styles.documentAttachments}>
             {attachedDocuments.map((file, index) => <span key={`${file.name}-${index}`} className={styles.documentChip}>
               {file.name}{file.pages ? ` · ${file.pages.length} pages · text reference` : ""}
-              <button type="button" className={styles.dangerAction} disabled={isReadingFiles} aria-label={`Remove ${file.name}`} onClick={() => {
+              <button type="button" className={styles.settingsCloseButton} disabled={isReadingFiles} aria-label={`Remove ${file.name}`} onClick={() => {
                 setAttachedDocuments(current => current.filter((_, i) => i !== index));
                 setAttachmentError(null);
               }}>×</button>
@@ -2250,7 +2288,7 @@ export default function Home() {
               <legend className={styles.visuallyHidden}>Models for your next message</legend>
               <div className={styles.modelPickerHeader}>
                 <p className={styles.modelPickerTitle}>Models for your next message</p>
-                <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Close model picker" title="Close" onClick={() => { if (modelPickerRef.current) modelPickerRef.current.open = false; }}>×</button>
+                <button type="button" className={styles.settingsCloseButton} aria-label="Close model picker" title="Close" onClick={() => { if (modelPickerRef.current) modelPickerRef.current.open = false; }}>×</button>
               </div>
               {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => (
                 <div key={provider}>
@@ -2268,7 +2306,7 @@ export default function Home() {
                 <select className={styles.settingsInput} aria-label={`${provider} model for your next message`}
                   value={settings[provider].model} disabled={isLoading}
                   onChange={event => void changeModel(provider, event.target.value)}>
-                  {[...new Set([settings[provider].model, ...modelCatalog[provider]])].map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
+                  {modelCatalog[provider].map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
                 </select>
                 </span>
                 <span className={styles.selectWrap}>
@@ -2278,7 +2316,7 @@ export default function Home() {
                     ...current,
                     [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) },
                   }))}>
-                  {MODEL_PERSPECTIVES.map(mode => <option key={mode} value={mode}>{MODEL_PERSPECTIVE_LABELS[mode]}</option>)}
+                  {perspectiveOptions(customMode?.name ?? "Custom", ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
                 </select>
                 </span>
                 </div>

@@ -4,8 +4,8 @@ export type ShopCreditEvent = { source: "referral" | "weekly_activity" | "feedba
 export const EMPTY_SHOP_WALLET: ShopWallet = { balance: 0 };
 export type ShopItemState = "coming-soon" | "locked" | "available" | "owned";
 export type ShopItem = {
-  id: string; name: string; category: "Accent color" | "Text color" | "Loading animation" | "Chat style" | "Model access";
-  price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal" | "customLoader" | "customAccent" | "customText" | "customModel";
+  id: string; name: string; category: "Accent color" | "Text color" | "Loading animation" | "Chat style" | "Model mode";
+  price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal" | "customLoader" | "customAccent" | "customText" | "customMode";
   state: ShopItemState;
 };
 export const CUSTOM_LOADER_ITEM_ID = "custom-loader";
@@ -18,8 +18,8 @@ export const CLEAN_MODE_ITEM_ID = "clean-mode";
 export const CLEAN_MODE_PRICE = 100;
 export const CUSTOM_BACKGROUND_ITEM_ID = "custom-background";
 export const CUSTOM_BACKGROUND_PRICE = 100;
-export const CUSTOM_MODEL_ITEM_ID = "custom-model";
-export const CUSTOM_MODEL_PRICE = 100;
+export const CUSTOM_MODE_ITEM_ID = "custom-mode";
+export const CUSTOM_MODE_PRICE = 100;
 export const SUBSCRIPTION_MONTHLY_REWARD_CREDITS = 25;
 export const SUBSCRIPTION_ANNUAL_REWARD_CREDITS = SUBSCRIPTION_MONTHLY_REWARD_CREDITS * 12;
 // Only purchasable, implemented cosmetics belong in the live catalog.
@@ -29,7 +29,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: CUSTOM_TEXT_ITEM_ID, name: "Custom text color", category: "Text color", price: CUSTOM_TEXT_PRICE, preview: "customText", state: "available" },
   { id: CLEAN_MODE_ITEM_ID, name: "Clean mode", category: "Chat style", price: CLEAN_MODE_PRICE, preview: "minimal", state: "available" },
   { id: CUSTOM_BACKGROUND_ITEM_ID, name: "Custom background", category: "Chat style", price: CUSTOM_BACKGROUND_PRICE, preview: "soft", state: "available" },
-  { id: CUSTOM_MODEL_ITEM_ID, name: "Custom model", category: "Model access", price: CUSTOM_MODEL_PRICE, preview: "customModel", state: "available" },
+  { id: CUSTOM_MODE_ITEM_ID, name: "Custom mode", category: "Model mode", price: CUSTOM_MODE_PRICE, preview: "customMode", state: "available" },
 ];
 export const SHOP_REWARDS = [
   { id: "invite", label: "Invite a friend", credits: 100, enabled: true },

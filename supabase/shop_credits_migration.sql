@@ -83,16 +83,26 @@ create table if not exists public.shop_custom_backgrounds (
     or (kind = 'image' and value ~ '^data:image/(png|gif);base64,' and mime_type is not null and octet_length(value) <= 2800000))
 );
 
+create table if not exists public.shop_custom_modes (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  name text not null check (char_length(btrim(name)) between 1 and 40),
+  instruction text not null check (char_length(btrim(instruction)) between 10 and 1000),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.shop_purchases (
   user_id uuid not null references auth.users(id) on delete cascade,
-  item_id text not null check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-model')),
+  item_id text not null check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode')),
   price_paid integer not null check (price_paid > 0),
   purchased_at timestamptz not null default now(),
   primary key (user_id, item_id)
 );
 alter table public.shop_purchases drop constraint if exists shop_purchases_item_id_check;
+update public.shop_purchases set item_id = 'custom-mode' where item_id = 'custom-model'
+  and not exists (select 1 from public.shop_purchases existing where existing.user_id = shop_purchases.user_id and existing.item_id = 'custom-mode');
+delete from public.shop_purchases where item_id = 'custom-model';
 alter table public.shop_purchases add constraint shop_purchases_item_id_check
-  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-model'));
+  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode'));
 
 -- Preserve ownership from the earlier configure-and-redeem flow.
 insert into public.shop_purchases (user_id, item_id, price_paid, purchased_at)
@@ -113,6 +123,7 @@ alter table public.shop_cosmetics enable row level security;
 alter table public.shop_preferences enable row level security;
 alter table public.shop_custom_accents enable row level security;
 alter table public.shop_custom_text_colors enable row level security;
+alter table public.shop_custom_modes enable row level security;
 alter table public.shop_custom_backgrounds enable row level security;
 alter table public.shop_purchases enable row level security;
 drop policy if exists "Users can view their own cosmetic credits" on public.shop_wallets;
@@ -138,7 +149,9 @@ grant all on public.shop_preferences to service_role;
 revoke all on public.shop_custom_accents from public, anon, authenticated;
 grant all on public.shop_custom_accents to service_role;
 revoke all on public.shop_custom_text_colors from public, anon, authenticated;
+revoke all on public.shop_custom_modes from public, anon, authenticated;
 grant all on public.shop_custom_text_colors to service_role;
+grant all on public.shop_custom_modes to service_role;
 revoke all on public.shop_custom_backgrounds from public, anon, authenticated;
 grant all on public.shop_custom_backgrounds to service_role;
 revoke all on public.shop_purchases from public, anon, authenticated;
@@ -229,7 +242,7 @@ begin
     when 'custom-text' then 100
     when 'clean-mode' then 100
     when 'custom-background' then 100
-    when 'custom-model' then 100
+    when 'custom-mode' then 100
     else null
   end;
   if v_expected_price is null or p_price <> v_expected_price then

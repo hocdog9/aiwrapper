@@ -11,15 +11,16 @@ export async function GET(request: NextRequest) {
   const context = await authenticateRequest(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   if (!context.adminClient) return unavailable();
-  const [cosmetic, accent, textColor, background, preference, purchases] = await Promise.all([
+  const [cosmetic, accent, textColor, background, customMode, preference, purchases] = await Promise.all([
     context.adminClient.from("shop_cosmetics").select("image_data_url").eq("user_id", context.user.id).eq("item_id", CUSTOM_LOADER_ITEM_ID).maybeSingle(),
     context.adminClient.from("shop_custom_accents").select("color").eq("user_id", context.user.id).maybeSingle(),
     context.adminClient.from("shop_custom_text_colors").select("color").eq("user_id", context.user.id).maybeSingle(),
     context.adminClient.from("shop_custom_backgrounds").select("kind, value, mime_type").eq("user_id", context.user.id).maybeSingle(),
+    context.adminClient.from("shop_custom_modes").select("name, instruction").eq("user_id", context.user.id).maybeSingle(),
     context.adminClient.from("shop_preferences").select("loading_item_id, accent_color, body_text_color, clean_mode, background_enabled").eq("user_id", context.user.id).maybeSingle(),
     context.adminClient.from("shop_purchases").select("item_id").eq("user_id", context.user.id),
   ]);
-  if (cosmetic.error || accent.error || textColor.error || background.error || preference.error || purchases.error) return unavailable();
+  if (cosmetic.error || accent.error || textColor.error || background.error || customMode.error || preference.error || purchases.error) return unavailable();
   return NextResponse.json({
     customLoader: cosmetic.data ? { imageDataUrl: cosmetic.data.image_data_url } : null,
     customAccent: accent.data ? { color: accent.data.color } : null,
@@ -29,6 +30,7 @@ export async function GET(request: NextRequest) {
     equippedBodyTextColor: preference.data?.body_text_color ?? null,
     cleanMode: preference.data?.clean_mode === true,
     customBackground: background.data ? { kind: background.data.kind, value: background.data.value, mimeType: background.data.mime_type } : null,
+    customMode: customMode.data ? { name: customMode.data.name, instruction: customMode.data.instruction } : null,
     backgroundEnabled: preference.data?.background_enabled === true,
     ownedItemIds: purchases.data?.map(purchase => purchase.item_id) ?? [],
   }, { headers: { "Cache-Control": "private, no-store" } });

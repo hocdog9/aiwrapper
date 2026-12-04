@@ -17,8 +17,8 @@ import { estimateProviderCostMicros, type ProviderName, type TokenUsage } from "
 import { invokeProvider, safeProviderError, type ImageAttachment } from "./providers";
 import { getModelAllowlist } from "./model-policy";
 import { applyModelPerspective, normalizeModelPerspective, type ModelPerspective } from "../model-perspective";
-import { isCustomModelId } from "../custom-model";
-import { CUSTOM_MODEL_ITEM_ID } from "../shop";
+import { normalizeCustomMode } from "../custom-mode";
+import { CUSTOM_MODE_ITEM_ID } from "../shop";
 
 type ChatMessage = { role: string; content: string; images?: ImageAttachment[] };
 type ProviderChoice = { enabled?: boolean; model?: string; perspective?: ModelPerspective };
@@ -191,21 +191,25 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     const billingMode = await getBillingMode(context);
     const modelAllowlist = await getModelAllowlist(context, billingMode);
     const defaults = defaultModelChoices(modelAllowlist ?? {});
-    const customModelProviders: ProviderName[] = [];
     for (const provider of selectedProviders) {
       const selectedModel = typeof requestSettings[provider]?.model === "string"
         ? requestSettings[provider]!.model!
         : defaults[provider];
       if (modelAllowlist && !modelAllowlist[provider]?.includes(selectedModel)) {
-        if (!isCustomModelId(provider, selectedModel)) return safeErrorResponse("Enter a valid model ID for the selected provider.", 400);
-        customModelProviders.push(provider);
+        return safeErrorResponse(`${selectedModel} is not included in your plan. Choose a model available in Settings.`, 403);
       }
     }
-    if (customModelProviders.length) {
-      const ownership = await context.adminClient.from("shop_purchases").select("item_id")
-        .eq("user_id", context.user.id).eq("item_id", CUSTOM_MODEL_ITEM_ID).maybeSingle();
-      if (ownership.error) return safeErrorResponse("Custom model access is temporarily unavailable.", 503);
-      if (!ownership.data) return safeErrorResponse("Unlock Custom model in Rewards before using a model outside the suggested list.", 403);
+    let customModeInstruction: string | undefined;
+    if (selectedProviders.some(provider => normalizeModelPerspective(requestSettings[provider]?.perspective) === "custom")) {
+      const [ownership, configured] = await Promise.all([
+        context.adminClient.from("shop_purchases").select("item_id").eq("user_id", context.user.id).eq("item_id", CUSTOM_MODE_ITEM_ID).maybeSingle(),
+        context.adminClient.from("shop_custom_modes").select("name, instruction").eq("user_id", context.user.id).maybeSingle(),
+      ]);
+      if (ownership.error || configured.error) return safeErrorResponse("Custom mode access is temporarily unavailable.", 503);
+      if (!ownership.data) return safeErrorResponse("Unlock Custom mode in Rewards before using it.", 403);
+      const customMode = normalizeCustomMode(configured.data);
+      if (!customMode) return safeErrorResponse("Configure your Custom mode in Settings before using it.", 400);
+      customModeInstruction = customMode.instruction;
     }
     const guestLimit = await enforceGuestLimits(request, context);
     if (guestLimit === "limited") return safeErrorResponse("Free guest access has reached a temporary limit. Try again later, or sign in to continue with your account allowance.", 429);
@@ -232,7 +236,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
       const startedAt = Date.now();
       try {
         const credential = await resolveProviderCredential(context, provider, billingMode);
-        const result = await invokeProvider({ provider, apiKey: credential.apiKey, model, prompt: applyModelPerspective(prompt, perspective), images: latestImages });
+        const result = await invokeProvider({ provider, apiKey: credential.apiKey, model, prompt: applyModelPerspective(prompt, perspective, customModeInstruction), images: latestImages });
         if (!result.text.trim()) throw new Error("Provider returned no response text.");
         await recordUsage({ context, requestId, conversationId, billingMode, provider, model, callKind: "response", status: "success", usage: result.usage, latencyMs: result.latencyMs, providerRequestId: result.providerRequestId });
         return { provider, model, result };

@@ -17,12 +17,24 @@ create table if not exists public.shop_custom_backgrounds (
   check ((kind = 'color' and value ~ '^#[0-9A-Fa-f]{6}$' and mime_type is null)
     or (kind = 'image' and value ~ '^data:image/(png|gif);base64,' and mime_type is not null and octet_length(value) <= 2800000))
 );
+create table if not exists public.shop_custom_modes (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  name text not null check (char_length(btrim(name)) between 1 and 40),
+  instruction text not null check (char_length(btrim(instruction)) between 10 and 1000),
+  updated_at timestamptz not null default now()
+);
 alter table public.shop_custom_backgrounds enable row level security;
+alter table public.shop_custom_modes enable row level security;
 revoke all on public.shop_custom_backgrounds from public, anon, authenticated;
+revoke all on public.shop_custom_modes from public, anon, authenticated;
 grant all on public.shop_custom_backgrounds to service_role;
+grant all on public.shop_custom_modes to service_role;
 alter table public.shop_purchases drop constraint if exists shop_purchases_item_id_check;
+update public.shop_purchases set item_id = 'custom-mode' where item_id = 'custom-model'
+  and not exists (select 1 from public.shop_purchases existing where existing.user_id = shop_purchases.user_id and existing.item_id = 'custom-mode');
+delete from public.shop_purchases where item_id = 'custom-model';
 alter table public.shop_purchases add constraint shop_purchases_item_id_check
-  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-model'));
+  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode'));
 
 create table if not exists public.shop_subscription_rewards (
   id uuid primary key default gen_random_uuid(),
@@ -53,7 +65,7 @@ as $$
 declare
   v_balance integer;
 begin
-  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-model') or p_price <> 100 then
+  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode') or p_price <> 100 then
     raise exception 'INVALID_SHOP_ITEM';
   end if;
   if exists(select 1 from public.shop_purchases where user_id = p_user_id and item_id = p_item_id) then

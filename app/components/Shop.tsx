@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODEL_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
+import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
 const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
@@ -74,8 +74,8 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, cleanModeOwned, customBackgroundOwned, customModelOwned, request, onRequireAccount, onPurchased }: {
-  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean; customTextOwned: boolean; cleanModeOwned: boolean; customBackgroundOwned: boolean; customModelOwned: boolean;
+export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, cleanModeOwned, customBackgroundOwned, customModeOwned, request, onRequireAccount, onPurchased }: {
+  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean; customTextOwned: boolean; cleanModeOwned: boolean; customBackgroundOwned: boolean; customModeOwned: boolean;
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
   onPurchased: (itemId: string, balance: number) => void;
@@ -304,11 +304,11 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
             onClick={() => isGuest ? onRequireAccount() : customBackgroundOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customBackgroundOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
-        </> : item.id === CUSTOM_MODEL_ITEM_ID ? <>
-          <p className={styles.settingsNote}>Use a provider model ID that is not shown in Merune’s suggested model list.</p>
-          <button type="button" className={`${styles.profileButton} ${!customModelOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customModelOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customModelOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customModelOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
+        </> : item.id === CUSTOM_MODE_ITEM_ID ? <>
+          <p className={styles.settingsNote}>Create one named response mode and add it to each provider’s mode list.</p>
+          <button type="button" className={`${styles.profileButton} ${!customModeOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customModeOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
+            onClick={() => isGuest ? onRequireAccount() : customModeOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customModeOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>

@@ -47,8 +47,26 @@
 .brandWrap {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
 }
+
+.sidebarToggle {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #94a3b866;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.sidebarToggle:hover { background: #94a3b81f; }
+.sidebarToggle:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.sidebarCollapsed { width: 58px; padding: 18px 12px; align-items: center; overflow: hidden; }
 
 .logoBadge {
   width: 38px;
@@ -431,8 +449,9 @@
 }
 .providerControls { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(110px, .75fr); gap: 8px; }
 .providerControls .settingsInput { width: 100%; margin: 0; }
-.customModelControls { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-.customModelControls .settingsInput, .customModelControls .profileButton { width: 100%; margin: 0; }
+.customModeControls { display: grid; grid-template-columns: minmax(120px, .4fr) minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.customModeControls .settingsInput, .customModeControls .profileButton { width: 100%; margin: 0; }
+.customModeControls textarea { min-height: 92px; resize: vertical; }
 
 .dark .providerSetting {
   border-top-color: rgba(148, 163, 184, 0.2);
@@ -1251,6 +1270,8 @@ select.settingsInput {
     border-bottom: 1px solid #e5e7eb;
   }
 
+  .sidebarCollapsed { width: 100%; height: 58px; min-height: 58px; padding: 11px 14px; align-items: flex-start; }
+
   .chatViewport {
     padding: 22px 18px 14px;
   }
@@ -1664,7 +1685,7 @@ select.settingsInput {
 @media (max-width: 520px) {
   .modelPickerRow { grid-template-columns: 1fr; gap: 7px; }
   .providerControls { grid-template-columns: 1fr; }
-  .customModelControls { grid-template-columns: 1fr; }
+  .customModeControls { grid-template-columns: 1fr; }
 }
 
 .projectUploadButton { margin-top: 8px; display: inline-flex; align-items: center; justify-content: center; }
@@ -2009,9 +2030,9 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .customText i { width: 24%; height: 6px; border-radius: 999px; background: currentColor; opacity: .9; }
 .customText i:nth-child(2) { width: 34%; opacity: .65; }
 .customText i:nth-child(3) { width: 20%; opacity: .4; }
-.customModel i { width: 38px; height: 6px; border-radius: 999px; background: currentColor; }
-.customModel i:nth-child(2) { width: 8px; height: 8px; border-radius: 50%; }
-.customModel i:nth-child(3) { width: 22px; opacity: .45; }
+.customMode i { width: 38px; height: 6px; border-radius: 999px; background: currentColor; }
+.customMode i:nth-child(2) { width: 8px; height: 8px; border-radius: 50%; }
+.customMode i:nth-child(3) { width: 22px; opacity: .45; }
 
 /* A redeemed text cosmetic affects prose only; headings and controls retain theme colors. */
 .shell .messageContent,
