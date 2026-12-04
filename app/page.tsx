@@ -9,6 +9,7 @@ import { type BillingInterval } from "@/lib/billing-plans";
 import { hydrateLatestResult } from "@/lib/conversation-prompt";
 import { withReplyContext, type MessageReply } from "@/lib/message-reply";
 import { MODEL_PERSPECTIVES, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, type ModelPerspective } from "@/lib/model-perspective";
+import { customModelHint, isCustomModelId } from "@/lib/custom-model";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
@@ -19,7 +20,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
-import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
+import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODEL_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -394,7 +395,10 @@ function ConsensusDetails({
           <span aria-hidden="true">↻</span><span className={styles.actionLabel}>Rerun with different models</span>
         </button>
         {rerunOpen && <div className={styles.rerunPickerMenu} role="dialog" aria-label="Choose models for this rerun">
-          <p className={styles.modelPickerTitle}>Models for this rerun</p>
+          <div className={styles.modelPickerHeader}>
+            <p className={styles.modelPickerTitle}>Models for this rerun</p>
+            <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Close rerun model picker" title="Close" onClick={() => setRerunOpen(false)}>×</button>
+          </div>
           {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => {
             const enabledCount = (["GPT", "Gemini", "Claude"] as ProviderName[]).filter(item => rerunSettings[item].enabled).length;
             const options = [...new Set([rerunSettings[provider].model, ...modelCatalog[provider]])];
@@ -535,6 +539,9 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
   const [modelRefresh, setModelRefresh] = useState(0);
+  const [customModelProvider, setCustomModelProvider] = useState<ProviderName>("GPT");
+  const [customModelDraft, setCustomModelDraft] = useState("");
+  const [customModelError, setCustomModelError] = useState("");
   const [pendingReferralCode, setPendingReferralCode] = useState(initialReferralCode);
   const [customLoaderUrl, setCustomLoaderUrl] = useState("");
   const [ownedCosmetics, setOwnedCosmetics] = useState<string[]>([]);
@@ -1065,7 +1072,7 @@ export default function Home() {
             const nextSettings = { ...current, economyDefaultsApplied: true };
             for (const provider of ["GPT", "Gemini", "Claude"] as ProviderName[]) {
               const available = payload.models?.[provider] ?? [];
-              if (!payload.loaded?.[provider] || !available.length || (!applyEconomy && current[provider].manualModel && available.includes(current[provider].model))) continue;
+              if (!payload.loaded?.[provider] || !available.length || (!applyEconomy && current[provider].manualModel && (available.includes(current[provider].model) || isCustomModelId(provider, current[provider].model)))) continue;
               const preferred = payload.defaults?.[provider] ?? available[0];
               nextSettings[provider] = { ...current[provider], model: preferred };
             }
@@ -1283,6 +1290,17 @@ export default function Home() {
 
   function changeModel(provider: ProviderName, model: string) {
     setSettings(current => ({ ...current, [provider]: { ...current[provider], model, manualModel: true } }));
+  }
+
+  function applyCustomModel() {
+    const model = customModelDraft.trim();
+    if (!isCustomModelId(customModelProvider, model)) {
+      setCustomModelError(`Enter a valid ${customModelProvider} model ID (${customModelHint(customModelProvider)}).`);
+      return;
+    }
+    setSettings(current => ({ ...current, [customModelProvider]: { ...current[customModelProvider], enabled: true, model, manualModel: true } }));
+    setCustomModelDraft(model);
+    setCustomModelError("");
   }
 
   async function rerunAnswer(answerIndex: number, rerunSettings: AppSettings) {
@@ -1717,7 +1735,7 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} cleanModeOwned={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} cleanModeOwned={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} customModelOwned={ownedCosmetics.includes(CUSTOM_MODEL_ITEM_ID)} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId) => { setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]); setSettingsTab(0); }} />}
               account={<div className={styles.accountPanel}>
@@ -1803,7 +1821,7 @@ export default function Home() {
             <h3 id="model-choices-title" className={styles.settingsSectionLabel}>Models</h3>
           <p className={styles.settingsNote}>Choose a model and perspective for each provider. Standard stays neutral; Optimist emphasizes credible upside, while Pessimist emphasizes credible downside. All modes must remain factual and balanced. Changes apply to your next message.</p>
           {(["GPT", "Gemini", "Claude"] as ProviderName[]).map((provider) => {
-            const modelIds = modelCatalog[provider];
+            const modelIds = [...new Set([settings[provider].model, ...modelCatalog[provider]])];
             return (
             <div key={provider} className={styles.providerSetting}>
               <label className={styles.providerCheck}>
@@ -1842,6 +1860,24 @@ export default function Home() {
             </div>
             );
           })}
+          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_MODEL_ITEM_ID) ? "" : styles.lockedFeature}`}>
+            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom model <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_MODEL_ITEM_ID)} /></p>
+            {ownedCosmetics.includes(CUSTOM_MODEL_ITEM_ID) && <>
+              <p className={styles.settingsNote}>Enter a model ID available to Merune’s provider account. Availability and cost can vary by provider.</p>
+              <div className={styles.customModelControls}>
+                <select className={styles.settingsInput} aria-label="Custom model provider" value={customModelProvider} onChange={event => {
+                  const provider = event.target.value as ProviderName;
+                  setCustomModelProvider(provider); setCustomModelDraft(settings[provider].model); setCustomModelError("");
+                }}>
+                  {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => <option key={provider}>{provider}</option>)}
+                </select>
+                <input className={styles.settingsInput} aria-label="Custom model ID" value={customModelDraft} placeholder={customModelHint(customModelProvider)}
+                  onChange={event => { setCustomModelDraft(event.target.value); setCustomModelError(""); }} />
+                <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} onClick={applyCustomModel}>Apply</button>
+              </div>
+              {customModelError && <p className={styles.authError} role="alert">{customModelError}</p>}
+            </>}
+          </div>
           </section>}
           {userId && <section className={styles.advancedSettings} aria-labelledby="display-preferences-title">
             <h3 id="display-preferences-title" className={styles.settingsSectionLabel}>Display preferences</h3>
@@ -1867,7 +1903,7 @@ export default function Home() {
             </div>
           </div>
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Rewards</h3>
-          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CLEAN_MODE_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID].includes(item.id)).map(item => (
+          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CLEAN_MODE_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_MODEL_ITEM_ID].includes(item.id)).map(item => (
             <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
               <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
             </div>
@@ -2212,7 +2248,10 @@ export default function Home() {
             <summary className={styles.modelPickerButton}>Models · {getEnabledProviderLabel(settings)}</summary>
             <fieldset className={styles.modelPickerMenu}>
               <legend className={styles.visuallyHidden}>Models for your next message</legend>
-              <p className={styles.modelPickerTitle} aria-hidden="true">Models for your next message</p>
+              <div className={styles.modelPickerHeader}>
+                <p className={styles.modelPickerTitle}>Models for your next message</p>
+                <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} aria-label="Close model picker" title="Close" onClick={() => { if (modelPickerRef.current) modelPickerRef.current.open = false; }}>×</button>
+              </div>
               {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => (
                 <div key={provider}>
                 <div className={styles.modelPickerRow}>
@@ -2229,7 +2268,7 @@ export default function Home() {
                 <select className={styles.settingsInput} aria-label={`${provider} model for your next message`}
                   value={settings[provider].model} disabled={isLoading}
                   onChange={event => void changeModel(provider, event.target.value)}>
-                  {modelCatalog[provider].map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
+                  {[...new Set([settings[provider].model, ...modelCatalog[provider]])].map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
                 </select>
                 </span>
                 <span className={styles.selectWrap}>

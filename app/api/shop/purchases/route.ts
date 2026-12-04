@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CLEAN_MODE_ITEM_ID, CLEAN_MODE_PRICE, CUSTOM_ACCENT_ITEM_ID, CUSTOM_ACCENT_PRICE, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_BACKGROUND_PRICE, CUSTOM_LOADER_ITEM_ID, CUSTOM_LOADER_PRICE, CUSTOM_TEXT_ITEM_ID, CUSTOM_TEXT_PRICE } from "@/lib/shop";
+import { CLEAN_MODE_ITEM_ID, CLEAN_MODE_PRICE, CUSTOM_ACCENT_ITEM_ID, CUSTOM_ACCENT_PRICE, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_BACKGROUND_PRICE, CUSTOM_LOADER_ITEM_ID, CUSTOM_LOADER_PRICE, CUSTOM_MODEL_ITEM_ID, CUSTOM_MODEL_PRICE, CUSTOM_TEXT_ITEM_ID, CUSTOM_TEXT_PRICE } from "@/lib/shop";
 import { authenticateRequest } from "@/lib/server/auth";
 
 const PRICES: Record<string, number> = {
@@ -8,12 +8,13 @@ const PRICES: Record<string, number> = {
   [CUSTOM_TEXT_ITEM_ID]: CUSTOM_TEXT_PRICE,
   [CLEAN_MODE_ITEM_ID]: CLEAN_MODE_PRICE,
   [CUSTOM_BACKGROUND_ITEM_ID]: CUSTOM_BACKGROUND_PRICE,
+  [CUSTOM_MODEL_ITEM_ID]: CUSTOM_MODEL_PRICE,
 };
 
 export async function POST(request: NextRequest) {
   const context = await authenticateRequest(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
-  if (context.user.is_anonymous) return NextResponse.json({ error: "Create an account before purchasing cosmetics." }, { status: 403 });
+  if (context.user.is_anonymous) return NextResponse.json({ error: "Create an account before purchasing rewards." }, { status: 403 });
   if (!context.adminClient) return NextResponse.json({ error: "Shop storage is unavailable." }, { status: 503 });
   const body = await request.json().catch(() => ({}));
   const itemId = typeof body.itemId === "string" ? body.itemId : "";
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
     .eq("user_id", context.user.id).maybeSingle();
   if (billing.error) return NextResponse.json({ error: "Billing status is unavailable." }, { status: 503 });
   if (billing.data?.plan_id !== "premium" || !["active", "trialing"].includes(billing.data.subscription_status)) {
-    return NextResponse.json({ error: "Premium is required to purchase cosmetics." }, { status: 403 });
+    return NextResponse.json({ error: "Premium is required to purchase rewards." }, { status: 403 });
   }
 
   const purchase = await context.adminClient.rpc("purchase_shop_item", {

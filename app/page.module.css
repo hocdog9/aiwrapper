@@ -431,6 +431,8 @@
 }
 .providerControls { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(110px, .75fr); gap: 8px; }
 .providerControls .settingsInput { width: 100%; margin: 0; }
+.customModelControls { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.customModelControls .settingsInput, .customModelControls .profileButton { width: 100%; margin: 0; }
 
 .dark .providerSetting {
   border-top-color: rgba(148, 163, 184, 0.2);
@@ -1224,10 +1226,10 @@ select.settingsInput {
 
 .submitButton:hover:not(:disabled) { background: #15803d; }
 .dark .submitButton:hover:not(:disabled) { background: #4ade80; }
-.submitButton.stopButton { background: #475569; color: white; }
-.submitButton.stopButton:hover { background: #334155; }
-.dark .submitButton.stopButton { background: #64748b; color: white; }
-.dark .submitButton.stopButton:hover { background: #475569; }
+.submitButton.stopButton { background: #dc2626; color: white; }
+.submitButton.stopButton:hover { background: #b91c1c; }
+.dark .submitButton.stopButton { background: #ef4444; color: white; }
+.dark .submitButton.stopButton:hover { background: #dc2626; }
 
 .submitButton:disabled {
   opacity: 0.6;
@@ -1460,6 +1462,7 @@ select.settingsInput {
   font-size: 0.8rem;
   font-weight: 600;
 }
+.modelPickerHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .visuallyHidden {
   position: absolute;
@@ -1661,6 +1664,7 @@ select.settingsInput {
 @media (max-width: 520px) {
   .modelPickerRow { grid-template-columns: 1fr; gap: 7px; }
   .providerControls { grid-template-columns: 1fr; }
+  .customModelControls { grid-template-columns: 1fr; }
 }
 
 .projectUploadButton { margin-top: 8px; display: inline-flex; align-items: center; justify-content: center; }
@@ -2005,6 +2009,9 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .customText i { width: 24%; height: 6px; border-radius: 999px; background: currentColor; opacity: .9; }
 .customText i:nth-child(2) { width: 34%; opacity: .65; }
 .customText i:nth-child(3) { width: 20%; opacity: .4; }
+.customModel i { width: 38px; height: 6px; border-radius: 999px; background: currentColor; }
+.customModel i:nth-child(2) { width: 8px; height: 8px; border-radius: 50%; }
+.customModel i:nth-child(3) { width: 22px; opacity: .45; }
 
 /* A redeemed text cosmetic affects prose only; headings and controls retain theme colors. */
 .shell .messageContent,

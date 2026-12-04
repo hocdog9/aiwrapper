@@ -22,7 +22,7 @@ revoke all on public.shop_custom_backgrounds from public, anon, authenticated;
 grant all on public.shop_custom_backgrounds to service_role;
 alter table public.shop_purchases drop constraint if exists shop_purchases_item_id_check;
 alter table public.shop_purchases add constraint shop_purchases_item_id_check
-  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background'));
+  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-model'));
 
 create table if not exists public.shop_subscription_rewards (
   id uuid primary key default gen_random_uuid(),
@@ -53,7 +53,7 @@ as $$
 declare
   v_balance integer;
 begin
-  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background') or p_price <> 100 then
+  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-model') or p_price <> 100 then
     raise exception 'INVALID_SHOP_ITEM';
   end if;
   if exists(select 1 from public.shop_purchases where user_id = p_user_id and item_id = p_item_id) then
