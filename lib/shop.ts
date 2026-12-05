@@ -1,3 +1,5 @@
+import { MODEL_PERSPECTIVE_ITEM_IDS, MODEL_PERSPECTIVE_LABELS, PURCHASABLE_MODEL_PERSPECTIVES } from "./model-perspective";
+
 /** Cosmetic credits are separate from billing credits / chat request allowances. */
 export type ShopWallet = { balance: number };
 export type ShopCreditEvent = { source: "referral" | "weekly_activity" | "feedback" | "subscription"; amount: number; createdAt: string };
@@ -20,6 +22,7 @@ export const CUSTOM_BACKGROUND_ITEM_ID = "custom-background";
 export const CUSTOM_BACKGROUND_PRICE = 100;
 export const CUSTOM_MODE_ITEM_ID = "custom-mode";
 export const CUSTOM_MODE_PRICE = 100;
+export const MODEL_MODE_PRICE = 100;
 export const SUBSCRIPTION_MONTHLY_REWARD_CREDITS = 25;
 export const SUBSCRIPTION_ANNUAL_REWARD_CREDITS = SUBSCRIPTION_MONTHLY_REWARD_CREDITS * 12;
 // Only purchasable, implemented cosmetics belong in the live catalog.
@@ -30,6 +33,14 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: CLEAN_MODE_ITEM_ID, name: "Clean mode", category: "Chat style", price: CLEAN_MODE_PRICE, preview: "minimal", state: "available" },
   { id: CUSTOM_BACKGROUND_ITEM_ID, name: "Custom background", category: "Chat style", price: CUSTOM_BACKGROUND_PRICE, preview: "soft", state: "available" },
   { id: CUSTOM_MODE_ITEM_ID, name: "Custom mode", category: "Model mode", price: CUSTOM_MODE_PRICE, preview: "customMode", state: "available" },
+  ...PURCHASABLE_MODEL_PERSPECTIVES.map(mode => ({
+    id: MODEL_PERSPECTIVE_ITEM_IDS[mode],
+    name: MODEL_PERSPECTIVE_LABELS[mode],
+    category: "Model mode" as const,
+    price: MODEL_MODE_PRICE,
+    preview: "customMode" as const,
+    state: "available" as const,
+  })),
 ];
 export const SHOP_REWARDS = [
   { id: "invite", label: "Invite a friend", credits: 100, enabled: true },

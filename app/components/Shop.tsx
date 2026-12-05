@@ -1,7 +1,8 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopWallet } from "@/lib/shop";
+import { MODEL_PERSPECTIVE_DETAILS, MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "@/lib/model-perspective";
+import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopItem, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
 const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
@@ -11,10 +12,37 @@ const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
   subscription: "Premium subscription",
 };
 
+const SHOP_SECTIONS = [
+  { id: "cosmetic", title: "Cosmetic", description: "Personalize how Merune looks and feels.", items: SHOP_ITEMS.filter(item => item.category !== "Model mode") },
+  { id: "performance", title: "Performance", description: "Add specialized viewpoints to your model responses.", items: SHOP_ITEMS.filter(item => item.category === "Model mode") },
+] as const;
+
 function CreditIcon({ size = 16 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
     <circle cx="12" cy="12" r="9" /><path d="m12 6 4 6-4 6-4-6Z" />
   </svg>;
+}
+
+function ModeShopActions({ item, owned, busy, disabled, accountRequired, onRequireAccount, onPurchase, onOwned }: {
+  item: ShopItem;
+  owned: boolean;
+  busy: boolean;
+  disabled: boolean;
+  accountRequired: boolean;
+  onRequireAccount: () => void;
+  onPurchase: () => void;
+  onOwned: () => void;
+}) {
+  const mode = PURCHASABLE_MODEL_PERSPECTIVES.find(candidate => MODEL_PERSPECTIVE_ITEM_IDS[candidate] === item.id);
+  if (!mode) return null;
+  return <>
+    <p className={styles.settingsNote}>{MODEL_PERSPECTIVE_DETAILS[mode].contribution}</p>
+    <p className={styles.settingsNote}>“{MODEL_PERSPECTIVE_DETAILS[mode].question}”</p>
+    <button type="button" className={`${styles.profileButton} ${!owned ? styles.purchaseButton : ""}`} disabled={busy || disabled}
+      onClick={accountRequired ? onRequireAccount : owned ? onOwned : onPurchase}>
+      {busy ? "Purchasing…" : accountRequired ? "Create an account" : owned ? "Owned · Available in model settings" : <>Buy · <CreditIcon />{item.price} credits</>}
+    </button>
+  </>;
 }
 
 function EarningsLineChart({ events }: { events: ShopCreditEvent[] }) {
@@ -74,8 +102,9 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, cleanModeOwned, customBackgroundOwned, customModeOwned, request, onRequireAccount, onPurchased }: {
+export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, cleanModeOwned, customBackgroundOwned, customModeOwned, ownedItemIds, request, onRequireAccount, onPurchased }: {
   userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean; customTextOwned: boolean; cleanModeOwned: boolean; customBackgroundOwned: boolean; customModeOwned: boolean;
+  ownedItemIds: string[];
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
   onPurchased: (itemId: string, balance: number) => void;
@@ -269,8 +298,13 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
       <ul>{SHOP_REWARDS.filter(reward => !["invite", "feedback"].includes(reward.id)).map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming · +{reward.credits}</span></li>)}</ul>
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
-      <p className={styles.settingsNote}>Redeemed cosmetics appear in Settings, where you can equip or change them.</p>
-      <div className={styles.shopGrid}>{SHOP_ITEMS.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
+      <p className={styles.settingsNote}>Redeemed rewards appear in Settings, where you can equip or change them.</p>
+      {SHOP_SECTIONS.map(shopSection => <section key={shopSection.id} className={styles.shopSection} aria-labelledby={`${tabId}-${shopSection.id}-title`}>
+        <div className={styles.shopSectionHeader}>
+          <h3 id={`${tabId}-${shopSection.id}-title`}>{shopSection.title}</h3>
+          <p className={styles.settingsNote}>{shopSection.description}</p>
+        </div>
+      <div className={styles.shopGrid}>{shopSection.items.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
         <div className={`${styles.shopPreview} ${styles[item.preview]}`} aria-hidden="true"><i /><i /><i /></div>
         <h4>{item.name}</h4><p className={styles.settingsNote}>{item.category}</p>
         <span className={styles.shopPrice}><CreditIcon />{item.price} credits</span>
@@ -310,8 +344,12 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
             onClick={() => isGuest ? onRequireAccount() : customModeOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customModeOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
-        </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
+        </> : item.category === "Model mode" ? <ModeShopActions item={item} owned={ownedItemIds.includes(item.id)} busy={cosmeticBusy}
+          disabled={!isGuest && !ownedItemIds.includes(item.id) && (!premium || (wallet?.balance ?? 0) < item.price)} accountRequired={isGuest}
+          onRequireAccount={onRequireAccount} onOwned={() => onPurchased(item.id, wallet?.balance ?? 0)} onPurchase={() => void purchaseItem(item.id)} />
+          : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>
+      </section>)}
       {purchaseStatus && <p className={styles.authError} role="alert">{purchaseStatus}</p>}
     </section>
   </section>;

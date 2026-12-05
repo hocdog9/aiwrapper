@@ -1966,6 +1966,11 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopUpcoming { font-size: .75rem; color: #64748b; white-space: nowrap; }
 .dark .shopUpcoming { color: #94a3b8; }
 .rewardsShopPanel { display: grid; gap: 12px; min-width: 0; }
+.shopSection { display: grid; gap: 10px; min-width: 0; }
+.shopSection + .shopSection { margin-top: 8px; padding-top: 16px; border-top: 1px solid #94a3b840; }
+.shopSectionHeader { display: grid; gap: 2px; }
+.shopSectionHeader h3 { margin: 0; font-size: .95rem; }
+.shopSectionHeader p { margin: 0; }
 .feedbackPanel { display: grid; gap: 14px; min-width: 0; padding: 14px; border: 1px solid #94a3b840; border-radius: 12px; }
 .feedbackPanel h4, .feedbackPanel p { margin: 0; }
 .feedbackForm { display: grid; gap: 10px; }

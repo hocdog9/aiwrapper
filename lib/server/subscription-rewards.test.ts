@@ -18,12 +18,16 @@ test("paid subscription rewards are atomic, idempotent, and server-only", async 
       create function auth.uid() returns uuid language sql as $$select current_setting('request.jwt.claim.sub', true)::uuid$$;
       grant usage on schema auth to authenticated; insert into auth.users(id) values ('${user}');`);
     await db.exec(readFileSync("supabase/shop_credits_migration.sql", "utf8"));
-    await db.exec(`create table user_billing(
+    await db.exec(`create table api_profiles(user_id uuid not null references auth.users(id), settings jsonb not null);
+      insert into api_profiles values ('${user}', '{"GPT":{"perspective":"optimist"},"Gemini":{"perspective":"pessimist"}}');
+      create table user_billing(
       user_id uuid primary key references auth.users(id), plan_id text not null, subscription_status text not null,
       stripe_subscription_id text, updated_at timestamptz default now()
     ); insert into user_billing values ('${user}', 'premium', 'active', 'sub_test', now());`);
     const migration = readFileSync("supabase/subscription_rewards_migration.sql", "utf8");
     await db.exec(migration); await db.exec(migration);
+    assert.deepEqual((await db.query("select item_id from shop_purchases order by item_id")).rows,
+      [{ item_id: "mode-optimist" }, { item_id: "mode-pessimist" }]);
 
     await db.exec(`select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 25);
       select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 25);
@@ -41,6 +45,8 @@ test("paid subscription rewards are atomic, idempotent, and server-only", async 
     await db.exec(`select purchase_shop_item('${user}', 'custom-background', 100)`);
     assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 25 }]);
     await db.exec(`update shop_wallets set balance = 125 where user_id = '${user}'; select purchase_shop_item('${user}', 'custom-mode', 100)`);
+    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 25 }]);
+    await db.exec(`update shop_wallets set balance = 125 where user_id = '${user}'; select purchase_shop_item('${user}', 'mode-skeptic', 100)`);
     assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 25 }]);
     await assert.rejects(db.exec(`set role authenticated; select grant_subscription_shop_credits('${user}', 'in_client', 'sub_test', 'month', 25)`), /permission denied/);
   } finally { await db.close(); }

@@ -30,11 +30,37 @@ revoke all on public.shop_custom_modes from public, anon, authenticated;
 grant all on public.shop_custom_backgrounds to service_role;
 grant all on public.shop_custom_modes to service_role;
 alter table public.shop_purchases drop constraint if exists shop_purchases_item_id_check;
+alter table public.shop_purchases drop constraint if exists shop_purchases_price_paid_check;
+alter table public.shop_purchases add constraint shop_purchases_price_paid_check check (price_paid >= 0);
 update public.shop_purchases set item_id = 'custom-mode' where item_id = 'custom-model'
   and not exists (select 1 from public.shop_purchases existing where existing.user_id = shop_purchases.user_id and existing.item_id = 'custom-mode');
 delete from public.shop_purchases where item_id = 'custom-model';
 alter table public.shop_purchases add constraint shop_purchases_item_id_check
-  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode'));
+  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode', 'mode-optimist', 'mode-pessimist', 'mode-skeptic', 'mode-pragmatist', 'mode-strategist', 'mode-stakeholder', 'mode-contrarian', 'mode-decision-analyst'));
+
+-- Preserve the two modes that were available before mode purchases existed.
+do $$
+begin
+  if to_regclass('public.api_profiles') is not null then
+    execute $grant$
+      insert into public.shop_purchases (user_id, item_id, price_paid)
+      select distinct user_id, 'mode-optimist', 0 from public.api_profiles
+      where settings->'GPT'->>'perspective' = 'optimist'
+         or settings->'Gemini'->>'perspective' = 'optimist'
+         or settings->'Claude'->>'perspective' = 'optimist'
+      on conflict (user_id, item_id) do nothing
+    $grant$;
+    execute $grant$
+      insert into public.shop_purchases (user_id, item_id, price_paid)
+      select distinct user_id, 'mode-pessimist', 0 from public.api_profiles
+      where settings->'GPT'->>'perspective' = 'pessimist'
+         or settings->'Gemini'->>'perspective' = 'pessimist'
+         or settings->'Claude'->>'perspective' = 'pessimist'
+      on conflict (user_id, item_id) do nothing
+    $grant$;
+  end if;
+end;
+$$;
 
 create table if not exists public.shop_subscription_rewards (
   id uuid primary key default gen_random_uuid(),
@@ -52,7 +78,7 @@ grant all on public.shop_subscription_rewards to service_role;
 create index if not exists shop_subscription_rewards_user_created_idx
   on public.shop_subscription_rewards(user_id, created_at desc);
 
--- All currently implemented cosmetics cost 100 credits.
+-- All currently implemented shop rewards cost 100 credits.
 create or replace function public.purchase_shop_item(
   p_user_id uuid,
   p_item_id text,
@@ -65,7 +91,7 @@ as $$
 declare
   v_balance integer;
 begin
-  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode') or p_price <> 100 then
+  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode', 'mode-optimist', 'mode-pessimist', 'mode-skeptic', 'mode-pragmatist', 'mode-strategist', 'mode-stakeholder', 'mode-contrarian', 'mode-decision-analyst') or p_price <> 100 then
     raise exception 'INVALID_SHOP_ITEM';
   end if;
   if exists(select 1 from public.shop_purchases where user_id = p_user_id and item_id = p_item_id) then

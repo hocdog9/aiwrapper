@@ -16,7 +16,7 @@ import { getBillingMode, resolveProviderCredential, type BillingMode } from "./c
 import { estimateProviderCostMicros, type ProviderName, type TokenUsage } from "./model-pricing";
 import { invokeProvider, safeProviderError, type ImageAttachment } from "./providers";
 import { getModelAllowlist } from "./model-policy";
-import { applyModelPerspective, normalizeModelPerspective, type ModelPerspective } from "../model-perspective";
+import { applyModelPerspective, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, perspectiveItemId, type ModelPerspective } from "../model-perspective";
 import { normalizeCustomMode } from "../custom-mode";
 import { CUSTOM_MODE_ITEM_ID } from "../shop";
 
@@ -199,14 +199,22 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
         return safeErrorResponse(`${selectedModel} is not included in your plan. Choose a model available in Settings.`, 403);
       }
     }
+    const selectedPerspectives = selectedProviders.map(provider => normalizeModelPerspective(requestSettings[provider]?.perspective));
+    const requiredModeItems = [...new Set(selectedPerspectives.map(perspectiveItemId).filter((item): item is string => Boolean(item)))];
+    if (requiredModeItems.length) {
+      const ownership = await context.adminClient.from("shop_purchases").select("item_id").eq("user_id", context.user.id).in("item_id", requiredModeItems);
+      if (ownership.error) return safeErrorResponse("Mode access is temporarily unavailable.", 503);
+      const owned = new Set((ownership.data ?? []).map(item => item.item_id));
+      const missingPerspective = selectedPerspectives.find(perspective => {
+        const itemId = perspectiveItemId(perspective);
+        return itemId && !owned.has(itemId);
+      });
+      if (missingPerspective) return safeErrorResponse(`Unlock ${MODEL_PERSPECTIVE_LABELS[missingPerspective]} mode in Rewards before using it.`, 403);
+    }
     let customModeInstruction: string | undefined;
-    if (selectedProviders.some(provider => normalizeModelPerspective(requestSettings[provider]?.perspective) === "custom")) {
-      const [ownership, configured] = await Promise.all([
-        context.adminClient.from("shop_purchases").select("item_id").eq("user_id", context.user.id).eq("item_id", CUSTOM_MODE_ITEM_ID).maybeSingle(),
-        context.adminClient.from("shop_custom_modes").select("name, instruction").eq("user_id", context.user.id).maybeSingle(),
-      ]);
-      if (ownership.error || configured.error) return safeErrorResponse("Custom mode access is temporarily unavailable.", 503);
-      if (!ownership.data) return safeErrorResponse("Unlock Custom mode in Rewards before using it.", 403);
+    if (requiredModeItems.includes(CUSTOM_MODE_ITEM_ID)) {
+      const configured = await context.adminClient.from("shop_custom_modes").select("name, instruction").eq("user_id", context.user.id).maybeSingle();
+      if (configured.error) return safeErrorResponse("Custom mode access is temporarily unavailable.", 503);
       const customMode = normalizeCustomMode(configured.data);
       if (!customMode) return safeErrorResponse("Configure your Custom mode in Settings before using it.", 400);
       customModeInstruction = customMode.instruction;

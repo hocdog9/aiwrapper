@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET } from "../shop";
+import { MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "../model-perspective";
 
-test("shop lists only implemented cosmetics while invite rewards are enabled", () => {
-  assert.equal(SHOP_ITEMS.length, 6);
-  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 6);
+test("shop lists all implemented rewards while invite rewards are enabled", () => {
+  assert.equal(SHOP_ITEMS.length, 14);
+  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 14);
   assert.ok(SHOP_ITEMS.every(item => item.price === 100));
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_LOADER_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");
@@ -14,6 +15,9 @@ test("shop lists only implemented cosmetics while invite rewards are enabled", (
   assert.equal(SHOP_ITEMS.find(item => item.id === CLEAN_MODE_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_BACKGROUND_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_MODE_ITEM_ID)?.state, "available");
+  for (const mode of PURCHASABLE_MODEL_PERSPECTIVES) {
+    assert.equal(SHOP_ITEMS.find(item => item.id === MODEL_PERSPECTIVE_ITEM_IDS[mode])?.state, "available");
+  }
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "invite")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "feedback")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.enabled, false);

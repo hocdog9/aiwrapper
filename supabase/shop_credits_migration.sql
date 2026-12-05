@@ -92,17 +92,43 @@ create table if not exists public.shop_custom_modes (
 
 create table if not exists public.shop_purchases (
   user_id uuid not null references auth.users(id) on delete cascade,
-  item_id text not null check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode')),
-  price_paid integer not null check (price_paid > 0),
+  item_id text not null check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode', 'mode-optimist', 'mode-pessimist', 'mode-skeptic', 'mode-pragmatist', 'mode-strategist', 'mode-stakeholder', 'mode-contrarian', 'mode-decision-analyst')),
+  price_paid integer not null check (price_paid >= 0),
   purchased_at timestamptz not null default now(),
   primary key (user_id, item_id)
 );
 alter table public.shop_purchases drop constraint if exists shop_purchases_item_id_check;
+alter table public.shop_purchases drop constraint if exists shop_purchases_price_paid_check;
+alter table public.shop_purchases add constraint shop_purchases_price_paid_check check (price_paid >= 0);
 update public.shop_purchases set item_id = 'custom-mode' where item_id = 'custom-model'
   and not exists (select 1 from public.shop_purchases existing where existing.user_id = shop_purchases.user_id and existing.item_id = 'custom-mode');
 delete from public.shop_purchases where item_id = 'custom-model';
 alter table public.shop_purchases add constraint shop_purchases_item_id_check
-  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode'));
+  check (item_id in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode', 'mode-optimist', 'mode-pessimist', 'mode-skeptic', 'mode-pragmatist', 'mode-strategist', 'mode-stakeholder', 'mode-contrarian', 'mode-decision-analyst'));
+
+-- Preserve the two modes that were available before mode purchases existed.
+do $$
+begin
+  if to_regclass('public.api_profiles') is not null then
+    execute $grant$
+      insert into public.shop_purchases (user_id, item_id, price_paid)
+      select distinct user_id, 'mode-optimist', 0 from public.api_profiles
+      where settings->'GPT'->>'perspective' = 'optimist'
+         or settings->'Gemini'->>'perspective' = 'optimist'
+         or settings->'Claude'->>'perspective' = 'optimist'
+      on conflict (user_id, item_id) do nothing
+    $grant$;
+    execute $grant$
+      insert into public.shop_purchases (user_id, item_id, price_paid)
+      select distinct user_id, 'mode-pessimist', 0 from public.api_profiles
+      where settings->'GPT'->>'perspective' = 'pessimist'
+         or settings->'Gemini'->>'perspective' = 'pessimist'
+         or settings->'Claude'->>'perspective' = 'pessimist'
+      on conflict (user_id, item_id) do nothing
+    $grant$;
+  end if;
+end;
+$$;
 
 -- Preserve ownership from the earlier configure-and-redeem flow.
 insert into public.shop_purchases (user_id, item_id, price_paid, purchased_at)
@@ -243,6 +269,14 @@ begin
     when 'clean-mode' then 100
     when 'custom-background' then 100
     when 'custom-mode' then 100
+    when 'mode-optimist' then 100
+    when 'mode-pessimist' then 100
+    when 'mode-skeptic' then 100
+    when 'mode-pragmatist' then 100
+    when 'mode-strategist' then 100
+    when 'mode-stakeholder' then 100
+    when 'mode-contrarian' then 100
+    when 'mode-decision-analyst' then 100
     else null
   end;
   if v_expected_price is null or p_price <> v_expected_price then

@@ -8,7 +8,7 @@ import { ECONOMY_MODELS } from "@/lib/model-defaults";
 import { type BillingInterval } from "@/lib/billing-plans";
 import { hydrateLatestResult } from "@/lib/conversation-prompt";
 import { withReplyContext, type MessageReply } from "@/lib/message-reply";
-import { MODEL_PERSPECTIVES, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, type ModelPerspective } from "@/lib/model-perspective";
+import { MODEL_PERSPECTIVES, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, perspectiveItemId, type ModelPerspective } from "@/lib/model-perspective";
 import { normalizeCustomMode, type CustomMode } from "@/lib/custom-mode";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
@@ -243,8 +243,8 @@ function getEnabledProviderLabel(settings: AppSettings): string {
   return providers.length ? providers.join(", ") : "selected models";
 }
 
-function perspectiveOptions(customModeName: string, customModeAvailable: boolean) {
-  return MODEL_PERSPECTIVES.filter(mode => mode !== "custom" || customModeAvailable).map(mode => ({
+function perspectiveOptions(customModeName: string, ownedItemIds: string[]) {
+  return MODEL_PERSPECTIVES.filter(mode => mode === "standard" || ownedItemIds.includes(perspectiveItemId(mode) ?? "")).map(mode => ({
     value: mode,
     label: mode === "custom" ? customModeName || MODEL_PERSPECTIVE_LABELS.custom : MODEL_PERSPECTIVE_LABELS[mode],
   }));
@@ -316,7 +316,7 @@ function ConsensusDetails({
   isGuest,
   onRequireAccount,
   customModeName,
-  customModeAvailable,
+  ownedModeItemIds,
   defaultOpen = false,
   children,
 }: {
@@ -331,7 +331,7 @@ function ConsensusDetails({
   isGuest: boolean;
   onRequireAccount: () => void;
   customModeName: string;
-  customModeAvailable: boolean;
+  ownedModeItemIds: string[];
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -430,7 +430,7 @@ function ConsensusDetails({
                 <span className={styles.selectWrap}><select className={styles.settingsInput} value={rerunSettings[provider].perspective}
                   aria-label={`${provider} perspective for this rerun`} disabled={!rerunSettings[provider].enabled}
                   onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) } }))}>
-                  {perspectiveOptions(customModeName, customModeAvailable).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+                  {perspectiveOptions(customModeName, ownedModeItemIds).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
                 </select></span>
               </div>
               {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
@@ -1775,7 +1775,7 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} cleanModeOwned={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} cleanModeOwned={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId) => { setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]); setSettingsTab(0); }} />}
               account={<div className={styles.accountPanel}>
@@ -1892,7 +1892,7 @@ export default function Home() {
               <select className={styles.settingsInput} value={settings[provider].perspective}
                 onChange={event => setSettings(current => ({ ...current, [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) } }))}
                 aria-label={`${provider} perspective`} disabled={isLoading}>
-                {perspectiveOptions(customMode?.name ?? "Custom", ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+                {perspectiveOptions(customMode?.name ?? "Custom", ownedCosmetics).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
               </select>
               </span>
               </div>
@@ -2130,7 +2130,7 @@ export default function Home() {
                     })()}
                     isGuest={isGuest}
                     customModeName={customMode?.name ?? "Custom"}
-                    customModeAvailable={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)}
+                    ownedModeItemIds={ownedCosmetics}
                     onRequireAccount={() => { setAuthMode("signup"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}
                     defaultOpen={settings.consensusDropdownDefaultOpen}
                   >
@@ -2316,7 +2316,7 @@ export default function Home() {
                     ...current,
                     [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) },
                   }))}>
-                  {perspectiveOptions(customMode?.name ?? "Custom", ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+                  {perspectiveOptions(customMode?.name ?? "Custom", ownedCosmetics).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
                 </select>
                 </span>
                 </div>
