@@ -32,6 +32,10 @@ test("paid subscription rewards are atomic, idempotent, and server-only", async 
     const cleanModeMigration = readFileSync("supabase/clean_mode_default_migration.sql", "utf8");
     await db.exec(cleanModeMigration); await db.exec(cleanModeMigration);
     assert.deepEqual((await db.query("select clean_mode from shop_preferences where user_id = $1", [user])).rows, [{ clean_mode: true }]);
+    const jpegBackgroundMigration = readFileSync("supabase/jpeg_background_migration.sql", "utf8");
+    await db.exec(jpegBackgroundMigration); await db.exec(jpegBackgroundMigration);
+    await db.exec(`insert into shop_custom_backgrounds(user_id, kind, value, mime_type)
+      values ('${user}', 'image', 'data:image/jpeg;base64,/9j/2Q==', 'image/jpeg');`);
 
     await db.exec(`select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 25);
       select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 25);

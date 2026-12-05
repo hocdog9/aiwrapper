@@ -1957,7 +1957,7 @@ export default function Home() {
           <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID) ? "" : styles.lockedFeature}`}>
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom background <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID) && <>
-              <p className={styles.settingsNote}>Use a solid color, PNG, or animated GIF behind your chats.</p>
+              <p className={styles.settingsNote}>Use a solid color, PNG, JPG, or animated GIF behind your chats.</p>
               <div className={styles.colorPreferenceRow} role="group" aria-label="Custom background">
                 <button type="button" className={`${styles.profileButton} ${!backgroundEnabled ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
                   aria-pressed={!backgroundEnabled} onClick={() => void equipCustomBackground(false)}>Standard</button>
@@ -1969,8 +1969,8 @@ export default function Home() {
                 </button>
               </div>
               <div className={styles.backgroundControls}>
-                <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => backgroundFileInputRef.current?.click()}>Upload PNG or GIF</button>
-                <input ref={backgroundFileInputRef} type="file" accept="image/png,image/gif,.png,.gif" hidden onChange={event => {
+                <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => backgroundFileInputRef.current?.click()}>Upload PNG, JPG, or GIF</button>
+                <input ref={backgroundFileInputRef} type="file" accept="image/png,image/jpeg,image/gif,.png,.jpg,.jpeg,.gif" hidden onChange={event => {
                   const file = event.target.files?.[0];
                   if (file) void uploadCustomBackground(file);
                   event.target.value = "";

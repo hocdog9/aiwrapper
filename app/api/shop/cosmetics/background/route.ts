@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   if (request.headers.get("content-type")?.includes("multipart/form-data")) {
     const form = await request.formData().catch(() => null);
     const file = form?.get("file");
-    if (!(file instanceof File)) return NextResponse.json({ error: "Choose a PNG or GIF file." }, { status: 400 });
+    if (!(file instanceof File)) return NextResponse.json({ error: "Choose a PNG, JPG, or GIF file." }, { status: 400 });
     try {
       const validated = await validateCustomBackground(file);
       background = { kind: "image", value: validated.dataUrl, mimeType: validated.mimeType };

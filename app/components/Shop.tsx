@@ -342,7 +342,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customTextOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : item.id === CUSTOM_BACKGROUND_ITEM_ID ? <>
-          <p className={styles.settingsNote}>Personalize the chat background with a solid color, PNG, or animated GIF.</p>
+          <p className={styles.settingsNote}>Personalize the chat background with a solid color, PNG, JPG, or animated GIF.</p>
           <button type="button" className={`${styles.profileButton} ${!customBackgroundOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customBackgroundOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
             onClick={() => isGuest ? onRequireAccount() : customBackgroundOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customBackgroundOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
