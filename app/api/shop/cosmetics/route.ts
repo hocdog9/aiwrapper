@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     equippedLoadingItemId: preference.data?.loading_item_id ?? null,
     equippedAccentColor: preference.data?.accent_color ?? null,
     equippedBodyTextColor: preference.data?.body_text_color ?? null,
-    cleanMode: preference.data?.clean_mode === true,
+    cleanMode: preference.data ? preference.data.clean_mode === true : true,
     customBackground: background.data ? { kind: background.data.kind, value: background.data.value, mimeType: background.data.mime_type } : null,
     customMode: customMode.data ? { name: customMode.data.name, instruction: customMode.data.instruction } : null,
     backgroundEnabled: preference.data?.background_enabled === true,

@@ -20,7 +20,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
-import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -398,12 +398,12 @@ function ConsensusDetails({
       <p className={styles.comparisonStatus}>{comparisonStatus(result)}</p>
       <div className={styles.answerActions}>
         <button type="button" className={`${styles.consensusSummary} ${styles.compareButton}`}
-          aria-expanded={open} aria-controls={panelId} aria-label="Compare models" title="Compare models" onClick={() => setOpen(value => !value)}>
+          aria-expanded={open} aria-controls={panelId} aria-label="Compare models" title="Compare models" data-tooltip="Compare models" onClick={() => setOpen(value => !value)}>
           <span className={styles.actionLabel}>Compare models</span>
         </button>
       <div ref={rerunPickerRef} className={styles.rerunPicker}>
         <button type="button" className={styles.regenerateButton} onClick={openRerunPicker} disabled={disabled}
-          aria-haspopup="dialog" aria-expanded={rerunOpen} aria-label="Choose models and rerun" title="Choose models and rerun">
+          aria-haspopup="dialog" aria-expanded={rerunOpen} aria-label="Choose models and rerun" title="Rerun with different models" data-tooltip="Rerun with different models">
           <span aria-hidden="true">↻</span><span className={styles.actionLabel}>Rerun with different models</span>
         </button>
         {rerunOpen && <div className={styles.rerunPickerMenu} role="dialog" aria-label="Choose models for this rerun">
@@ -444,7 +444,7 @@ function ConsensusDetails({
         </div>}
       </div>
         {children}
-        <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} onClick={() => { setShareOpen(value => !value); setShareError(""); }} aria-expanded={shareOpen} aria-label="Share answer" title="Share answer">
+        <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} onClick={() => { setShareOpen(value => !value); setShareError(""); }} aria-expanded={shareOpen} aria-label="Share answer" title="Share answer" data-tooltip="Share answer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>
           <span className={styles.actionLabel}>Share</span>
         </button>
@@ -565,7 +565,7 @@ export default function Home() {
   const [customTextColor, setCustomTextColor] = useState("");
   const [textColorDraft, setTextColorDraft] = useState("#D1D5DB");
   const [equippedBodyTextColor, setEquippedBodyTextColor] = useState<string | null>(null);
-  const [cleanMode, setCleanMode] = useState(false);
+  const [cleanMode, setCleanMode] = useState(true);
   const [customBackground, setCustomBackground] = useState<{ kind: "color" | "image"; value: string; mimeType: string | null } | null>(null);
   const [backgroundEnabled, setBackgroundEnabled] = useState(false);
   const [backgroundColorDraft, setBackgroundColorDraft] = useState("#0F172A");
@@ -597,7 +597,7 @@ export default function Home() {
         setCustomTextColor(payload.customTextColor?.color ?? "");
         setTextColorDraft(payload.customTextColor?.color ?? "#D1D5DB");
         setEquippedBodyTextColor(payload.equippedBodyTextColor ?? null);
-        setCleanMode(payload.cleanMode === true);
+        setCleanMode(payload.cleanMode !== false);
         setCustomBackground(payload.customBackground ?? null);
         const loadedMode = normalizeCustomMode(payload.customMode);
         setCustomMode(loadedMode);
@@ -758,14 +758,14 @@ export default function Home() {
       if (ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics", { method: "PUT", body: JSON.stringify({ loadingItemId: null }) }));
       if (ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/accent", { method: "PUT", body: JSON.stringify({ color: null }) }));
       if (ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/text", { method: "PUT", body: JSON.stringify({ color: null }) }));
-      if (ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/clean", { method: "PUT", body: JSON.stringify({ enabled: false }) }));
+      updates.push(authenticatedFetch("/api/shop/cosmetics/clean", { method: "PUT", body: JSON.stringify({ enabled: true }) }));
       if (ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/background", { method: "PUT", body: JSON.stringify({ enabled: false }) }));
       const responses = await Promise.all(updates);
       if (responses.some(response => !response.ok)) throw new Error("Could not reset every display preference.");
       setEquippedLoadingItemId(null);
       setEquippedAccentColor(null);
       setEquippedBodyTextColor(null);
-      setCleanMode(false);
+      setCleanMode(true);
       setBackgroundEnabled(false);
       setIsDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
       setSettings(current => ({ ...current, consensusDropdownDefaultOpen: false }));
@@ -1775,7 +1775,7 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} cleanModeOwned={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId) => { setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]); setSettingsTab(0); }} />}
               account={<div className={styles.accountPanel}>
@@ -1938,24 +1938,22 @@ export default function Home() {
                 aria-pressed={isDark} onClick={() => setIsDark(true)}>Dark</button>
             </div>
           </div>
+          <div className={styles.loadingCosmeticSetting}>
+            <p className={styles.mutedLabel}>Clean mode</p>
+            <p className={styles.settingsNote}>Clean mode removes decorative dividers and gives controls softer edges while preserving cards and keyboard focus.</p>
+            <div className={styles.profileActions} role="group" aria-label="Interface style">
+              <button type="button" className={`${styles.profileButton} ${!cleanMode ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                aria-pressed={!cleanMode} onClick={() => void equipCleanMode(false)}>Standard</button>
+              <button type="button" className={`${styles.profileButton} ${cleanMode ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
+                aria-pressed={cleanMode} onClick={() => void equipCleanMode(true)}>Clean</button>
+            </div>
+          </div>
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Rewards</h3>
-          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CLEAN_MODE_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_MODE_ITEM_ID].includes(item.id)).map(item => (
+          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_MODE_ITEM_ID].includes(item.id)).map(item => (
             <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
               <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
             </div>
           ))}
-          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CLEAN_MODE_ITEM_ID) ? "" : styles.lockedFeature}`}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Clean mode <FeatureLockIcon unlocked={ownedCosmetics.includes(CLEAN_MODE_ITEM_ID)} /></p>
-            {ownedCosmetics.includes(CLEAN_MODE_ITEM_ID) && <>
-              <p className={styles.settingsNote}>Clean mode removes decorative dividers and gives controls softer edges while preserving cards and keyboard focus.</p>
-              <div className={styles.profileActions} role="group" aria-label="Interface style">
-                <button type="button" className={`${styles.profileButton} ${!cleanMode ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
-                  aria-pressed={!cleanMode} onClick={() => void equipCleanMode(false)}>Standard</button>
-                <button type="button" className={`${styles.profileButton} ${cleanMode ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
-                  aria-pressed={cleanMode} onClick={() => void equipCleanMode(true)}>Clean</button>
-              </div>
-            </>}
-          </div>
           <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID) ? "" : styles.lockedFeature}`}>
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom background <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID) && <>
@@ -2036,7 +2034,7 @@ export default function Home() {
               </div>
             </>}
           </div>
-          <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => void resetDisplayDefaults()}>
+          <button type="button" className={`${styles.profileButton} ${styles.resetDefaultsButton}`} disabled={cosmeticBusy} onClick={() => void resetDisplayDefaults()}>
             {cosmeticBusy ? "Resetting…" : "Reset to defaults"}
           </button>
           {cosmeticError && <p className={styles.authError} role="alert">{cosmeticError}</p>}
@@ -2134,7 +2132,7 @@ export default function Home() {
                     onRequireAccount={() => { setAuthMode("signup"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}
                     defaultOpen={settings.consensusDropdownDefaultOpen}
                   >
-                <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} disabled={isLoading} title="Reply to this message" aria-label="Reply to Merune’s message" onClick={() => {
+                <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} disabled={isLoading} title="Reply to this message" data-tooltip="Reply" aria-label="Reply to Merune’s message" onClick={() => {
                   const display = messageDisplay(message);
                   setReplyTo({ index, role: message.role, text: [display.text, ...display.files.map(name => `Attached file: ${name}`)].filter(Boolean).join("\n") || "Image attachment" });
                   composerRef.current?.focus();

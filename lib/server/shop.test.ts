@@ -2,17 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { CLEAN_MODE_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET } from "../shop";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET } from "../shop";
 import { MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "../model-perspective";
 
 test("shop lists all implemented rewards while invite rewards are enabled", () => {
-  assert.equal(SHOP_ITEMS.length, 14);
-  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 14);
+  assert.equal(SHOP_ITEMS.length, 13);
+  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 13);
   assert.ok(SHOP_ITEMS.every(item => item.price === 100));
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_LOADER_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_TEXT_ITEM_ID)?.state, "available");
-  assert.equal(SHOP_ITEMS.find(item => item.id === CLEAN_MODE_ITEM_ID)?.state, "available");
+  assert.equal(SHOP_ITEMS.some(item => item.id === "clean-mode"), false);
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_BACKGROUND_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_MODE_ITEM_ID)?.state, "available");
   for (const mode of PURCHASABLE_MODEL_PERSPECTIVES) {

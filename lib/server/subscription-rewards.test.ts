@@ -28,6 +28,10 @@ test("paid subscription rewards are atomic, idempotent, and server-only", async 
     await db.exec(migration); await db.exec(migration);
     assert.deepEqual((await db.query("select item_id from shop_purchases order by item_id")).rows,
       [{ item_id: "mode-optimist" }, { item_id: "mode-pessimist" }]);
+    await db.exec(`insert into shop_preferences(user_id, clean_mode) values ('${user}', false);`);
+    const cleanModeMigration = readFileSync("supabase/clean_mode_default_migration.sql", "utf8");
+    await db.exec(cleanModeMigration); await db.exec(cleanModeMigration);
+    assert.deepEqual((await db.query("select clean_mode from shop_preferences where user_id = $1", [user])).rows, [{ clean_mode: true }]);
 
     await db.exec(`select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 25);
       select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 25);
@@ -40,11 +44,9 @@ test("paid subscription rewards are atomic, idempotent, and server-only", async 
     await assert.rejects(db.exec(`select grant_subscription_shop_credits('${user}', 'in_wrong', 'sub_other', 'month', 25)`), /INELIGIBLE_SUBSCRIPTION_REWARD/);
     await db.exec(`select purchase_shop_item('${user}', 'custom-loader', 100)`);
     assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 225 }]);
-    await db.exec(`select purchase_shop_item('${user}', 'clean-mode', 100)`);
-    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 125 }]);
     await db.exec(`select purchase_shop_item('${user}', 'custom-background', 100)`);
-    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 25 }]);
-    await db.exec(`update shop_wallets set balance = 125 where user_id = '${user}'; select purchase_shop_item('${user}', 'custom-mode', 100)`);
+    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 125 }]);
+    await db.exec(`select purchase_shop_item('${user}', 'custom-mode', 100)`);
     assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 25 }]);
     await db.exec(`update shop_wallets set balance = 125 where user_id = '${user}'; select purchase_shop_item('${user}', 'mode-skeptic', 100)`);
     assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 25 }]);

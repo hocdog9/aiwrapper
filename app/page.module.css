@@ -358,6 +358,12 @@
   opacity: 0.45;
 }
 
+.resetDefaultsButton:hover:not(:disabled) {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #fff;
+}
+
 .logoutButton {
   border-color: #fda4af;
   background: #fff1f2;
@@ -1714,7 +1720,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .rerunPickerMenu {
   position: absolute;
   bottom: calc(100% + 10px);
-  right: 0;
+  left: 0;
   z-index: 30;
   display: grid;
   gap: 12px;
@@ -1886,6 +1892,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .cleanMode .answerActions .compareButton,
 .cleanMode .answerActions .regenerateButton,
 .cleanMode .answerActions .replyAction {
+  position: relative;
   width: 36px;
   min-width: 36px;
   min-height: 36px;
@@ -1893,6 +1900,31 @@ button.replyQuote { width: 100%; cursor: pointer; }
   gap: 0;
   border-color: transparent;
   box-shadow: none;
+}
+.cleanMode .answerActions button[data-tooltip]::before {
+  content: attr(data-tooltip);
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  width: max-content;
+  max-width: 220px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: .68rem;
+  font-weight: 500;
+  line-height: 1.2;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 3px);
+  transition: opacity .12s ease, transform .12s ease;
+}
+.cleanMode .answerActions button[data-tooltip]:hover::before,
+.cleanMode .answerActions button[data-tooltip]:focus-visible::before {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 .cleanMode .answerActions .compareButton { justify-content: center; }
 .cleanMode .answerActions .compareButton::after { position: relative; left: -1px; top: -1px; }
