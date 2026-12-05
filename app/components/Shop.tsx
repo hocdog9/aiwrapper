@@ -112,7 +112,8 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
   const [earnings, setEarnings] = useState<ShopCreditEvent[]>([]);
   const [error, setError] = useState("");
-  const [section, setSection] = useState<"earn" | "shop">("earn");
+  const [section, setSection] = useState<"earn" | "shop">("shop");
+  const [shopCategory, setShopCategory] = useState<"cosmetic" | "performance">("cosmetic");
   const [invite, setInvite] = useState<{ code: string; rewardCredits: number; invitedCount: number; creditsEarned: number } | null>(null);
   const [inviteStatus, setInviteStatus] = useState("");
   const [purchaseStatus, setPurchaseStatus] = useState("");
@@ -231,7 +232,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </div>
       </div>
       <div className={styles.rewardsTabs} role="tablist" aria-label="Rewards sections">
-        {(["earn", "shop"] as const).map((tab, index, tabs) => <button key={tab} type="button" role="tab"
+        {(["shop", "earn"] as const).map((tab, index, tabs) => <button key={tab} type="button" role="tab"
           id={`${tabId}-${tab}-tab`} aria-controls={`${tabId}-${tab}-panel`} aria-selected={section === tab}
           tabIndex={section === tab ? 0 : -1} onClick={() => setSection(tab)}
           onKeyDown={event => {
@@ -299,7 +300,21 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
       <p className={styles.settingsNote}>Redeemed rewards appear in Settings, where you can equip or change them.</p>
-      {SHOP_SECTIONS.map(shopSection => <section key={shopSection.id} className={styles.shopSection} aria-labelledby={`${tabId}-${shopSection.id}-title`}>
+      <div className={styles.shopCategoryTabs} role="tablist" aria-label="Shop categories">
+        {SHOP_SECTIONS.map((shopSection, index) => <button key={shopSection.id} type="button" role="tab"
+          id={`${tabId}-${shopSection.id}-tab`} aria-controls={`${tabId}-${shopSection.id}-panel`} aria-selected={shopCategory === shopSection.id}
+          tabIndex={shopCategory === shopSection.id ? 0 : -1} onClick={() => setShopCategory(shopSection.id)}
+          onKeyDown={event => {
+            const next = event.key === "ArrowLeft" ? (index - 1 + SHOP_SECTIONS.length) % SHOP_SECTIONS.length
+              : event.key === "ArrowRight" ? (index + 1) % SHOP_SECTIONS.length
+                : event.key === "Home" ? 0 : event.key === "End" ? SHOP_SECTIONS.length - 1 : null;
+            if (next === null) return;
+            event.preventDefault(); setShopCategory(SHOP_SECTIONS[next].id);
+            document.getElementById(`${tabId}-${SHOP_SECTIONS[next].id}-tab`)?.focus();
+          }}>{shopSection.title}</button>)}
+      </div>
+      {SHOP_SECTIONS.filter(shopSection => shopSection.id === shopCategory).map(shopSection => <section key={shopSection.id}
+        id={`${tabId}-${shopSection.id}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${shopSection.id}-tab`} className={styles.shopSection}>
         <div className={styles.shopSectionHeader}>
           <h3 id={`${tabId}-${shopSection.id}-title`}>{shopSection.title}</h3>
           <p className={styles.settingsNote}>{shopSection.description}</p>

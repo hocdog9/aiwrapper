@@ -1966,8 +1966,11 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopUpcoming { font-size: .75rem; color: #64748b; white-space: nowrap; }
 .dark .shopUpcoming { color: #94a3b8; }
 .rewardsShopPanel { display: grid; gap: 12px; min-width: 0; }
+.shopCategoryTabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.shopCategoryTabs button { min-height: 38px; border: 1px solid #94a3b866; border-radius: 9px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.shopCategoryTabs button[aria-selected="true"] { border-color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
+.shopCategoryTabs button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .shopSection { display: grid; gap: 10px; min-width: 0; }
-.shopSection + .shopSection { margin-top: 8px; padding-top: 16px; border-top: 1px solid #94a3b840; }
 .shopSectionHeader { display: grid; gap: 2px; }
 .shopSectionHeader h3 { margin: 0; font-size: .95rem; }
 .shopSectionHeader p { margin: 0; }
