@@ -1949,34 +1949,51 @@ button.replyQuote { width: 100%; cursor: pointer; }
 }
 .cleanMode .composerUploadButton:hover:not(:disabled),
 .cleanMode .modelPickerButton:hover { background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
-.customBackgroundColor .chatArea { background: var(--custom-background-color); }
-.cleanMode.customBackgroundColor .sidebar {
-  background: var(--custom-background-color);
+.customBackgroundColor { background: var(--custom-background-color); }
+.customBackgroundColor .chatArea { background: transparent; }
+.customBackgroundColor .sidebar {
+  background: color-mix(in srgb, var(--custom-background-color) 72%, transparent);
   border-right-color: transparent;
-  backdrop-filter: none;
+  backdrop-filter: blur(8px);
 }
-.cleanMode.customBackgroundColor .composer {
-  background: transparent;
+.customBackgroundColor .composer {
+  background: color-mix(in srgb, var(--custom-background-color) 68%, transparent);
   border-top-color: transparent;
+  backdrop-filter: blur(8px);
 }
-.cleanMode.customBackgroundColor .textarea {
+.customBackgroundColor .textarea {
   border-color: color-mix(in srgb, var(--custom-background-color) 72%, currentColor);
-  background: color-mix(in srgb, var(--custom-background-color) 24%, #fff);
+  background: color-mix(in srgb, var(--custom-background-color) 42%, rgba(255, 255, 255, .72));
   box-shadow: none;
 }
-.dark.cleanMode.customBackgroundColor .textarea {
-  background: color-mix(in srgb, var(--custom-background-color) 32%, #0f172a);
+.dark.customBackgroundColor .textarea {
+  background: color-mix(in srgb, var(--custom-background-color) 46%, rgba(15, 23, 42, .72));
 }
-.customBackgroundImage .chatArea {
+.customBackgroundImage {
   background-color: transparent;
   background-image: linear-gradient(rgba(245, 245, 244, .48), rgba(245, 245, 244, .48)), var(--custom-background-image);
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
 }
-.dark.customBackgroundImage .chatArea {
+.dark.customBackgroundImage {
   background-image: linear-gradient(rgba(15, 23, 42, .5), rgba(15, 23, 42, .5)), var(--custom-background-image);
 }
+.customBackgroundImage .chatArea { background: transparent; }
+.customBackgroundImage .sidebar {
+  background: rgba(255, 255, 255, .42);
+  border-right-color: transparent;
+  backdrop-filter: blur(8px);
+}
+.dark.customBackgroundImage .sidebar { background: rgba(15, 23, 42, .46); }
+.customBackgroundImage .composer {
+  background: rgba(255, 255, 255, .46);
+  border-top-color: transparent;
+  backdrop-filter: blur(8px);
+}
+.dark.customBackgroundImage .composer { background: rgba(15, 23, 42, .5); }
+.customBackgroundImage .textarea { background: rgba(255, 255, 255, .7); backdrop-filter: blur(6px); }
+.dark.customBackgroundImage .textarea { background: rgba(15, 23, 42, .72); }
 .backgroundControls { display: grid; gap: 8px; }
 .shopEarn ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 4px 0 0; }
 .shopEarn li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .85rem; }
