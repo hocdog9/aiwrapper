@@ -1,10 +1,15 @@
 .shell {
   --accent-color: #818cf8;
   --credit-color: #818cf8;
+  position: fixed;
+  inset: 0;
   display: flex;
-  height: 100vh;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
   overflow: hidden;
   font-family: var(--font-geist-sans);
+  overscroll-behavior: none;
 }
 
 .light {
@@ -29,7 +34,7 @@
   gap: 18px;
   position: sticky;
   top: 0;
-  height: 100vh;
+  height: 100%;
   overflow: visible;
 }
 
@@ -662,7 +667,7 @@ select.settingsInput {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
 }
 
@@ -1634,19 +1639,6 @@ select.settingsInput {
 .projectsPanel > p,
 .projectsPanel .projectFiles {
   margin: 0;
-}
-
-.sidebarIconButton {
-  width: 42px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sidebarIconButton:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
 }
 
 .sidebarFooter {

@@ -1731,7 +1731,7 @@ export default function Home() {
           {sessions.filter(session => !session.project_id).map(renderChat)}
         </nav>
         <div className={styles.sidebarFooter}>
-          <button type="button" className={`${styles.themeButton} ${styles.sidebarIconButton}`} onClick={() => {
+          <button type="button" className={styles.sidebarToggle} onClick={() => {
             if (!showSettings) setSettingsTab(0);
             setShowSettings((current) => !current);
           }} aria-label={showSettings ? "Close settings" : "Settings"} title={showSettings ? "Close settings" : "Settings"} aria-expanded={showSettings}>
