@@ -103,6 +103,14 @@
   transform: translate(-3px, -50%);
 }
 
+.folderTree button[data-tooltip]::before {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 7px);
+  left: auto;
+  transform: translateY(3px);
+}
+
 .chatMenu button[data-tooltip]::before {
   left: 50%;
   bottom: calc(100% + 7px);
@@ -113,6 +121,11 @@
 .sidebar button[data-tooltip]:focus-visible::before {
   opacity: 1;
   transform: translate(0, -50%);
+}
+
+.folderTree button[data-tooltip]:hover::before,
+.folderTree button[data-tooltip]:focus-visible::before {
+  transform: translateY(0);
 }
 
 .chatMenu button[data-tooltip]:hover::before,
@@ -1696,7 +1709,8 @@ select.settingsInput {
   flex-shrink: 0;
 }
 
-.folderTree { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+.folderTree { min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 5px; }
+.folderTree::-webkit-scrollbar { display: none; }
 .folderRow { display: flex; align-items: center; gap: 9px; width: 100%; border: 1px solid transparent; border-radius: 8px; padding: 9px 8px; color: inherit; background: transparent; font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
 .folderRow svg { flex-shrink: 0; }
 .folderRow span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }

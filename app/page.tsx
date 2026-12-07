@@ -1748,7 +1748,7 @@ export default function Home() {
         <nav className={styles.folderTree} aria-label="Chats and project folders">
           <div className={styles.historyHeader}>
             <p className={styles.mutedLabel}>Projects</p>
-            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} title={!unlimitedWorkspace && projects.length >= FREE_PROJECT_LIMIT ? "Free project limit reached" : "New project folder"} aria-label="New project folder"
+            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} title={!unlimitedWorkspace && projects.length >= FREE_PROJECT_LIMIT ? "Free project limit reached" : "New project folder"} data-tooltip={!unlimitedWorkspace && projects.length >= FREE_PROJECT_LIMIT ? "Free project limit reached" : "New project folder"} aria-label="New project folder"
               disabled={!projectReady || projectBusy || isLoading || isReadingFiles || (!unlimitedWorkspace && projects.length >= FREE_PROJECT_LIMIT)} onClick={() => void createProject()}>
               {folderIcon}<span aria-hidden="true">+</span>
             </button>
@@ -1795,7 +1795,7 @@ export default function Home() {
           <div className={`${styles.historyHeader} ${styles.personalChatsHeader} ${dropFolder === "personal" ? styles.folderDrop : ""}`}
             {...folderDropHandlers(null)}>
             <p className={styles.mutedLabel}>Chats</p>
-            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={!unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT} onClick={startNewChat} aria-label="New chat" title={!unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT ? "Free chat limit reached" : "New chat"}>
+            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={!unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT} onClick={startNewChat} aria-label="New chat" title={!unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT ? "Free chat limit reached" : "New chat"} data-tooltip={!unlimitedWorkspace && sessions.length >= FREE_CHAT_LIMIT ? "Free chat limit reached" : "New chat"}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
               </svg>
