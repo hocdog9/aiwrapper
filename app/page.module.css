@@ -71,7 +71,55 @@
 }
 .sidebarToggle:hover { background: #94a3b81f; }
 .sidebarToggle:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
-.sidebarCollapsed { width: 58px; padding: 18px 12px; align-items: center; overflow: hidden; }
+.sidebarCollapsed { width: 58px; padding: 18px 12px; align-items: center; overflow: visible; }
+
+.sidebar button[data-tooltip],
+.chatMenu button[data-tooltip] {
+  position: relative;
+}
+
+.sidebar button[data-tooltip]::before,
+.chatMenu button[data-tooltip]::before {
+  content: attr(data-tooltip);
+  position: absolute;
+  z-index: 80;
+  width: max-content;
+  max-width: 180px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: .68rem;
+  font-weight: 500;
+  line-height: 1.2;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s ease, transform .12s ease;
+}
+
+.sidebar button[data-tooltip]::before {
+  top: 50%;
+  left: calc(100% + 7px);
+  transform: translate(-3px, -50%);
+}
+
+.chatMenu button[data-tooltip]::before {
+  left: 50%;
+  bottom: calc(100% + 7px);
+  transform: translate(-50%, 3px);
+}
+
+.sidebar button[data-tooltip]:hover::before,
+.sidebar button[data-tooltip]:focus-visible::before {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+.chatMenu button[data-tooltip]:hover::before,
+.chatMenu button[data-tooltip]:focus-visible::before {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
 
 .logoBadge {
   width: 38px;

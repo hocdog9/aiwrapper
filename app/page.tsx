@@ -120,6 +120,13 @@ type AppSettings = Record<ProviderName, ProviderSettings> & {
   economyDefaultsApplied?: boolean;
 };
 
+type QueuedPrompt = {
+  sessionId: string;
+  userTurn: ChatTurn;
+  settings: AppSettings;
+  title: string;
+};
+
 const CHAT_HISTORY_KEY = "consensus-ai-chat-history";
 const LEGACY_SETTINGS_KEY = "consensus-ai-settings";
 const LEGACY_PROFILES_KEY = "consensus-ai-profiles";
@@ -508,6 +515,9 @@ export default function Home() {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeChatId, setActiveChatIdState] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const requestQueueActiveRef = useRef(false);
+  const [queuedPrompts, setQueuedPrompts] = useState<QueuedPrompt[]>([]);
+  const queuedPromptsRef = useRef<QueuedPrompt[]>([]);
   const [generationPhase, setGenerationPhase] = useState<GenerationPhase>("providers");
   const [generationModelCount, setGenerationModelCount] = useState(1);
   const generationController = useRef<AbortController | null>(null);
@@ -857,6 +867,7 @@ export default function Home() {
 
   const chat = activeSession?.chat ?? EMPTY_CHAT;
   const result = activeSession?.result ?? null;
+  const activeQueuedPromptCount = queuedPrompts.filter(prompt => prompt.sessionId === activeChatId).length;
 
   useEffect(() => {
     let active = true;
@@ -1157,7 +1168,7 @@ export default function Home() {
     }
   }
 
-  async function runRequest(requestMessages: ChatTurn[], sessionId: string, requestId: string, requestSettings: AppSettings = settings, retryOf?: string) {
+  async function runRequest(requestMessages: ChatTurn[], sessionId: string, requestId: string, requestSettings: AppSettings = settings, retryOf?: string): Promise<ChatTurn[]> {
     const controller = new AbortController();
     generationController.current = controller;
     setGenerationPhase("providers");
@@ -1173,7 +1184,7 @@ export default function Home() {
       const { payload, ok } = await readGenerationResponse<ResponsePayload & { error?: string }>(response, phase => {
         if (!controller.signal.aborted && generationController.current === controller) setGenerationPhase(phase);
       });
-      if (controller.signal.aborted || generationController.current !== controller) return;
+      if (controller.signal.aborted || generationController.current !== controller) return requestMessages;
       setLastRequest((current) => current?.requestId === requestId
         ? (!ok && !payload.requestId && retryOf
           ? { ...current, requestId: retryOf, retryable: true }
@@ -1192,27 +1203,77 @@ export default function Home() {
         : current);
       void refreshUsageSummary();
       setStatusText(payload.responses.length === 1 ? `Answer ready from ${payload.responses[0].provider}.` : payload.errors?.length ? "Merune ready with provider errors." : "Merune ready.");
+      const completedMessages = [...requestMessages, {
+        role: "assistant" as const,
+        content: payload.consensus || "Here is the synthesized consensus.",
+        result: payload,
+      }];
       setSessions((current) => current.map((session) => {
         if (session.id !== sessionId) return session;
-        const assistantMessage: ChatTurn = {
-          role: "assistant",
-          content: payload.consensus || "Here is the synthesized consensus.",
-          result: payload,
-        };
-
-        return { ...session, chat: [...requestMessages, assistantMessage], result: payload };
+        return { ...session, chat: completedMessages, result: payload };
       }));
+      return completedMessages;
     } catch (submitError) {
-      if (controller.signal.aborted || generationController.current !== controller) return;
+      if (controller.signal.aborted || generationController.current !== controller) return requestMessages;
       setError(submitError instanceof Error ? submitError.message : "Something went wrong.");
       setStatusText("The request failed. Please try again.");
+      return requestMessages;
     } finally {
-      if (generationController.current === controller) { generationController.current = null; setIsLoading(false); }
+      if (generationController.current === controller) generationController.current = null;
+    }
+  }
+
+  function enqueuePrompt(prompt: QueuedPrompt) {
+    queuedPromptsRef.current = [...queuedPromptsRef.current, prompt];
+    setQueuedPrompts(queuedPromptsRef.current);
+  }
+
+  function clearQueuedPrompts(sessionId?: string) {
+    queuedPromptsRef.current = sessionId
+      ? queuedPromptsRef.current.filter(prompt => prompt.sessionId !== sessionId)
+      : [];
+    setQueuedPrompts(queuedPromptsRef.current);
+  }
+
+  function takeQueuedPrompt(sessionId: string) {
+    const index = queuedPromptsRef.current.findIndex(prompt => prompt.sessionId === sessionId);
+    if (index < 0) return null;
+    const prompt = queuedPromptsRef.current[index];
+    queuedPromptsRef.current = queuedPromptsRef.current.filter((_, promptIndex) => promptIndex !== index);
+    setQueuedPrompts(queuedPromptsRef.current);
+    return prompt;
+  }
+
+  async function runRequestQueue(initialMessages: ChatTurn[], sessionId: string, requestId: string, requestSettings: AppSettings, retryOf?: string) {
+    requestQueueActiveRef.current = true;
+    setIsLoading(true);
+    try {
+      let messages = await runRequest(initialMessages, sessionId, requestId, requestSettings, retryOf);
+      let queued = takeQueuedPrompt(sessionId);
+      while (queued) {
+        const prompt = queued;
+        const queuedMessages = [...messages, prompt.userTurn];
+        const queuedRequestId = crypto.randomUUID();
+        setLastRequest({ messages: queuedMessages, userTurn: prompt.userTurn, sessionId, requestId: queuedRequestId });
+        setSessions(current => current.map(session => session.id === sessionId ? {
+          ...session,
+          chat: queuedMessages,
+          result: null,
+          title: session.title === "New chat" ? prompt.title : session.title,
+        } : session));
+        setError(null);
+        setStatusText(`Asking ${getEnabledProviderLabel(prompt.settings)}…`);
+        messages = await runRequest(queuedMessages, sessionId, queuedRequestId, prompt.settings);
+        queued = takeQueuedPrompt(sessionId);
+      }
+    } finally {
+      requestQueueActiveRef.current = false;
+      setIsLoading(false);
     }
   }
 
   async function attachFiles(files: File[], projectId?: string) {
-    if (!files.length || isLoading || readingFilesRef.current) return;
+    if (!files.length || readingFilesRef.current) return;
     readingFilesRef.current = true;
     setIsReadingFiles(true);
     setAttachmentError(null);
@@ -1274,7 +1335,7 @@ export default function Home() {
     if (!userId) { setError(guestError || "Preparing your free session. Please try again in a moment."); return; }
     const trimmed = input.trim();
     const replyContent = withReplyContext(trimmed, replyTo);
-    if ((!trimmed && !pastedImages.length && !attachedDocuments.length) || isLoading || readingFilesRef.current || !activeSession) return;
+    if ((!trimmed && !pastedImages.length && !attachedDocuments.length) || readingFilesRef.current || !activeSession) return;
     try {
       validateAttachments(replyContent, pastedImages, attachedDocuments);
       prepareProjectMessages([...chat, { role: "user", content: attachmentPrompt(replyContent, attachedDocuments), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) }], projectForChat(projects, activeSession)?.files ?? []);
@@ -1282,6 +1343,19 @@ export default function Home() {
     catch (error) { setAttachmentError(error instanceof Error ? error.message : "Invalid attachments."); return; }
 
     const userTurn: ChatTurn = { ...(replyTo ? { replyTo } : {}), role: "user", content: attachmentPrompt(replyContent, attachedDocuments), displayContent: trimmed, attachedFileNames: attachedDocuments.map(file => file.name), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) };
+    const title = (trimmed || attachedDocuments[0]?.name || pastedImages[0]?.name || "Image question").slice(0, 42);
+    const requestSettings = normalizeSettings(settings);
+    if (requestQueueActiveRef.current) {
+      enqueuePrompt({ sessionId: activeSession.id, userTurn, settings: requestSettings, title });
+      setInput("");
+      setReplyTo(null);
+      setPastedImages([]);
+      setAttachedDocuments([]);
+      setAttachmentError(null);
+      draftGeneration.current += 1;
+      composerRef.current?.focus();
+      return;
+    }
     const requestMessages = [...chat, userTurn];
     const requestId = crypto.randomUUID();
     setLastRequest({ messages: requestMessages, userTurn, sessionId: activeSession.id, requestId });
@@ -1291,7 +1365,7 @@ export default function Home() {
           ...session,
           chat: [...session.chat, userTurn],
           result: null,
-          title: session.title === "New chat" ? (trimmed || attachedDocuments[0]?.name || pastedImages[0]?.name || "Image question").slice(0, 42) : session.title,
+          title: session.title === "New chat" ? title : session.title,
         }
       : session));
     setInput("");
@@ -1301,9 +1375,8 @@ export default function Home() {
     setAttachmentError(null);
     draftGeneration.current += 1;
     setError(null);
-    setIsLoading(true);
     setStatusText(`Asking ${getEnabledProviderLabel(settings)}…`);
-    await runRequest(requestMessages, activeSession.id, requestId);
+    await runRequestQueue(requestMessages, activeSession.id, requestId, requestSettings);
   }
 
   async function retryLastRequest() {
@@ -1311,9 +1384,8 @@ export default function Home() {
     const requestId = crypto.randomUUID();
     setLastRequest({ ...lastRequest, requestId, retryable: false });
     setError(null);
-    setIsLoading(true);
     setStatusText("Trying again…");
-    await runRequest(lastRequest.messages, lastRequest.sessionId, requestId, settings, lastRequest.retryable ? lastRequest.requestId : undefined);
+    await runRequestQueue(lastRequest.messages, lastRequest.sessionId, requestId, normalizeSettings(settings), lastRequest.retryable ? lastRequest.requestId : undefined);
   }
 
   function changeModel(provider: ProviderName, model: string) {
@@ -1345,9 +1417,8 @@ export default function Home() {
     setSettings(rerunSettings);
     setLastRequest({ messages, userTurn, sessionId: activeSession.id, requestId, retryable: false });
     setError(null);
-    setIsLoading(true);
     setStatusText(`Asking ${getEnabledProviderLabel(rerunSettings)}…`);
-    await runRequest(messages, activeSession.id, requestId, rerunSettings,
+    await runRequestQueue(messages, activeSession.id, requestId, normalizeSettings(rerunSettings),
       answer.result.retryable ? answer.result.requestId : undefined);
   }
 
@@ -1535,6 +1606,8 @@ export default function Home() {
   }
 
   async function signOut() {
+    generationController.current?.abort();
+    clearQueuedPrompts();
     await supabase.auth.signOut();
     window.localStorage.removeItem(LEGACY_PROFILES_KEY);
     window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
@@ -1655,7 +1728,7 @@ export default function Home() {
     <main className={`${styles.shell} ${isDark ? styles.dark : styles.light} ${cleanMode ? styles.cleanMode : ""} ${backgroundEnabled && customBackground?.kind === "image" ? styles.customBackgroundImage : ""} ${backgroundEnabled && customBackground?.kind === "color" ? styles.customBackgroundColor : ""}`}
       style={{ ...(equippedAccentColor ? { "--accent-color": equippedAccentColor } : {}), ...(equippedBodyTextColor ? { "--body-text-color": equippedBodyTextColor } : {}), ...(backgroundEnabled && customBackground?.kind === "image" ? { "--custom-background-image": `url("${customBackground.value}")` } : {}), ...(backgroundEnabled && customBackground?.kind === "color" ? { "--custom-background-color": customBackground.value } : {}) } as CSSProperties}>
       <aside className={`${styles.sidebar} ${sidebarCollapsed ? styles.sidebarCollapsed : ""}`} aria-label="Chat navigation">
-        {sidebarCollapsed ? <button type="button" className={styles.sidebarToggle} onClick={() => setSidebarVisibility(false)} aria-label="Expand sidebar" title="Expand sidebar">
+        {sidebarCollapsed ? <button type="button" className={styles.sidebarToggle} onClick={() => setSidebarVisibility(false)} aria-label="Expand sidebar" title="Expand sidebar" data-tooltip="Expand sidebar">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
         </button> : <>
         <div className={styles.sidebarTop}>
@@ -1663,7 +1736,7 @@ export default function Home() {
             <div>
               <h1>Merune</h1>
             </div>
-            <button type="button" className={styles.sidebarToggle} onClick={() => setSidebarVisibility(true)} aria-label="Collapse sidebar" title="Collapse sidebar">
+            <button type="button" className={styles.sidebarToggle} onClick={() => setSidebarVisibility(true)} aria-label="Collapse sidebar" title="Collapse sidebar" data-tooltip="Collapse sidebar">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
             </button>
           </div>
@@ -1692,12 +1765,12 @@ export default function Home() {
                 }}>
                 {folderIcon}<span>{project.name}</span><i className={styles.disclosureChevron} aria-hidden="true" />
               </button>
-              <button type="button" className={styles.folderAction} disabled={navigationBusy} title="Rename folder" aria-label={`Rename folder ${project.name}`} onClick={() => void renameProject(project)}>
+              <button type="button" className={styles.folderAction} disabled={navigationBusy} title="Rename folder" data-tooltip="Rename project" aria-label={`Rename folder ${project.name}`} onClick={() => void renameProject(project)}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />
                 </svg>
               </button>
-              <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} title="Delete project" aria-label={`Delete project ${project.name}`} onClick={() => void deleteProject(project)}>
+              <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} title="Delete project" data-tooltip="Delete project" aria-label={`Delete project ${project.name}`} onClick={() => void deleteProject(project)}>
                 <TrashIcon />
               </button>
               </div>
@@ -1734,7 +1807,7 @@ export default function Home() {
           <button type="button" className={styles.sidebarToggle} onClick={() => {
             if (!showSettings) setSettingsTab(0);
             setShowSettings((current) => !current);
-          }} aria-label={showSettings ? "Close settings" : "Settings"} title={showSettings ? "Close settings" : "Settings"} aria-expanded={showSettings}>
+          }} aria-label={showSettings ? "Close settings" : "Settings"} title={showSettings ? "Close settings" : "Settings"} data-tooltip={showSettings ? "Close settings" : "Settings"} aria-expanded={showSettings}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m9 3-.5 2-2 1L4.5 5.5l-2 3.5L4 10.5v3L2.5 15l2 3.5 2-.5 2 1 .5 2h6l.5-2 2-1 2 .5 2-3.5-1.5-1.5v-3L21.5 9l-2-3.5-2 .5-2-1-.5-2Z" /><circle cx="12" cy="12" r="3" />
             </svg>
@@ -1756,12 +1829,12 @@ export default function Home() {
             <span>New project…</span>
           </button>
           <div className={styles.actionRow}>
-      <button type="button" className={styles.folderAction} disabled={navigationBusy} title="Rename chat" aria-label="Rename chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) renameChat(session); }}>
+      <button type="button" className={styles.folderAction} disabled={navigationBusy} title="Rename chat" data-tooltip="Rename chat" aria-label="Rename chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) renameChat(session); }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />
         </svg>
       </button>
-      <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} title="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) deleteChat(session); }}>
+      <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} title="Delete chat" data-tooltip="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) deleteChat(session); }}>
         <TrashIcon />
       </button>
           </div>
@@ -2198,7 +2271,7 @@ export default function Home() {
           onDragOver={event => {
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
-            event.dataTransfer.dropEffect = isLoading || isReadingFiles ? "none" : "copy";
+            event.dataTransfer.dropEffect = isReadingFiles ? "none" : "copy";
           }}
           onDragLeave={event => {
             event.preventDefault();
@@ -2227,6 +2300,9 @@ export default function Home() {
             }} />
           {isDraggingFiles && <p className={styles.attachmentNotice}>Drop documents, spreadsheets, presentations or images here</p>}
           {isReadingFiles && <p className={styles.attachmentNotice} role="status">Reading files…</p>}
+          {activeQueuedPromptCount > 0 && <p className={styles.attachmentNotice} role="status" aria-live="polite">
+            {activeQueuedPromptCount} {activeQueuedPromptCount === 1 ? "prompt" : "prompts"} queued
+          </p>}
           {attachmentError && <p className={styles.attachmentNotice} role="alert">{attachmentError}</p>}
           {attachedDocuments.length > 0 && <div className={styles.documentAttachments}>
             {attachedDocuments.map((file, index) => <span key={`${file.name}-${index}`} className={styles.documentChip}>
@@ -2271,7 +2347,7 @@ export default function Home() {
             </div>
           )}
           <div className={styles.composerActions}>
-          <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isLoading || isReadingFiles}
+          <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isReadingFiles}
             onClick={() => fileInputRef.current?.click()} aria-label="Upload files" title="Upload files">
             <UploadIcon />
           </button>
@@ -2323,9 +2399,15 @@ export default function Home() {
               ))}
             </fieldset>
           </details>
-          {isLoading ? <button type="button" className={`${styles.submitButton} ${styles.stopButton}`} onClick={() => {
-            generationController.current?.abort(); generationController.current = null; setIsLoading(false); setError(null);
-          }}>Stop</button> : <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isLoading || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>
+          {isLoading ? <>
+            <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>Queue</button>
+            <button type="button" className={`${styles.submitButton} ${styles.stopButton}`} onClick={() => {
+              clearQueuedPrompts(activeChatId);
+              generationController.current?.abort();
+              setError(null);
+              setStatusText("Stopping current response…");
+            }}>Stop</button>
+          </> : <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>
             {!authChecked || guestPhase === "loading" ? "Getting ready…" : "Send"}
           </button>}
           </div>
