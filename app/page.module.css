@@ -1987,13 +1987,10 @@ button.replyQuote { width: 100%; cursor: pointer; }
 }
 .dark.customBackgroundImage .sidebar { background: rgba(15, 23, 42, .46); }
 .customBackgroundImage .composer {
-  background: rgba(255, 255, 255, .46);
+  background: transparent;
   border-top-color: transparent;
-  backdrop-filter: blur(8px);
+  backdrop-filter: none;
 }
-.dark.customBackgroundImage .composer { background: rgba(15, 23, 42, .5); }
-.customBackgroundImage .textarea { background: rgba(255, 255, 255, .7); backdrop-filter: blur(6px); }
-.dark.customBackgroundImage .textarea { background: rgba(15, 23, 42, .72); }
 .backgroundControls { display: grid; gap: 8px; }
 .shopEarn ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 4px 0 0; }
 .shopEarn li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .85rem; }
