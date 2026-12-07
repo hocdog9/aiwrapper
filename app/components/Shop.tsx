@@ -300,7 +300,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
       <p className={styles.settingsNote}>Redeemed rewards appear in Settings, where you can equip or change them.</p>
-      <div className={styles.shopCategoryTabs} role="tablist" aria-label="Shop categories">
+      <div className={styles.rewardsTabs} role="tablist" aria-label="Shop categories">
         {SHOP_SECTIONS.map((shopSection, index) => <button key={shopSection.id} type="button" role="tab"
           id={`${tabId}-${shopSection.id}-tab`} aria-controls={`${tabId}-${shopSection.id}-panel`} aria-selected={shopCategory === shopSection.id}
           tabIndex={shopCategory === shopSection.id ? 0 : -1} onClick={() => setShopCategory(shopSection.id)}
