@@ -72,6 +72,7 @@
 .sidebarToggle:hover { background: #94a3b81f; }
 .sidebarToggle:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .sidebarCollapsed { width: 58px; padding: 18px 12px; align-items: center; overflow: visible; }
+.sidebarCollapsed .sidebarFooter { width: 100%; justify-content: center; }
 
 .sidebar button[data-tooltip],
 .chatMenu button[data-tooltip] {
@@ -1349,7 +1350,8 @@ select.settingsInput {
     border-bottom: 1px solid #e5e7eb;
   }
 
-  .sidebarCollapsed { width: 100%; height: 58px; min-height: 58px; padding: 11px 14px; align-items: flex-start; }
+  .sidebarCollapsed { width: 100%; height: 58px; min-height: 58px; padding: 11px 14px; align-items: center; flex-direction: row; }
+  .sidebarCollapsed .sidebarFooter { width: auto; margin-top: 0; margin-left: auto; }
 
   .chatViewport {
     padding: 22px 18px 14px;

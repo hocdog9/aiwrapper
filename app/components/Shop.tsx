@@ -107,7 +107,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   ownedItemIds: string[];
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
-  onPurchased: (itemId: string, balance: number) => void;
+  onPurchased: (itemId: string, balance: number, openSettings?: boolean) => void;
 }) {
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
   const [earnings, setEarnings] = useState<ShopCreditEvent[]>([]);
@@ -168,7 +168,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
     setCelebrating(true);
     purchaseTimerRef.current = setTimeout(() => {
       setCelebrating(false);
-      onPurchased(itemId, balance);
+      onPurchased(itemId, balance, false);
     }, 900);
   }
 
@@ -194,7 +194,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
       if (!response.ok) throw new Error(payload.error || "Could not complete this purchase.");
       const balance = Number(payload.balance) || 0;
       setWallet({ balance });
-      if (payload.status === "owned") onPurchased(itemId, balance);
+      if (payload.status === "owned") onPurchased(itemId, balance, false);
       else celebratePurchase(itemId, balance);
     } catch (purchaseError) { setPurchaseStatus(purchaseError instanceof Error ? purchaseError.message : "Could not complete this purchase."); }
     finally { setCosmeticBusy(false); }
@@ -219,7 +219,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   }
   return <section className={styles.shop} aria-labelledby="rewards-title">
     {celebrating && <div className={styles.purchaseCelebration} role="status" aria-live="polite">
-      <span className={styles.shopSrOnly}>Purchase complete. Opening Settings.</span>
+      <span className={styles.shopSrOnly}>Purchase complete.</span>
       <div className={styles.confettiBurst} aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</div>
     </div>}
     <div className={styles.rewardsStickyHeader}>
@@ -326,36 +326,36 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         {item.id === CUSTOM_LOADER_ITEM_ID ? <>
           <p className={styles.settingsNote}>Unlock a personalized loading icon. Upload and activate your PNG from Settings after purchase.</p>
           <button type="button" className={`${styles.profileButton} ${!customLoaderOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customLoaderOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customLoaderOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            onClick={() => isGuest ? onRequireAccount() : customLoaderOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customLoaderOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : item.id === CUSTOM_ACCENT_ITEM_ID ? <>
           <p className={styles.settingsNote}>Unlock any accent color. Choose, edit, or switch it off from Settings after purchase.</p>
           <button type="button" className={`${styles.profileButton} ${!customAccentOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customAccentOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customAccentOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            onClick={() => isGuest ? onRequireAccount() : customAccentOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customAccentOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : item.id === CUSTOM_TEXT_ITEM_ID ? <>
           <p className={styles.settingsNote}>Unlock a custom color for message and answer body text. Headers stay unchanged.</p>
           <button type="button" className={`${styles.profileButton} ${!customTextOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customTextOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customTextOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            onClick={() => isGuest ? onRequireAccount() : customTextOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customTextOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : item.id === CUSTOM_BACKGROUND_ITEM_ID ? <>
           <p className={styles.settingsNote}>Personalize the chat background with a solid color, PNG, JPG, or animated GIF.</p>
           <button type="button" className={`${styles.profileButton} ${!customBackgroundOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customBackgroundOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customBackgroundOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            onClick={() => isGuest ? onRequireAccount() : customBackgroundOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customBackgroundOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : item.id === CUSTOM_MODE_ITEM_ID ? <>
           <p className={styles.settingsNote}>Create one named response mode and add it to each provider’s mode list.</p>
           <button type="button" className={`${styles.profileButton} ${!customModeOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customModeOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customModeOwned ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+            onClick={() => isGuest ? onRequireAccount() : customModeOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customModeOwned ? "Owned · Configure in Settings" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : item.category === "Model mode" ? <ModeShopActions item={item} owned={ownedItemIds.includes(item.id)} busy={cosmeticBusy}
           disabled={!isGuest && !ownedItemIds.includes(item.id) && (!premium || (wallet?.balance ?? 0) < item.price)} accountRequired={isGuest}
-          onRequireAccount={onRequireAccount} onOwned={() => onPurchased(item.id, wallet?.balance ?? 0)} onPurchase={() => void purchaseItem(item.id)} />
+          onRequireAccount={onRequireAccount} onOwned={() => onPurchased(item.id, wallet?.balance ?? 0, true)} onPurchase={() => void purchaseItem(item.id)} />
           : item.category === "Workspace" ? <>
             <p className={styles.settingsNote}>{item.id === "unlimited-chats" ? "Remove the 25-chat Premium limit while your subscription is active." : "Remove the 5-project Premium limit while your subscription is active."}</p>
             <button type="button" className={`${styles.profileButton} ${!ownedItemIds.includes(item.id) ? styles.purchaseButton : ""}`}

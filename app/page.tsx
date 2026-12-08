@@ -1756,9 +1756,22 @@ export default function Home() {
     <main className={`${styles.shell} ${isDark ? styles.dark : styles.light} ${cleanMode ? styles.cleanMode : ""} ${backgroundEnabled && customBackground?.kind === "image" ? styles.customBackgroundImage : ""} ${backgroundEnabled && customBackground?.kind === "color" ? styles.customBackgroundColor : ""}`}
       style={{ ...(equippedAccentColor ? { "--accent-color": equippedAccentColor } : {}), ...(equippedBodyTextColor ? { "--body-text-color": equippedBodyTextColor } : {}), ...(backgroundEnabled && customBackground?.kind === "image" ? { "--custom-background-image": `url("${customBackground.value}")` } : {}), ...(backgroundEnabled && customBackground?.kind === "color" ? { "--custom-background-color": customBackground.value } : {}) } as CSSProperties}>
       <aside className={`${styles.sidebar} ${sidebarCollapsed ? styles.sidebarCollapsed : ""}`} aria-label="Chat navigation">
-        {sidebarCollapsed ? <button type="button" className={styles.sidebarToggle} onClick={() => setSidebarVisibility(false)} aria-label="Expand sidebar" title="Expand sidebar" data-tooltip="Expand sidebar">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-        </button> : <>
+        {sidebarCollapsed ? <>
+          <button type="button" className={styles.sidebarToggle} onClick={() => setSidebarVisibility(false)} aria-label="Expand sidebar" title="Expand sidebar" data-tooltip="Expand sidebar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+          </button>
+          <div className={styles.sidebarFooter}>
+            <button type="button" className={styles.sidebarToggle} onClick={() => {
+              if (!showSettings) setSettingsTab(0);
+              setShowSettings((current) => !current);
+            }} aria-label={showSettings ? "Close settings" : "Settings"} title={showSettings ? "Close settings" : "Settings"}
+              data-tooltip={showSettings ? "Close settings" : "Settings"} aria-expanded={showSettings}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 3-.5 2-2 1L4.5 5.5l-2 3.5L4 10.5v3L2.5 15l2 3.5 2-.5 2 1 .5 2h6l.5-2 2-1 2 .5 2-3.5-1.5-1.5v-3L21.5 9l-2-3.5-2 .5-2-1-.5-2Z" /><circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+        </> : <>
         <div className={styles.sidebarTop}>
           <div className={styles.brandWrap}>
             <div>
@@ -1878,7 +1891,10 @@ export default function Home() {
               onSelect={setSettingsTab}
               shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
-                onPurchased={(itemId) => { setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]); setSettingsTab(0); }} />}
+                onPurchased={(itemId, _balance, openSettings) => {
+                  setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]);
+                  if (openSettings) setSettingsTab(0);
+                }} />}
               account={<div className={styles.accountPanel}>
                 <section className={styles.accountSection} aria-labelledby="account-title">
                   <h3 id="account-title" className={styles.settingsSectionLabel}>Account</h3>
