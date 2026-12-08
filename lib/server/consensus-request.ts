@@ -1,6 +1,6 @@
 import { reviewConflicts } from "./conflict-review";
 import "server-only";
-import { buildAnswerPrompt, conversationEvidence } from "../conversation-prompt";
+import { buildAnswerPrompt, CLAUDE_ANSWER_SYSTEM_PROMPT, conversationEvidence } from "../conversation-prompt";
 import { defaultModelChoices } from "../model-defaults";
 
 import { readSynthesis, consolidationPrompt, finalResponseErrors } from "./synthesis";
@@ -245,7 +245,21 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
       const startedAt = Date.now();
       try {
         const credential = await resolveProviderCredential(context, provider, billingMode);
-        const result = await invokeProvider({ provider, apiKey: credential.apiKey, model, prompt: applyModelPerspective(prompt, perspective, customModeInstruction), images: latestImages });
+        const result = await invokeProvider({
+          provider,
+          apiKey: credential.apiKey,
+          model,
+          prompt: applyModelPerspective(prompt, perspective, customModeInstruction),
+          images: latestImages,
+          ...(provider === "Claude" ? {
+            claudeSystemPrompt: applyModelPerspective(CLAUDE_ANSWER_SYSTEM_PROMPT, perspective, customModeInstruction),
+            claudeConversation: cleaned.messages.map(message => ({
+              role: message.role as "user" | "assistant",
+              content: message.content,
+              images: message.images,
+            })),
+          } : {}),
+        });
         if (!result.text.trim()) throw new Error("Provider returned no response text.");
         await recordUsage({ context, requestId, conversationId, billingMode, provider, model, callKind: "response", status: "success", usage: result.usage, latencyMs: result.latencyMs, providerRequestId: result.providerRequestId });
         return { provider, model, result };

@@ -59,6 +59,8 @@ Stripe checkout displays the configured price before payment. Webhooks grant Pre
 
 `plan_catalog.allowed_models` maps provider names (`GPT`, `Gemini`, `Claude`) to model-ID arrays. Empty arrays fall back to comma-separated `OPENAI_ALLOWED_MODELS`, `GEMINI_ALLOWED_MODELS`, and `ANTHROPIC_ALLOWED_MODELS` when configured; otherwise they use the server default plus built-in alternatives. Explicit non-empty plan lists take priority. The same allowlist is enforced when sending requests. Users choose one model per provider and one or more providers. `MIN_SUCCESSFUL_PROVIDERS` is no longer used. Optional `MODEL_PRICING_JSON` configures token cost estimates; without rates, usage is recorded but cost is unavailable.
 
+Claude answer requests use Anthropic's five-minute automatic prompt cache over the stable system instructions and growing conversation. Synthesis calls remain uncached because their prompts are not reused. Claude only creates a cache entry after the selected model's minimum prompt length is reached. Cache reads are recorded in `cached_input_tokens`; `MODEL_PRICING_JSON` entries for Claude should provide both `cachedInputMicrosPerMillion` and `cacheWriteInputMicrosPerMillion` to estimate cached request costs.
+
 Keep `.env.local` and server credentials out of Git. The historical encrypted-key helpers and tables are unused by the application; `BYOK_ENCRYPTION_KEY` is no longer required.
 
 ### Guest access (no signup)

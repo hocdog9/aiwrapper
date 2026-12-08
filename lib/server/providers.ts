@@ -2,16 +2,17 @@ import "server-only";
 
 import OpenAI from "openai";
 import Anthropic from "@anthropic-ai/sdk";
-import type { ContentBlockParam, ImageBlockParam } from "@anthropic-ai/sdk/resources/messages";
+import type { ContentBlockParam, ImageBlockParam, MessageParam } from "@anthropic-ai/sdk/resources/messages";
 import { GoogleGenAI } from "@google/genai";
-import type { ProviderName } from "./model-pricing";
+import type { ProviderName, TokenUsage } from "./model-pricing";
 
 export type ImageAttachment = { dataUrl: string; mimeType: string; name?: string };
+export type ClaudeConversationMessage = { role: "user" | "assistant"; content: string; images?: ImageAttachment[] };
 export type ProviderResult = {
   provider: ProviderName;
   model: string;
   text: string;
-  usage: { inputTokens: number | null; outputTokens: number | null; cachedInputTokens: number | null };
+  usage: TokenUsage;
   latencyMs: number;
   providerRequestId: string | null;
 };
@@ -19,6 +20,54 @@ export type ProviderResult = {
 const TIMEOUT_MS = 45_000;
 const NON_TEXT_MODEL_TERMS = ["embedding", "moderation", "whisper", "tts", "transcribe", "realtime", "image", "audio", "live", "robotics", "computer-use", "deep-research", "codex", "search", "instruct", "customtools"];
 const MODEL_MENU_LIMIT = 3;
+
+type ProviderInvocation = {
+  provider: ProviderName;
+  apiKey: string;
+  model: string;
+  prompt: string;
+  images?: ImageAttachment[];
+  maxOutputTokens?: number;
+  claudeConversation?: ClaudeConversationMessage[];
+  claudeSystemPrompt?: string;
+};
+
+function claudeContent(content: string, images: ImageAttachment[] = []): ContentBlockParam[] {
+  const supportedImageTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
+  const anthropicImages: ImageBlockParam[] = images.map((image): ImageBlockParam => {
+    if (!supportedImageTypes.includes(image.mimeType as typeof supportedImageTypes[number])) {
+      throw new Error("Unsupported image type for Claude.");
+    }
+    return {
+      type: "image" as const,
+      source: {
+        type: "base64" as const,
+        media_type: image.mimeType as typeof supportedImageTypes[number],
+        data: image.dataUrl.split(",")[1],
+      },
+    };
+  });
+  return [...anthropicImages, { type: "text", text: content.trim() || "Review the attached material." }];
+}
+
+export function buildClaudeRequest(input: Omit<ProviderInvocation, "provider" | "apiKey">) {
+  const messages: MessageParam[] = input.claudeConversation?.length
+    ? input.claudeConversation.map(message => ({
+        role: message.role,
+        content: claudeContent(message.content, message.images),
+      }))
+    : [{ role: "user", content: claudeContent(input.prompt, input.images) }];
+  return {
+    model: input.model,
+    max_tokens: input.maxOutputTokens ?? 1024,
+    stream: false as const,
+    ...(input.claudeConversation?.length ? {
+      cache_control: { type: "ephemeral" as const },
+      system: input.claudeSystemPrompt,
+    } : {}),
+    messages,
+  };
+}
 
 type ListedModel = { id: string; createdAt?: number };
 
@@ -63,14 +112,7 @@ export function safeProviderError(error: unknown): string {
   return "The provider could not complete this request. Try again or check the provider status.";
 }
 
-export async function invokeProvider(input: {
-  provider: ProviderName;
-  apiKey: string;
-  model: string;
-  prompt: string;
-  images?: ImageAttachment[];
-  maxOutputTokens?: number;
-}): Promise<ProviderResult> {
+export async function invokeProvider(input: ProviderInvocation): Promise<ProviderResult> {
   const start = Date.now();
   const images = input.images ?? [];
   if (input.provider === "GPT") {
@@ -105,32 +147,19 @@ export async function invokeProvider(input: {
   }
 
   const client = new Anthropic({ apiKey: input.apiKey, timeout: TIMEOUT_MS, maxRetries: 0 });
-  const supportedImageTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
-  const anthropicImages: ImageBlockParam[] = images.map((image): ImageBlockParam => {
-      if (!supportedImageTypes.includes(image.mimeType as typeof supportedImageTypes[number])) {
-        throw new Error("Unsupported image type for Claude.");
-      }
-      return {
-        type: "image" as const,
-        source: {
-          type: "base64" as const,
-          media_type: image.mimeType as typeof supportedImageTypes[number],
-          data: image.dataUrl.split(",")[1],
-        },
-      };
-  });
-  const anthropicContent: ContentBlockParam[] = [...anthropicImages, { type: "text", text: input.prompt }];
-  const response = await client.messages.create({
-    model: input.model,
-    max_tokens: input.maxOutputTokens ?? 1024,
-    stream: false,
-    messages: [{ role: "user", content: anthropicContent }],
-  });
+  const response = await client.messages.create(buildClaudeRequest(input));
+  const cacheReadTokens = response.usage.cache_read_input_tokens ?? 0;
+  const cacheCreationTokens = response.usage.cache_creation_input_tokens ?? 0;
   return {
     provider: input.provider,
     model: input.model,
     text: response.content.map((block) => ("text" in block ? block.text : "")).join("\n").trim(),
-    usage: { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens, cachedInputTokens: response.usage.cache_read_input_tokens ?? null },
+    usage: {
+      inputTokens: response.usage.input_tokens + cacheReadTokens + cacheCreationTokens,
+      outputTokens: response.usage.output_tokens,
+      cachedInputTokens: cacheReadTokens,
+      cacheCreationInputTokens: cacheCreationTokens,
+    },
     latencyMs: Date.now() - start, providerRequestId: response.id ?? null,
   };
 }

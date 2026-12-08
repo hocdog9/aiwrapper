@@ -1848,17 +1848,17 @@ export default function Home() {
           {[{ id: null, name: "Chats" }, ...projects].map(project => <button key={project.id ?? "personal"} type="button" className={styles.folderRow}
             disabled={navigationBusy || !projectReady || (sessions.find(s => s.id === chatMenu)?.project_id ?? null) === project.id}
             onClick={() => moveChat(chatMenu, project.id)}>{folderIcon}<span>{project.name}</span></button>)}
-          <button type="button" className={`${styles.folderRow} ${styles.addAction}`} disabled={navigationBusy || !projectReady} onClick={() => void createProject(chatMenu)}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            <span>New project…</span>
+          <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={navigationBusy || !projectReady}
+            aria-label="Create a new project and move this chat" data-tooltip="New project" onClick={() => void createProject(chatMenu)}>
+            {folderIcon}<span aria-hidden="true">+</span>
           </button>
           <div className={styles.actionRow}>
-      <button type="button" className={styles.folderAction} disabled={navigationBusy} title="Rename chat" data-tooltip="Rename chat" aria-label="Rename chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) renameChat(session); }}>
+      <button type="button" className={styles.folderAction} disabled={navigationBusy} data-tooltip="Rename chat" aria-label="Rename chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) renameChat(session); }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />
         </svg>
       </button>
-      <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} title="Delete chat" data-tooltip="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) deleteChat(session); }}>
+      <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} data-tooltip="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) deleteChat(session); }}>
         <TrashIcon />
       </button>
           </div>

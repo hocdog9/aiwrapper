@@ -4,7 +4,7 @@ import { decryptSecret, encryptSecret, maskSecret } from "./secret-box";
 import { estimateProviderCostMicros } from "./model-pricing";
 import { safeProviderError } from "./providers";
 
-const tokenUsage = { inputTokens: 1000, outputTokens: 500, cachedInputTokens: 0 };
+const tokenUsage = { inputTokens: 1000, outputTokens: 500, cachedInputTokens: 0, cacheCreationInputTokens: 0 };
 
 test("BYOK encryption uses unique nonces and decrypts only with the configured key", () => {
   const original = process.env.BYOK_ENCRYPTION_KEY;
@@ -51,6 +51,21 @@ test("configured model rates use integer micros and cached input rates", () => {
     assert.equal(estimateProviderCostMicros("GPT", "example-model", tokenUsage), "2");
     assert.equal(estimateProviderCostMicros("GPT", "example-model", { ...tokenUsage, cachedInputTokens: 100 }), "2");
     assert.equal(estimateProviderCostMicros("GPT", "example-model", { ...tokenUsage, cachedInputTokens: 0 }), "2");
+  } finally {
+    if (original === undefined) delete process.env.MODEL_PRICING_JSON;
+    else process.env.MODEL_PRICING_JSON = original;
+  }
+});
+
+test("cache-write tokens require and use their separate provider rate", () => {
+  const original = process.env.MODEL_PRICING_JSON;
+  process.env.MODEL_PRICING_JSON = JSON.stringify({
+    Claude: { "example-model": { inputMicrosPerMillion: 1000, outputMicrosPerMillion: 2000, cachedInputMicrosPerMillion: 100, cacheWriteInputMicrosPerMillion: 1250 } },
+  });
+  try {
+    assert.equal(estimateProviderCostMicros("Claude", "example-model", {
+      inputTokens: 2000, outputTokens: 500, cachedInputTokens: 500, cacheCreationInputTokens: 500,
+    }), "3");
   } finally {
     if (original === undefined) delete process.env.MODEL_PRICING_JSON;
     else process.env.MODEL_PRICING_JSON = original;
