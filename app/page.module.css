@@ -111,6 +111,12 @@
   transform: translateY(3px);
 }
 
+.folderTree button[aria-label="New project folder"][data-tooltip]::before {
+  top: calc(100% + 7px);
+  bottom: auto;
+  transform: translateY(-3px);
+}
+
 .chatMenu button[data-tooltip]::before {
   left: 50%;
   bottom: calc(100% + 7px);
