@@ -1997,20 +1997,6 @@ export default function Home() {
             </div>
             );
           })}
-          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID) ? "" : styles.lockedFeature}`}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom mode <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} /></p>
-            {ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID) && <>
-              <p className={styles.settingsNote}>Name one response mode and describe its viewpoint. Merune still requires factual, balanced answers.</p>
-              <div className={styles.customModeControls}>
-                <input className={styles.settingsInput} aria-label="Custom mode name" maxLength={40} value={customModeNameDraft} placeholder="Skeptic"
-                  onChange={event => setCustomModeNameDraft(event.target.value)} />
-                <textarea className={styles.settingsInput} aria-label="Custom mode instructions" maxLength={1000} value={customModeInstructionDraft}
-                  placeholder="Examine assumptions and emphasize evidence that could disprove the main claim."
-                  onChange={event => setCustomModeInstructionDraft(event.target.value)} />
-                <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={cosmeticBusy} onClick={() => void saveCustomMode()}>Save</button>
-              </div>
-            </>}
-          </div>
           </section>}
           {userId && <section className={styles.advancedSettings} aria-labelledby="display-preferences-title">
             <h3 id="display-preferences-title" className={styles.settingsSectionLabel}>Display preferences</h3>
@@ -2045,12 +2031,7 @@ export default function Home() {
                 aria-pressed={cleanMode} onClick={() => void equipCleanMode(true)}>Clean</button>
             </div>
           </div>
-          <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Rewards</h3>
-          {SHOP_ITEMS.filter(item => ![CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_MODE_ITEM_ID].includes(item.id)).map(item => (
-            <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
-              <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
-            </div>
-          ))}
+          <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Cosmetic upgrades</h3>
           <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID) ? "" : styles.lockedFeature}`}>
             <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom background <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} /></p>
             {ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID) && <>
@@ -2131,6 +2112,29 @@ export default function Home() {
               </div>
             </>}
           </div>
+          <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Performance upgrades</h3>
+          {[...SHOP_ITEMS.filter(item => item.category === "Model mode")]
+            .sort((left, right) => Number(ownedCosmetics.includes(right.id)) - Number(ownedCosmetics.includes(left.id)))
+            .map(item => item.id === CUSTOM_MODE_ITEM_ID ? (
+              <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
+                <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
+                {ownedCosmetics.includes(item.id) && <>
+                  <p className={styles.settingsNote}>Name one response mode and describe its viewpoint. Merune still requires factual, balanced answers.</p>
+                  <div className={styles.customModeControls}>
+                    <input className={styles.settingsInput} aria-label="Custom mode name" maxLength={40} value={customModeNameDraft} placeholder="Skeptic"
+                      onChange={event => setCustomModeNameDraft(event.target.value)} />
+                    <textarea className={styles.settingsInput} aria-label="Custom mode instructions" maxLength={1000} value={customModeInstructionDraft}
+                      placeholder="Examine assumptions and emphasize evidence that could disprove the main claim."
+                      onChange={event => setCustomModeInstructionDraft(event.target.value)} />
+                    <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={cosmeticBusy} onClick={() => void saveCustomMode()}>Save</button>
+                  </div>
+                </>}
+              </div>
+            ) : (
+              <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
+                <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
+              </div>
+            ))}
           <button type="button" className={`${styles.profileButton} ${styles.resetDefaultsButton}`} disabled={cosmeticBusy} onClick={() => void resetDisplayDefaults()}>
             {cosmeticBusy ? "Resetting…" : "Reset to defaults"}
           </button>

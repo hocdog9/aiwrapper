@@ -13,8 +13,8 @@ const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
 };
 
 const SHOP_SECTIONS = [
-  { id: "cosmetic", title: "Cosmetic", description: "Personalize how Merune looks and feels.", items: SHOP_ITEMS.filter(item => item.category !== "Model mode") },
   { id: "performance", title: "Performance", description: "Add specialized viewpoints to your model responses.", items: SHOP_ITEMS.filter(item => item.category === "Model mode") },
+  { id: "cosmetic", title: "Cosmetic", description: "Personalize how Merune looks and feels.", items: SHOP_ITEMS.filter(item => item.category !== "Model mode") },
 ] as const;
 
 function CreditIcon({ size = 16 }: { size?: number }) {
