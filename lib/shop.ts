@@ -1,4 +1,7 @@
 import { MODEL_PERSPECTIVE_ITEM_IDS, MODEL_PERSPECTIVE_LABELS, PURCHASABLE_MODEL_PERSPECTIVES } from "./model-perspective";
+import { UNLIMITED_CHATS_ITEM_ID, UNLIMITED_PROJECTS_ITEM_ID, WORKSPACE_UPGRADE_PRICE } from "./workspace-limits";
+
+export { UNLIMITED_CHATS_ITEM_ID, UNLIMITED_PROJECTS_ITEM_ID, WORKSPACE_UPGRADE_PRICE } from "./workspace-limits";
 
 /** Cosmetic credits are separate from billing credits / chat request allowances. */
 export type ShopWallet = { balance: number };
@@ -6,7 +9,7 @@ export type ShopCreditEvent = { source: "referral" | "weekly_activity" | "feedba
 export const EMPTY_SHOP_WALLET: ShopWallet = { balance: 0 };
 export type ShopItemState = "coming-soon" | "locked" | "available" | "owned";
 export type ShopItem = {
-  id: string; name: string; category: "Accent color" | "Text color" | "Loading animation" | "Chat style" | "Model mode";
+  id: string; name: string; category: "Accent color" | "Text color" | "Loading animation" | "Chat style" | "Model mode" | "Workspace";
   price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal" | "customLoader" | "customAccent" | "customText" | "customMode";
   state: ShopItemState;
 };
@@ -38,6 +41,8 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
     preview: "customMode" as const,
     state: "available" as const,
   })),
+  { id: UNLIMITED_CHATS_ITEM_ID, name: "Unlimited chats", category: "Workspace", price: WORKSPACE_UPGRADE_PRICE, preview: "minimal", state: "available" },
+  { id: UNLIMITED_PROJECTS_ITEM_ID, name: "Unlimited projects", category: "Workspace", price: WORKSPACE_UPGRADE_PRICE, preview: "minimal", state: "available" },
 ];
 export const SHOP_REWARDS = [
   { id: "invite", label: "Invite a friend", credits: 100, enabled: true },

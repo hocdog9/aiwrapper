@@ -13,8 +13,8 @@ const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
 };
 
 const SHOP_SECTIONS = [
-  { id: "performance", title: "Performance", description: "Add specialized viewpoints to your model responses.", items: SHOP_ITEMS.filter(item => item.category === "Model mode") },
-  { id: "cosmetic", title: "Cosmetic", description: "Personalize how Merune looks and feels.", items: SHOP_ITEMS.filter(item => item.category !== "Model mode") },
+  { id: "performance", title: "Performance", description: "Add specialized viewpoints and expand your Premium workspace.", items: SHOP_ITEMS.filter(item => item.category === "Model mode" || item.category === "Workspace") },
+  { id: "cosmetic", title: "Cosmetic", description: "Personalize how Merune looks and feels.", items: SHOP_ITEMS.filter(item => item.category !== "Model mode" && item.category !== "Workspace") },
 ] as const;
 
 function CreditIcon({ size = 16 }: { size?: number }) {
@@ -356,7 +356,14 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </> : item.category === "Model mode" ? <ModeShopActions item={item} owned={ownedItemIds.includes(item.id)} busy={cosmeticBusy}
           disabled={!isGuest && !ownedItemIds.includes(item.id) && (!premium || (wallet?.balance ?? 0) < item.price)} accountRequired={isGuest}
           onRequireAccount={onRequireAccount} onOwned={() => onPurchased(item.id, wallet?.balance ?? 0)} onPurchase={() => void purchaseItem(item.id)} />
-          : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
+          : item.category === "Workspace" ? <>
+            <p className={styles.settingsNote}>{item.id === "unlimited-chats" ? "Remove the 25-chat Premium limit while your subscription is active." : "Remove the 5-project Premium limit while your subscription is active."}</p>
+            <button type="button" className={`${styles.profileButton} ${!ownedItemIds.includes(item.id) ? styles.purchaseButton : ""}`}
+              disabled={cosmeticBusy || (!isGuest && !ownedItemIds.includes(item.id) && (!premium || (wallet?.balance ?? 0) < item.price))}
+              onClick={() => isGuest ? onRequireAccount() : ownedItemIds.includes(item.id) ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
+              {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : ownedItemIds.includes(item.id) ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
+            </button>
+          </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
       </article>)}</div>
       </section>)}
       {purchaseStatus && <p className={styles.authError} role="alert">{purchaseStatus}</p>}

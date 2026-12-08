@@ -21,21 +21,21 @@ const TIERS = [
     name: "Free",
     price: "C$0",
     cadence: "No payment required",
-    features: ["Compare answers across models", "Standard monthly access", "No credit card required"],
+    features: ["Compare answers across models", "Up to 3 chats and 1 project", "Standard monthly access", "No credit card required"],
   },
   {
     id: "month",
     name: "Premium monthly",
     price: PREMIUM_PRICES.month.label,
     cadence: "Billed monthly",
-    features: ["Higher monthly access", "Chats sync across browsers", `Earn ${SUBSCRIPTION_MONTHLY_REWARD_CREDITS} reward credits each month`],
+    features: ["Up to 25 chats and 5 projects", "Unlimited workspace upgrades available in Rewards", "Higher monthly access", "Chats sync across browsers", `Earn ${SUBSCRIPTION_MONTHLY_REWARD_CREDITS} reward credits each month`],
   },
   {
     id: "year",
     name: "Premium annual",
     price: PREMIUM_PRICES.year.label,
     cadence: "Billed annually",
-    features: ["All Premium features", `Earn ${SUBSCRIPTION_ANNUAL_REWARD_CREDITS} reward credits each year`, "C$5.75 per month", "Save C$13.80 each year"],
+    features: ["All Premium features", "Up to 25 chats and 5 projects", "Unlimited workspace upgrades available in Rewards", `Earn ${SUBSCRIPTION_ANNUAL_REWARD_CREDITS} reward credits each year`, "C$5.75 per month", "Save C$13.80 each year"],
   },
 ] as const;
 

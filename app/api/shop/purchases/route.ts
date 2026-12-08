@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "@/lib/model-perspective";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_ACCENT_PRICE, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_BACKGROUND_PRICE, CUSTOM_LOADER_ITEM_ID, CUSTOM_LOADER_PRICE, CUSTOM_MODE_ITEM_ID, CUSTOM_MODE_PRICE, CUSTOM_TEXT_ITEM_ID, CUSTOM_TEXT_PRICE } from "@/lib/shop";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_ACCENT_PRICE, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_BACKGROUND_PRICE, CUSTOM_LOADER_ITEM_ID, CUSTOM_LOADER_PRICE, CUSTOM_MODE_ITEM_ID, CUSTOM_MODE_PRICE, CUSTOM_TEXT_ITEM_ID, CUSTOM_TEXT_PRICE, UNLIMITED_CHATS_ITEM_ID, UNLIMITED_PROJECTS_ITEM_ID, WORKSPACE_UPGRADE_PRICE } from "@/lib/shop";
 import { authenticateRequest } from "@/lib/server/auth";
 
 const PRICES: Record<string, number> = {
@@ -9,6 +9,8 @@ const PRICES: Record<string, number> = {
   [CUSTOM_TEXT_ITEM_ID]: CUSTOM_TEXT_PRICE,
   [CUSTOM_BACKGROUND_ITEM_ID]: CUSTOM_BACKGROUND_PRICE,
   [CUSTOM_MODE_ITEM_ID]: CUSTOM_MODE_PRICE,
+  [UNLIMITED_CHATS_ITEM_ID]: WORKSPACE_UPGRADE_PRICE,
+  [UNLIMITED_PROJECTS_ITEM_ID]: WORKSPACE_UPGRADE_PRICE,
   ...Object.fromEntries(PURCHASABLE_MODEL_PERSPECTIVES.map(mode => [MODEL_PERSPECTIVE_ITEM_IDS[mode], 100])),
 };
 
@@ -22,10 +24,12 @@ export async function POST(request: NextRequest) {
   const price = PRICES[itemId];
   if (!price) return NextResponse.json({ error: "This shop item is unavailable." }, { status: 400 });
 
-  const billing = await context.adminClient.from("user_billing").select("plan_id, subscription_status")
+  const billing = await context.adminClient.from("user_billing").select("plan_id, subscription_status, subscription_period_end, current_period_end")
     .eq("user_id", context.user.id).maybeSingle();
   if (billing.error) return NextResponse.json({ error: "Billing status is unavailable." }, { status: 503 });
-  if (billing.data?.plan_id !== "premium" || !["active", "trialing"].includes(billing.data.subscription_status)) {
+  const premiumEnd = billing.data?.subscription_period_end ?? billing.data?.current_period_end;
+  if (billing.data?.plan_id !== "premium" || !["active", "trialing"].includes(billing.data.subscription_status)
+      || !premiumEnd || new Date(premiumEnd).getTime() <= Date.now()) {
     return NextResponse.json({ error: "Premium is required to purchase rewards." }, { status: 403 });
   }
 
