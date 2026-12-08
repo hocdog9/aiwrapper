@@ -57,6 +57,7 @@ function mapDatabaseError(error: { message?: string; code?: string }): { message
   if (message.includes("AUTH_REQUIRED") || error.code === "28000") return { message: "Sign in to use Merune.", status: 401 };
   if (message.includes("NO_CREDITS")) return { message: "You’ve reached your monthly limit. Add extra usage in Settings or wait for your allowance to reset.", status: 402 };
   if (message.includes("PLAN_LIMIT")) return { message: "This subscription is not active. Update your billing details to continue.", status: 402 };
+  if (message.includes("RATE_LIMITED_5_SECONDS")) return { message: "Please wait 5 seconds between requests.", status: 429 };
   if (message.includes("RATE_LIMITED")) return { message: "Request limit reached. Wait a minute and try again.", status: 429 };
   if (message.includes("CONCURRENCY_LIMIT")) return { message: "You already have the maximum number of Merune requests processing. Wait for one to finish.", status: 429 };
   if (message.includes("REQUEST_IN_PROGRESS")) return { message: "This request is already processing. Wait for it to finish.", status: 409 };
@@ -277,6 +278,19 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     if (successful.length > 1) onPhase?.("synthesis");
     const consensus = makeResponse(providerResponses, errors, requestId, billingMode, Math.max(0, Number(reservation?.creditsRemaining ?? 0)));
     consensus.attemptedProviderCount = selectedProviders.length;
+
+    // A single selected provider is already the final answer. Return it directly so
+    // comparison, consolidation, and conflict-review calls cannot consume tokens.
+    if (selectedProviders.length === 1) {
+      signal.throwIfAborted();
+      const { data: completed, error: completeError } = await context.adminClient.rpc("finish_chat_request", {
+        p_user_id: context.user.id, p_request_id: requestId, p_response: consensus, p_had_errors: false,
+      });
+      if (completeError || !completed) throw new Error("Could not safely finalize this request.");
+      reservedRequestId = null;
+      return NextResponse.json(completed);
+    }
+
     const synthesisErrors: SafeProviderError[] = [];
     let hasConsolidatedAnswer = successful.length === 1;
     const conversation = conversationEvidence(cleaned.messages);

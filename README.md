@@ -86,6 +86,8 @@ Built-in alternatives include GPT-4.1 Mini, Gemini 3.7 Flash and 3.5 Flash-Lite,
 
 Run `supabase/model_retry_migration.sql` before deploying retry support. It adds server-only reservation/finalization functions and disables the older client-callable credit functions. All deployments using this database must use the updated app after applying it.
 
+Run `supabase/request_cooldown_migration.sql` after `annual_billing_migration.sql` to enforce one chat request per user every five seconds. The database applies the cooldown atomically to signed-in and anonymous guest users. Queued prompts wait for the cooldown instead of failing.
+
 An incomplete response (including a partial provider or synthesis failure) is refunded. Explicitly choosing **Rerun with selected models** resends the same conversation input; the server verifies its fingerprint, owner, and incomplete parent before allowing a zero-credit retry. A parent attempt can only be retried once, atomically; if that retry also fails, its new attempt can be retried. Explicit reruns of successful answers use the normal allowance. Changing a model selection alone uses no allowance. New questions always use the normal allowance. Guest attempt, rate, and concurrency limits still apply.
 
 The response is replaced in place and the allowance shown comes from the finalized server ledger. Old responses from before this migration lack retry fingerprints and are not retroactively eligible for free retries. Apply and exercise the migration in Supabase to verify database behavior; local unit tests do not run the hosted database.

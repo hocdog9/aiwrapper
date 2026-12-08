@@ -518,10 +518,14 @@ export default function Home() {
   const requestQueueActiveRef = useRef(false);
   const [queuedPrompts, setQueuedPrompts] = useState<QueuedPrompt[]>([]);
   const queuedPromptsRef = useRef<QueuedPrompt[]>([]);
+  const queueDelayController = useRef<AbortController | null>(null);
   const [generationPhase, setGenerationPhase] = useState<GenerationPhase>("providers");
   const [generationModelCount, setGenerationModelCount] = useState(1);
   const generationController = useRef<AbortController | null>(null);
-  useEffect(() => () => generationController.current?.abort(), []);
+  useEffect(() => () => {
+    generationController.current?.abort();
+    queueDelayController.current?.abort();
+  }, []);
   const [, setStatusText] = useState("Ready to compare model responses.");
   const [error, setError] = useState<string | null>(null);
   const [isDark, setIsDark] = useState(true);
@@ -1244,13 +1248,31 @@ export default function Home() {
     return prompt;
   }
 
+  async function waitForQueuedRequestSlot(previousRequestStartedAt: number) {
+    const remaining = Math.max(0, 5000 - (Date.now() - previousRequestStartedAt));
+    if (!remaining) return true;
+    const controller = new AbortController();
+    queueDelayController.current = controller;
+    await new Promise<void>((resolve) => {
+      const timer = window.setTimeout(resolve, remaining);
+      controller.signal.addEventListener("abort", () => {
+        window.clearTimeout(timer);
+        resolve();
+      }, { once: true });
+    });
+    if (queueDelayController.current === controller) queueDelayController.current = null;
+    return !controller.signal.aborted;
+  }
+
   async function runRequestQueue(initialMessages: ChatTurn[], sessionId: string, requestId: string, requestSettings: AppSettings, retryOf?: string) {
     requestQueueActiveRef.current = true;
     setIsLoading(true);
     try {
+      let previousRequestStartedAt = Date.now();
       let messages = await runRequest(initialMessages, sessionId, requestId, requestSettings, retryOf);
       let queued = takeQueuedPrompt(sessionId);
       while (queued) {
+        if (!await waitForQueuedRequestSlot(previousRequestStartedAt)) break;
         const prompt = queued;
         const queuedMessages = [...messages, prompt.userTurn];
         const queuedRequestId = crypto.randomUUID();
@@ -1263,6 +1285,7 @@ export default function Home() {
         } : session));
         setError(null);
         setStatusText(`Asking ${getEnabledProviderLabel(prompt.settings)}…`);
+        previousRequestStartedAt = Date.now();
         messages = await runRequest(queuedMessages, sessionId, queuedRequestId, prompt.settings);
         queued = takeQueuedPrompt(sessionId);
       }
@@ -1607,6 +1630,7 @@ export default function Home() {
 
   async function signOut() {
     generationController.current?.abort();
+    queueDelayController.current?.abort();
     clearQueuedPrompts();
     await supabase.auth.signOut();
     window.localStorage.removeItem(LEGACY_PROFILES_KEY);
@@ -2403,6 +2427,7 @@ export default function Home() {
             <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>Queue</button>
             <button type="button" className={`${styles.submitButton} ${styles.stopButton}`} onClick={() => {
               clearQueuedPrompts(activeChatId);
+              queueDelayController.current?.abort();
               generationController.current?.abort();
               setError(null);
               setStatusText("Stopping current response…");
