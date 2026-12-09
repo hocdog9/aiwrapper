@@ -112,6 +112,23 @@ export function safeProviderError(error: unknown): string {
   return "The provider could not complete this request. Try again or check the provider status.";
 }
 
+export function extractClaudeText(content: ReadonlyArray<{ type: string; text?: string }>): string {
+  return content
+    .filter((block) => block.type === "text")
+    .map((block) => block.text?.trim() ?? "")
+    .filter(Boolean)
+    .join("\n")
+    .trim();
+}
+
+export function describeClaudeEmptyResponse(
+  content: ReadonlyArray<{ type: string }>,
+  stopReason: string | null,
+): Error {
+  const contentTypes = content.map((block) => block.type).join(",") || "none";
+  return new Error(`Claude returned no text (stop_reason=${stopReason ?? "unknown"}, content_types=${contentTypes})`);
+}
+
 export async function invokeProvider(input: ProviderInvocation): Promise<ProviderResult> {
   const start = Date.now();
   const images = input.images ?? [];
@@ -150,10 +167,12 @@ export async function invokeProvider(input: ProviderInvocation): Promise<Provide
   const response = await client.messages.create(buildClaudeRequest(input));
   const cacheReadTokens = response.usage.cache_read_input_tokens ?? 0;
   const cacheCreationTokens = response.usage.cache_creation_input_tokens ?? 0;
+  const text = extractClaudeText(response.content);
+  if (!text) throw describeClaudeEmptyResponse(response.content, response.stop_reason);
   return {
     provider: input.provider,
     model: input.model,
-    text: response.content.map((block) => ("text" in block ? block.text : "")).join("\n").trim(),
+    text,
     usage: {
       inputTokens: response.usage.input_tokens + cacheReadTokens + cacheCreationTokens,
       outputTokens: response.usage.output_tokens,

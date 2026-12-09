@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { providerErrorDetails } from "./provider-diagnostics";
+import { describeClaudeEmptyResponse, extractClaudeText } from "./providers";
 
 test("decodes Gemini errors without exposing API keys", () => {
   const details = providerErrorDetails(new Error(JSON.stringify({ error: { code: 400, message: "Invalid key AIzaExampleSecret at https://example.com?key=another-secret" } })));
@@ -20,4 +21,18 @@ test("redacts configured credentials even when they have an unfamiliar format", 
     if (previous === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = previous;
   }
+});
+
+test("Claude text extraction ignores non-text blocks and reports empty stop metadata", () => {
+  assert.equal(extractClaudeText([
+    { type: "thinking", text: "hidden reasoning" },
+    { type: "text", text: "  Visible answer  " },
+  ]), "Visible answer");
+
+  const error = describeClaudeEmptyResponse(
+    [{ type: "thinking" }, { type: "tool_use" }],
+    "end_turn",
+  );
+  assert.equal(error.message,
+    "Claude returned no text (stop_reason=end_turn, content_types=thinking,tool_use)");
 });
