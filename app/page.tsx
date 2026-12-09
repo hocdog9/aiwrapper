@@ -121,6 +121,7 @@ type AppSettings = Record<ProviderName, ProviderSettings> & {
 };
 
 type QueuedPrompt = {
+  id: string;
   sessionId: string;
   userTurn: ChatTurn;
   settings: AppSettings;
@@ -875,7 +876,8 @@ export default function Home() {
 
   const chat = activeSession?.chat ?? EMPTY_CHAT;
   const result = activeSession?.result ?? null;
-  const activeQueuedPromptCount = queuedPrompts.filter(prompt => prompt.sessionId === activeChatId).length;
+  const activeQueuedPrompts = queuedPrompts.filter(prompt => prompt.sessionId === activeChatId);
+  const activeQueuedPromptCount = activeQueuedPrompts.length;
 
   useEffect(() => {
     let active = true;
@@ -1373,7 +1375,7 @@ export default function Home() {
     const title = (trimmed || attachedDocuments[0]?.name || pastedImages[0]?.name || "Image question").slice(0, 42);
     const requestSettings = normalizeSettings(settings);
     if (requestQueueActiveRef.current) {
-      enqueuePrompt({ sessionId: activeSession.id, userTurn, settings: requestSettings, title });
+      enqueuePrompt({ id: crypto.randomUUID(), sessionId: activeSession.id, userTurn, settings: requestSettings, title });
       setInput("");
       setReplyTo(null);
       setPastedImages([]);
@@ -2277,6 +2279,31 @@ export default function Home() {
               </div>
             </div>
           ))}
+
+          {activeQueuedPrompts.map((prompt) => {
+            const display = messageDisplay(prompt.userTurn);
+            return <div key={prompt.id} className={`${styles.messageRow} ${styles.userRow} ${styles.queuedMessage}`}>
+              <div className={styles.messageBubble}>
+                <span className={styles.messageRole}>You <small>Queued</small></span>
+                {prompt.userTurn.replyTo && <div className={styles.replyQuote}>
+                  <strong>Replying to {prompt.userTurn.replyTo.role === "user" ? "you" : "Merune"}</strong>
+                  <span>{prompt.userTurn.replyTo.text}</span>
+                </div>}
+                {(prompt.userTurn.images ?? (prompt.userTurn.image ? [prompt.userTurn.image] : [])).map((image, imageIndex) => (
+                  <img key={`${image.dataUrl}-${imageIndex}`} className={styles.messageImage} src={image.dataUrl} alt={`Queued prompt image ${imageIndex + 1}`} />
+                ))}
+                {display.files.length > 0 && <div className={styles.documentAttachments}>
+                  {display.files.map((name, fileIndex) => <span className={styles.documentChip} key={`${name}-${fileIndex}`}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                      <path d="M14 2H5v20h14V7l-5-5Zm0 0v5h5M8 12h8M8 16h8" />
+                    </svg>
+                    {name}
+                  </span>)}
+                </div>}
+                {display.text && <div className={styles.messageContent}><FormattedMarkdown>{display.text}</FormattedMarkdown></div>}
+              </div>
+            </div>;
+          })}
 
           {isLoading && (
             <div className={styles.loadingRow}>

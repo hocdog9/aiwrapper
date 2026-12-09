@@ -826,6 +826,9 @@ select.settingsInput {
   opacity: 0.7;
   margin-bottom: 8px;
 }
+.queuedMessage .messageBubble { opacity: .82; }
+.queuedMessage .messageRole { display: flex; align-items: center; gap: 7px; }
+.queuedMessage .messageRole small { color: var(--accent-color); font-size: .65rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 
 .partialProviderWarning {
   margin-top: 12px;
