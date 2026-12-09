@@ -51,6 +51,7 @@ function claudeContent(content: string, images: ImageAttachment[] = []): Content
 }
 
 export function buildClaudeRequest(input: Omit<ProviderInvocation, "provider" | "apiKey">) {
+  const usesAdaptiveThinking = /^claude-(?:sonnet|haiku|opus)-(?:[5-9]|[1-9]\d)(?:-|$)/.test(input.model);
   const messages: MessageParam[] = input.claudeConversation?.length
     ? input.claudeConversation.map(message => ({
         role: message.role,
@@ -59,8 +60,11 @@ export function buildClaudeRequest(input: Omit<ProviderInvocation, "provider" | 
     : [{ role: "user", content: claudeContent(input.prompt, input.images) }];
   return {
     model: input.model,
-    max_tokens: input.maxOutputTokens ?? 1024,
+    // Claude 5 models use adaptive thinking by default. Thinking counts against
+    // max_tokens and can otherwise consume a small budget before any text is emitted.
+    max_tokens: usesAdaptiveThinking ? Math.max(input.maxOutputTokens ?? 0, 16_000) : input.maxOutputTokens ?? 1024,
     stream: false as const,
+    ...(usesAdaptiveThinking ? { output_config: { effort: "low" as const } } : {}),
     ...(input.claudeConversation?.length ? {
       cache_control: { type: "ephemeral" as const },
       system: input.claudeSystemPrompt,
