@@ -112,3 +112,11 @@ test("nested batches and empty question answers are rejected", () => {
     assert.throws(() => parseComparison(JSON.stringify({ comparison: { kind: "multi_question", questions: [question, question] } }), sources));
   }
 });
+
+test("batch validation rejects a partial list when the backend expects more questions", () => {
+  const questions = [0, 1].map(i => ({
+    question: `Question ${i + 1}`, answer: "A", comparison: fixture(),
+  }));
+  const text = JSON.stringify({ comparison: { kind: "multi_question", questions } });
+  assert.throws(() => parseComparison(text, sources, 25), /expected 25 questions, received 2/);
+});

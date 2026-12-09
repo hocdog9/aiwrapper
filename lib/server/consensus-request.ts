@@ -1,6 +1,7 @@
 import { reviewConflicts } from "./conflict-review";
 import "server-only";
-import { buildAnswerPrompt, CLAUDE_ANSWER_SYSTEM_PROMPT, conversationEvidence } from "../conversation-prompt";
+import { buildAnswerPrompt, CLAUDE_ANSWER_SYSTEM_PROMPT, conversationEvidence, currentQuestion } from "../conversation-prompt";
+import { batchOutputTokens, hasCompleteNumberedAnswers, numberedQuestionCount } from "../question-batch";
 import { defaultModelChoices } from "../model-defaults";
 
 import { readSynthesis, consolidationPrompt, finalResponseErrors } from "./synthesis";
@@ -233,6 +234,8 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
 
     const userMessages = cleaned.messages.filter((message) => message.role === "user");
     const prompt = buildAnswerPrompt(cleaned.messages);
+    const expectedQuestionCount = numberedQuestionCount(currentQuestion(cleaned.messages));
+    const answerOutputTokens = expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : undefined;
     const latestImages = userMessages[userMessages.length - 1]?.images ?? [];
     const errors: SafeProviderError[] = [];
     signal.throwIfAborted();
@@ -251,6 +254,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
           model,
           prompt: applyModelPerspective(prompt, perspective, customModeInstruction),
           images: latestImages,
+          maxOutputTokens: answerOutputTokens,
           ...(provider === "Claude" ? {
             claudeSystemPrompt: applyModelPerspective(CLAUDE_ANSWER_SYSTEM_PROMPT, perspective, customModeInstruction),
             claudeConversation: cleaned.messages.map(message => ({
@@ -261,13 +265,18 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
           } : {}),
         });
         if (!result.text.trim()) throw new Error("Provider returned no response text.");
+        if (expectedQuestionCount && !hasCompleteNumberedAnswers(result.text, expectedQuestionCount)) {
+          throw new Error(`Provider returned an incomplete question batch (${expectedQuestionCount} answers required).`);
+        }
         await recordUsage({ context, requestId, conversationId, billingMode, provider, model, callKind: "response", status: "success", usage: result.usage, latencyMs: result.latencyMs, providerRequestId: result.providerRequestId });
         return { provider, model, result };
       } catch (error) {
         logProviderError(error, { provider, model, requestId, callKind: "response" });
         const message = error instanceof Error && error.name === "CredentialResolutionError"
           ? error.message
-          : safeProviderError(error);
+          : error instanceof Error && error.message.startsWith("Provider returned an incomplete question batch")
+            ? "The provider did not answer every question in the list. No partial batch was accepted."
+            : safeProviderError(error);
         errors.push({ provider, message });
         await recordUsage({ context, requestId, conversationId, billingMode, provider, model, callKind: "response", status: "failed", latencyMs: Date.now() - startedAt });
         return null;
@@ -314,11 +323,11 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
           provider: candidate.provider,
           apiKey: (await resolveProviderCredential(context, candidate.provider, billingMode)).apiKey,
           model: candidate.model,
-          prompt: comparisonPrompt(conversation, providerResponses),
+          prompt: comparisonPrompt(conversation, providerResponses, expectedQuestionCount ?? undefined),
           images: latestImages,
-          maxOutputTokens: 4096,
+          maxOutputTokens: expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 4096,
         });
-        const comparison = readSynthesis(synthesis.text, providerResponses);
+        const comparison = readSynthesis(synthesis.text, providerResponses, expectedQuestionCount ?? undefined);
         if (comparison.answer) {
           consensus.consensus = comparison.answer;
           hasConsolidatedAnswer = true;
@@ -356,9 +365,12 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
             model: candidate.model,
             prompt: consolidationPrompt(conversation, providerResponses),
             images: latestImages,
-            maxOutputTokens: 1024,
+            maxOutputTokens: expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 1024,
           });
           if (!synthesis.text.trim()) throw new Error("Empty consolidated answer");
+          if (expectedQuestionCount && !hasCompleteNumberedAnswers(synthesis.text, expectedQuestionCount)) {
+            throw new Error(`Consolidation returned an incomplete question batch (${expectedQuestionCount} answers required).`);
+          }
           await recordUsage({ context, requestId, conversationId, billingMode, provider: candidate.provider, model: candidate.model, callKind: "synthesis", status: "success", usage: synthesis.usage, latencyMs: synthesis.latencyMs, providerRequestId: synthesis.providerRequestId });
           consensus.consensus = synthesis.text.trim();
           hasConsolidatedAnswer = true;

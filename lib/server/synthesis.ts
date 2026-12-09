@@ -1,17 +1,19 @@
 import { parseComparison, recoverComparison, type AnswerSource } from "../answer-comparison";
 
 /** Keep the readable answer even when the separate evidence validation fails. */
-export function readSynthesis(text: string, sources: AnswerSource[]) {
+export function readSynthesis(text: string, sources: AnswerSource[], expectedQuestionCount?: number) {
   let answer: string | undefined;
   try {
     const value = JSON.parse(text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
-    if (typeof value?.answer === "string" && value.answer.trim()) answer = value.answer.trim();
+    const returnedCount = Array.isArray(value?.comparison?.questions) ? value.comparison.questions.length : undefined;
+    if (typeof value?.answer === "string" && value.answer.trim()
+        && (expectedQuestionCount === undefined || returnedCount === expectedQuestionCount)) answer = value.answer.trim();
   } catch { /* Malformed JSON is retried with a plain-language synthesis. */ }
   try {
-    return { ...parseComparison(text, sources), error: undefined };
+    return { ...parseComparison(text, sources, expectedQuestionCount), error: undefined };
   } catch (error) {
     try {
-      const recovered = recoverComparison(text, sources);
+      const recovered = recoverComparison(text, sources, expectedQuestionCount);
       return { ...recovered, error: recovered.comparison.issues?.length
         ? (error instanceof Error ? error : new Error("Comparison validation failed")) : undefined };
     } catch { /* No usable comparison structure; retain only the answer. */ }
