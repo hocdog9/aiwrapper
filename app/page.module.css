@@ -1233,7 +1233,7 @@ select.settingsInput {
 .composer {
   display: flex;
   gap: 12px;
-  align-items: flex-end;
+  align-items: center;
   padding: 18px 28px 28px;
   border-top: 1px solid #e5e7eb;
   background: rgba(255, 255, 255, 0.9);
@@ -1244,7 +1244,7 @@ select.settingsInput {
   display: flex;
   flex: 1;
   min-width: 0;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
   padding: 4px;
   border: 1px solid #d1d5db;
