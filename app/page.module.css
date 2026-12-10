@@ -1240,19 +1240,50 @@ select.settingsInput {
   flex-shrink: 0;
 }
 
+.composerInputShell {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid #d1d5db;
+  border-radius: 18px;
+  background: white;
+}
+
+.composerInputShell:focus-within {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 25%, transparent);
+}
+
+.dark .composerInputShell {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: #111827;
+}
+
 .textarea {
   box-sizing: border-box;
   overflow-y: hidden;
   flex: 1;
   border-radius: 18px;
-  border: 1px solid #d1d5db;
-  background: white;
-  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  padding: 10px 12px;
   font: inherit;
   resize: none;
   min-height: 52px;
   max-height: 180px;
   line-height: 1.5;
+}
+
+.textarea:focus { outline: none; }
+
+.composerInlineActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 .textarea::placeholder {
@@ -1585,8 +1616,17 @@ select.settingsInput {
 
 @media (max-width: 1050px) {
   .composer { flex-wrap: wrap; }
-  .composer .textarea { flex-basis: 100%; min-width: 0; }
+  .composerInputShell { flex-basis: 100%; }
+}
+
+@media (max-width: 600px) {
+  .composerInputShell { flex-wrap: wrap; }
+  .composerInputShell .textarea { flex-basis: 100%; min-width: 0; }
+  .composerInlineActions { width: 100%; }
+  .composerInlineActions .modelPicker { flex: 1; min-width: 0; }
+  .composerInlineActions .modelPickerButton { width: 100%; }
   .composerActions { width: 100%; }
+  .composerActions .submitButton { flex: 1; }
 }
 
 .assistantRow .messageBubble {
@@ -1615,7 +1655,7 @@ select.settingsInput {
 
 .attachmentNotice,
 .documentAttachments,
-.composer > .imagePreviewList {
+.composerInputShell > .imagePreviewList {
   flex-basis: 100%;
 }
 .guestInitialization { display: flex; align-items: center; gap: 8px; flex-basis: 100%; min-width: 0; color: #64748b; font-size: .74rem; }
@@ -2013,6 +2053,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
   background: color-mix(in srgb, var(--accent-color) 9%, transparent);
   box-shadow: none;
 }
+.cleanMode .composerInputShell { border-color: transparent; }
 .cleanMode .composerUploadButton:hover:not(:disabled),
 .cleanMode .modelPickerButton:hover { background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
 .customBackgroundColor { background: var(--custom-background-color); }
@@ -2031,6 +2072,10 @@ button.replyQuote { width: 100%; cursor: pointer; }
   border-color: color-mix(in srgb, var(--custom-background-color) 72%, currentColor);
   background: color-mix(in srgb, var(--custom-background-color) 42%, rgba(255, 255, 255, .72));
   box-shadow: none;
+}
+.customBackgroundColor .composerInputShell {
+  border-color: color-mix(in srgb, var(--custom-background-color) 72%, currentColor);
+  background: color-mix(in srgb, var(--custom-background-color) 42%, rgba(255, 255, 255, .72));
 }
 .dark.customBackgroundColor .textarea {
   background: color-mix(in srgb, var(--custom-background-color) 46%, rgba(15, 23, 42, .72));

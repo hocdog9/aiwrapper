@@ -2388,6 +2388,7 @@ export default function Home() {
               }}>×</button>
             </span>)}
           </div>}
+          <div className={styles.composerInputShell}>
           <textarea
             ref={composerRef}
             value={input}
@@ -2421,7 +2422,7 @@ export default function Home() {
               ))}
             </div>
           )}
-          <div className={styles.composerActions}>
+          <div className={styles.composerInlineActions}>
           <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isReadingFiles}
             onClick={() => fileInputRef.current?.click()} aria-label="Upload files" title="Upload files">
             <UploadIcon />
@@ -2474,6 +2475,9 @@ export default function Home() {
               ))}
             </fieldset>
           </details>
+          </div>
+          </div>
+          <div className={styles.composerActions}>
           {isLoading ? <>
             <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>Queue</button>
             <button type="button" className={`${styles.submitButton} ${styles.stopButton}`} onClick={() => {
