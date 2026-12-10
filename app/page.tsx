@@ -1054,7 +1054,10 @@ export default function Home() {
           result: session.result,
           updated_at: new Date().toISOString(),
         }))).then(({ error: saveError }) => {
-          if (saveError) setProfileSyncError(`Chat history save error: ${saveError.message}`);
+          if (saveError && /(?:FREE|WORKSPACE)_CHAT_LIMIT/.test(saveError.message)) {
+            // Keep the chat in this browser; only cloud persistence is limited.
+            setProfileSyncError(current => current.startsWith("Chat history save error:") ? "" : current);
+          } else if (saveError) setProfileSyncError(`Chat history save error: ${saveError.message}`);
         });
       }
     }

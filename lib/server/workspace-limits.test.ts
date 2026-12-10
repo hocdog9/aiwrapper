@@ -42,10 +42,16 @@ test("database triggers enforce tier limits and activate owned upgrades only for
       insert into shop_purchases values
         ('${upgradedUser}', 'unlimited-chats', 100), ('${upgradedUser}', 'unlimited-projects', 100),
         ('${lapsedUser}', 'unlimited-chats', 100), ('${lapsedUser}', 'unlimited-projects', 100);`);
+    await db.exec(`create function enforce_free_chat_limit() returns trigger language plpgsql as $$ begin raise exception 'FREE_CHAT_LIMIT'; end $$;
+      create trigger enforce_free_chat_limit_trigger before insert on chat_sessions for each row execute function enforce_free_chat_limit();
+      create function enforce_free_project_limit() returns trigger language plpgsql as $$ begin raise exception 'FREE_PROJECT_LIMIT'; end $$;
+      create trigger enforce_free_project_limit_trigger before insert on projects for each row execute function enforce_free_project_limit();`);
     const migration = readFileSync(new URL("../../supabase/workspace_reward_limits_migration.sql", import.meta.url), "utf8");
     await db.exec(migration);
 
     await db.exec(`insert into chat_sessions values ${rows(freeUser, 3, "10000000-0000-4000-8000-")}; insert into projects values ${rows(freeUser, 1, "20000000-0000-4000-8000-")};`);
+    await db.exec(`insert into chat_sessions values ('10000000-0000-4000-8000-000000000001','${freeUser}')
+      on conflict(id) do update set user_id = excluded.user_id;`);
     await assert.rejects(db.exec(`insert into chat_sessions values ('10000000-0000-4000-9000-000000000001','${freeUser}')`), /WORKSPACE_CHAT_LIMIT/);
     await assert.rejects(db.exec(`insert into projects values ('20000000-0000-4000-9000-000000000001','${freeUser}')`), /WORKSPACE_PROJECT_LIMIT/);
 

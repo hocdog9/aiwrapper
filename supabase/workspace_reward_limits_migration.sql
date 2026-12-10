@@ -61,7 +61,10 @@ begin
       where user_id = new.user_id and item_id = 'unlimited-chats') into v_unlimited;
   end if;
 
-  if not v_unlimited and (select count(*) from public.chat_sessions where user_id = new.user_id) >= v_limit then
+  -- Upserts of an existing saved chat must remain writable at the limit.
+  if not v_unlimited
+      and not exists(select 1 from public.chat_sessions where id = new.id and user_id = new.user_id)
+      and (select count(*) from public.chat_sessions where user_id = new.user_id) >= v_limit then
     raise exception 'WORKSPACE_CHAT_LIMIT' using errcode = 'P0001',
       hint = case when v_premium then 'Premium includes 25 chats. Unlock Unlimited chats in Rewards.'
         else 'Free includes three chats. Upgrade to Premium to create more.' end;
@@ -101,11 +104,15 @@ $$;
 revoke all on function public.enforce_workspace_chat_limit() from public, anon, authenticated;
 revoke all on function public.enforce_workspace_project_limit() from public, anon, authenticated;
 
+-- The retired free limit migration used the `_trigger` suffix. Remove both
+-- spellings so rerunning this migration also repairs existing databases.
+drop trigger if exists enforce_free_chat_limit_trigger on public.chat_sessions;
 drop trigger if exists enforce_free_chat_limit on public.chat_sessions;
 drop trigger if exists enforce_workspace_chat_limit on public.chat_sessions;
 create trigger enforce_workspace_chat_limit before insert on public.chat_sessions
 for each row execute function public.enforce_workspace_chat_limit();
 
+drop trigger if exists enforce_free_project_limit_trigger on public.projects;
 drop trigger if exists enforce_free_project_limit on public.projects;
 drop trigger if exists enforce_workspace_project_limit on public.projects;
 create trigger enforce_workspace_project_limit before insert on public.projects
