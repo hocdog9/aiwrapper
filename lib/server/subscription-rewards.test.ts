@@ -5,8 +5,16 @@ import { PGlite } from "@electric-sql/pglite";
 import { subscriptionRewardCredits } from "../subscription-rewards";
 
 test("monthly and annual subscription rewards use the same monthly earning rate", () => {
-  assert.equal(subscriptionRewardCredits("month"), 25);
-  assert.equal(subscriptionRewardCredits("year"), 300);
+  assert.equal(subscriptionRewardCredits("month"), 65);
+  assert.equal(subscriptionRewardCredits("year"), 780);
+});
+
+test("reward rebalance preserves historical grants and enforces the new amounts", () => {
+  const migration = readFileSync("supabase/reward_credit_rebalance_migration.sql", "utf8");
+  assert.match(migration, /credits_awarded in \(25, 65, 300, 780\)/);
+  assert.match(migration, /p_interval = 'month' then 65 when p_interval = 'year' then 780/);
+  assert.match(migration, /p_price <> 50/);
+  assert.match(migration, /v_reward integer := 50/);
 });
 
 test("paid subscription rewards are atomic, idempotent, and server-only", async () => {
@@ -37,23 +45,23 @@ test("paid subscription rewards are atomic, idempotent, and server-only", async 
     await db.exec(`insert into shop_custom_backgrounds(user_id, kind, value, mime_type)
       values ('${user}', 'image', 'data:image/jpeg;base64,/9j/2Q==', 'image/jpeg');`);
 
-    await db.exec(`select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 25);
-      select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 25);
-      select grant_subscription_shop_credits('${user}', 'in_year', 'sub_test', 'year', 300);`);
-    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 325 }]);
+    await db.exec(`select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 65);
+      select grant_subscription_shop_credits('${user}', 'in_month', 'sub_test', 'month', 65);
+      select grant_subscription_shop_credits('${user}', 'in_year', 'sub_test', 'year', 780);`);
+    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 845 }]);
     assert.equal((await db.query("select * from shop_subscription_rewards")).rows.length, 2);
     assert.deepEqual((await db.query("select source, sum(amount)::int amount from shop_credit_events group by source")).rows,
-      [{ source: "subscription", amount: 325 }]);
-    await assert.rejects(db.exec(`select grant_subscription_shop_credits('${user}', 'in_bad', 'sub_test', 'month', 300)`), /INVALID_SUBSCRIPTION_REWARD/);
-    await assert.rejects(db.exec(`select grant_subscription_shop_credits('${user}', 'in_wrong', 'sub_other', 'month', 25)`), /INELIGIBLE_SUBSCRIPTION_REWARD/);
-    await db.exec(`select purchase_shop_item('${user}', 'custom-loader', 100)`);
-    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 225 }]);
-    await db.exec(`select purchase_shop_item('${user}', 'custom-background', 100)`);
-    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 125 }]);
-    await db.exec(`select purchase_shop_item('${user}', 'custom-mode', 100)`);
-    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 25 }]);
-    await db.exec(`update shop_wallets set balance = 125 where user_id = '${user}'; select purchase_shop_item('${user}', 'mode-skeptic', 100)`);
-    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 25 }]);
-    await assert.rejects(db.exec(`set role authenticated; select grant_subscription_shop_credits('${user}', 'in_client', 'sub_test', 'month', 25)`), /permission denied/);
+      [{ source: "subscription", amount: 845 }]);
+    await assert.rejects(db.exec(`select grant_subscription_shop_credits('${user}', 'in_bad', 'sub_test', 'month', 780)`), /INVALID_SUBSCRIPTION_REWARD/);
+    await assert.rejects(db.exec(`select grant_subscription_shop_credits('${user}', 'in_wrong', 'sub_other', 'month', 65)`), /INELIGIBLE_SUBSCRIPTION_REWARD/);
+    await db.exec(`select purchase_shop_item('${user}', 'custom-loader', 50)`);
+    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 795 }]);
+    await db.exec(`select purchase_shop_item('${user}', 'custom-background', 50)`);
+    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 745 }]);
+    await db.exec(`select purchase_shop_item('${user}', 'custom-mode', 50)`);
+    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 695 }]);
+    await db.exec(`update shop_wallets set balance = 125 where user_id = '${user}'; select purchase_shop_item('${user}', 'mode-skeptic', 50)`);
+    assert.deepEqual((await db.query("select balance from shop_wallets")).rows, [{ balance: 75 }]);
+    await assert.rejects(db.exec(`set role authenticated; select grant_subscription_shop_credits('${user}', 'in_client', 'sub_test', 'month', 65)`), /permission denied/);
   } finally { await db.close(); }
 });

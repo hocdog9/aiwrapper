@@ -1,7 +1,7 @@
 -- Run after annual_billing_migration.sql, free_workspace_limits_migration.sql,
 -- and subscription_rewards_migration.sql.
 -- Free: 3 chats / 1 project. Active Premium: 25 chats / 5 projects.
--- The two 100-credit upgrades remove their respective Premium limit while
+-- The two 50-credit upgrades remove their respective Premium limit while
 -- Premium is active. Purchased ownership remains if Premium later lapses.
 begin;
 
@@ -22,7 +22,7 @@ begin
     'mode-optimist', 'mode-pessimist', 'mode-skeptic', 'mode-pragmatist', 'mode-strategist',
     'mode-stakeholder', 'mode-contrarian', 'mode-decision-analyst',
     'unlimited-chats', 'unlimited-projects'
-  ) or p_price <> 100 then raise exception 'INVALID_SHOP_ITEM'; end if;
+  ) or p_price <> 50 then raise exception 'INVALID_SHOP_ITEM'; end if;
 
   if exists(select 1 from public.shop_purchases where user_id = p_user_id and item_id = p_item_id) then
     select balance into v_balance from public.shop_wallets where user_id = p_user_id;

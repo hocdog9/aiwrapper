@@ -8,7 +8,7 @@ import { MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "../m
 test("shop lists all implemented rewards while invite rewards are enabled", () => {
   assert.equal(SHOP_ITEMS.length, 15);
   assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 15);
-  assert.ok(SHOP_ITEMS.every(item => item.price === 100));
+  assert.ok(SHOP_ITEMS.every(item => item.price === 50));
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_LOADER_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_TEXT_ITEM_ID)?.state, "available");
@@ -23,7 +23,7 @@ test("shop lists all implemented rewards while invite rewards are enabled", () =
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "invite")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "feedback")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.enabled, false);
-  assert.ok(SHOP_REWARDS.every(reward => reward.credits === 100));
+  assert.ok(SHOP_REWARDS.every(reward => reward.credits === 50));
   assert.deepEqual(EMPTY_SHOP_WALLET, { balance: 0 });
 });
 
@@ -69,12 +69,12 @@ test("referral awards are atomic, single-use, and reject self referrals", async 
     await db.exec(`insert into shop_referral_codes(user_id, code, created_at)
       values ('${alice}', 'invite_code_1234', now() - interval '1 day');
       insert into auth.users(id) values ('${bob}');
-      select claim_shop_referral('${bob}', 'invite_code_1234', 100);
-      select claim_shop_referral('${bob}', 'invite_code_1234', 100);
-      select claim_shop_referral('${alice}', 'invite_code_1234', 100);`);
-    assert.deepEqual((await db.query(`select balance from shop_wallets where user_id = '${alice}'`)).rows, [{ balance: 100 }]);
+      select claim_shop_referral('${bob}', 'invite_code_1234', 50);
+      select claim_shop_referral('${bob}', 'invite_code_1234', 50);
+      select claim_shop_referral('${alice}', 'invite_code_1234', 50);`);
+    assert.deepEqual((await db.query(`select balance from shop_wallets where user_id = '${alice}'`)).rows, [{ balance: 50 }]);
     assert.equal((await db.query("select * from shop_referrals")).rows.length, 1);
-    assert.deepEqual((await db.query("select source, amount from shop_credit_events")).rows, [{ source: "referral", amount: 100 }]);
+    assert.deepEqual((await db.query("select source, amount from shop_credit_events")).rows, [{ source: "referral", amount: 50 }]);
     await db.exec(`update shop_wallets set balance = 800 where user_id = '${alice}';
       select redeem_custom_loader('${alice}', 100, 'data:image/png;base64,AAAA');
       select redeem_custom_loader('${alice}', 100, 'data:image/png;base64,BBBB');

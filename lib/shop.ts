@@ -14,17 +14,18 @@ export type ShopItem = {
   state: ShopItemState;
 };
 export const CUSTOM_LOADER_ITEM_ID = "custom-loader";
-export const CUSTOM_LOADER_PRICE = 100;
+export const SHOP_ITEM_PRICE = 50;
+export const CUSTOM_LOADER_PRICE = SHOP_ITEM_PRICE;
 export const CUSTOM_ACCENT_ITEM_ID = "custom-accent";
-export const CUSTOM_ACCENT_PRICE = 100;
+export const CUSTOM_ACCENT_PRICE = SHOP_ITEM_PRICE;
 export const CUSTOM_TEXT_ITEM_ID = "custom-text";
-export const CUSTOM_TEXT_PRICE = 100;
+export const CUSTOM_TEXT_PRICE = SHOP_ITEM_PRICE;
 export const CUSTOM_BACKGROUND_ITEM_ID = "custom-background";
-export const CUSTOM_BACKGROUND_PRICE = 100;
+export const CUSTOM_BACKGROUND_PRICE = SHOP_ITEM_PRICE;
 export const CUSTOM_MODE_ITEM_ID = "custom-mode";
-export const CUSTOM_MODE_PRICE = 100;
-export const MODEL_MODE_PRICE = 100;
-export const SUBSCRIPTION_MONTHLY_REWARD_CREDITS = 25;
+export const CUSTOM_MODE_PRICE = SHOP_ITEM_PRICE;
+export const MODEL_MODE_PRICE = SHOP_ITEM_PRICE;
+export const SUBSCRIPTION_MONTHLY_REWARD_CREDITS = 65;
 export const SUBSCRIPTION_ANNUAL_REWARD_CREDITS = SUBSCRIPTION_MONTHLY_REWARD_CREDITS * 12;
 // Only purchasable, implemented cosmetics belong in the live catalog.
 export const SHOP_ITEMS: readonly ShopItem[] = [
@@ -45,9 +46,9 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   { id: UNLIMITED_PROJECTS_ITEM_ID, name: "Unlimited projects", category: "Workspace", price: WORKSPACE_UPGRADE_PRICE, preview: "minimal", state: "available" },
 ];
 export const SHOP_REWARDS = [
-  { id: "invite", label: "Invite a friend", credits: 100, enabled: true },
-  { id: "feedback", label: "Share your first feedback", credits: 100, enabled: true },
-  { id: "weekly", label: "Use the app on three separate days in a week", credits: 100, enabled: false },
+  { id: "invite", label: "Invite a friend", credits: 50, enabled: true },
+  { id: "feedback", label: "Share your first feedback", credits: 50, enabled: true },
+  { id: "weekly", label: "Use the app on three separate days in a week", credits: 50, enabled: false },
 ] as const;
 export const INVITE_REWARD_CREDITS = SHOP_REWARDS.find(reward => reward.id === "invite")!.credits;
 export const FEEDBACK_REWARD_CREDITS = SHOP_REWARDS.find(reward => reward.id === "feedback")!.credits;

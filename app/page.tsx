@@ -287,13 +287,15 @@ function ComparisonBreakdown({ comparison }: { comparison: AnswerComparison }) {
               </li>)}</ul>
             </div>}
             <div className={styles.metaGrid}>
-              <div className={styles.metaCard}>
-                <h4>Shared reasoning</h4>
-                {comparison.sharedReasoning.length ? comparison.sharedReasoning.map((point, index) => <div key={index}>
-                  <FormattedMarkdown>{point.point}</FormattedMarkdown>
-                  {point.evidence.map(e => <blockquote key={e.provider}><strong>{e.provider}:</strong> {e.quote}</blockquote>)}
-                </div>) : <p>No shared reasoning identified. This does not imply disagreement.</p>}
-              </div>
+              <details className={`${styles.metaCard} ${styles.providerCard} ${styles.reasoningDisclosure}`}>
+                <summary>Shared reasoning</summary>
+                <div className={styles.providerContent}>
+                  {comparison.sharedReasoning.length ? comparison.sharedReasoning.map((point, index) => <div key={index}>
+                    <FormattedMarkdown>{point.point}</FormattedMarkdown>
+                    {point.evidence.map(e => <blockquote key={e.provider}><strong>{e.provider}:</strong> {e.quote}</blockquote>)}
+                  </div>) : <p>No shared reasoning identified. This does not imply disagreement.</p>}
+                </div>
+              </details>
               <div className={styles.metaCard}>
                 <h4>Conflicting claims</h4>
                 {conflicts.length ? conflicts.map((conflict, index) => <div key={index}>

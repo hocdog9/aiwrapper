@@ -1220,6 +1220,11 @@ select.settingsInput {
   padding: 12px 14px;
 }
 
+.reasoningDisclosure {
+  margin-top: 0;
+  align-self: start;
+}
+
 .providerCard summary {
   cursor: pointer;
   font-weight: 600;
@@ -1233,7 +1238,7 @@ select.settingsInput {
 .composer {
   display: flex;
   gap: 12px;
-  align-items: center;
+  align-items: flex-end;
   padding: 18px 28px 28px;
   border-top: 1px solid #e5e7eb;
   background: rgba(255, 255, 255, 0.9);
@@ -1244,7 +1249,7 @@ select.settingsInput {
   display: flex;
   flex: 1;
   min-width: 0;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
   padding: 4px;
   border: 1px solid #d1d5db;
@@ -1282,6 +1287,7 @@ select.settingsInput {
 .composerInlineActions {
   display: flex;
   align-items: center;
+  align-self: flex-end;
   gap: 8px;
   flex: none;
 }
@@ -1554,6 +1560,7 @@ select.settingsInput {
 .composerActions {
   display: flex;
   align-items: center;
+  align-self: flex-end;
   justify-content: flex-end;
   gap: 10px;
 }

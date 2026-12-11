@@ -34,7 +34,7 @@ set search_path = public
 as $$
 declare
   v_feedback_id uuid;
-  v_reward integer := 100;
+  v_reward integer := 50;
   v_balance integer;
   v_awarded boolean := false;
 begin

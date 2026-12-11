@@ -1,6 +1,12 @@
 "use client";
 
-import { PROVIDER_PRICING_AS_OF, PROVIDER_SUBSCRIPTIONS, PROVIDER_SUBSCRIPTIONS_TOTAL_USD } from "@/lib/subscription-comparison";
+import {
+  PROVIDER_EXCHANGE_RATE_AS_OF,
+  PROVIDER_PRICING_AS_OF,
+  PROVIDER_SUBSCRIPTIONS,
+  PROVIDER_SUBSCRIPTIONS_TOTAL_CAD,
+  USD_TO_CAD_COMPARISON_RATE,
+} from "@/lib/subscription-comparison";
 import styles from "../page.module.css";
 
 type UsagePoint = { date: string; count: number };
@@ -54,13 +60,14 @@ export default function AccountUsage({ periodStart, questionsAsked, history, his
       <div><span>Longest streak</span><strong>{longestStreak ?? "—"}<small> days</small></strong><p>Personal best so far</p></div>
     </div>
     <div className={styles.spendComparison}>
-      <div className={styles.comparisonHeadline}><span>Three separate AI subscriptions</span><strong>US${PROVIDER_SUBSCRIPTIONS_TOTAL_USD.toFixed(2)} / month</strong></div>
+      <div className={styles.comparisonHeadline}><span>Three separate AI subscriptions</span><strong>C${PROVIDER_SUBSCRIPTIONS_TOTAL_CAD.toFixed(2)} / month</strong></div>
       <ul>{PROVIDER_SUBSCRIPTIONS.map(subscription => <li key={subscription.name}>
         <a href={subscription.url} target="_blank" rel="noreferrer">{subscription.name}</a>
-        <span>US${subscription.monthlyUsd.toFixed(2)}</span>
+        <span>C${subscription.monthlyCad.toFixed(2)}</span>
       </li>)}</ul>
       <div className={styles.meruneComparison}><span>Merune Premium monthly</span><strong>C$6.90 / month</strong></div>
-      <p className={styles.settingsNote}>Listed provider prices as of {PROVIDER_PRICING_AS_OF}, before tax. Currencies, regional pricing, features, and usage limits differ; Merune does not replace every provider-specific subscription feature.</p>
+      <p className={styles.settingsNote}>Provider prices are converted from USD at US$1 = C${USD_TO_CAD_COMPARISON_RATE.toFixed(4)}, the Bank of Canada daily rate for {PROVIDER_EXCHANGE_RATE_AS_OF}. Listed prices are as of {PROVIDER_PRICING_AS_OF} and exclude tax. Actual card charges may differ.</p>
+      <p className={styles.settingsNote}>Regional pricing, features, and usage limits differ. Merune does not replace every provider-specific subscription feature.</p>
     </div>
   </section>;
 }

@@ -254,8 +254,8 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         <EarningsSourceChart events={earnings} />
       </div>
       <div className={styles.inviteReward}>
-        <div className={styles.rewardHeading}><strong>Premium subscription</strong><span>+25 credits / month</span></div>
-        <p className={styles.settingsNote}>Monthly Premium earns 25 credits after each successful payment. Annual Premium earns the equivalent 300 credits after its annual payment.</p>
+        <div className={styles.rewardHeading}><strong>Premium subscription</strong><span>+65 credits / month</span></div>
+        <p className={styles.settingsNote}>Monthly Premium earns 65 credits after each successful payment. Annual Premium earns the equivalent 780 credits after its annual payment.</p>
       </div>
       <div className={styles.inviteReward}>
         <div className={styles.rewardHeading}><strong>Invite a friend</strong><span>+{SHOP_REWARDS[0].credits} credits</span></div>

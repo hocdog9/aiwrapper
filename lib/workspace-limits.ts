@@ -5,7 +5,7 @@ export const PREMIUM_PROJECT_LIMIT = 5;
 
 export const UNLIMITED_CHATS_ITEM_ID = "unlimited-chats";
 export const UNLIMITED_PROJECTS_ITEM_ID = "unlimited-projects";
-export const WORKSPACE_UPGRADE_PRICE = 100;
+export const WORKSPACE_UPGRADE_PRICE = 50;
 
 export function hasActivePremium(plan?: string, subscriptionStatus?: string) {
   return plan === "premium" && (subscriptionStatus === "active" || subscriptionStatus === "trialing");

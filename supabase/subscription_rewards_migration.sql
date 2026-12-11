@@ -68,7 +68,7 @@ create table if not exists public.shop_subscription_rewards (
   subscription_id text not null check (char_length(subscription_id) between 1 and 255),
   user_id uuid not null references auth.users(id) on delete cascade,
   billing_interval text not null check (billing_interval in ('month', 'year')),
-  credits_awarded integer not null check (credits_awarded in (25, 300)),
+  credits_awarded integer not null check (credits_awarded in (65, 780)),
   created_at timestamptz not null default now()
 );
 
@@ -78,7 +78,7 @@ grant all on public.shop_subscription_rewards to service_role;
 create index if not exists shop_subscription_rewards_user_created_idx
   on public.shop_subscription_rewards(user_id, created_at desc);
 
--- All currently implemented shop rewards cost 100 credits.
+-- All currently implemented shop rewards cost 50 credits.
 create or replace function public.purchase_shop_item(
   p_user_id uuid,
   p_item_id text,
@@ -91,7 +91,7 @@ as $$
 declare
   v_balance integer;
 begin
-  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode', 'mode-optimist', 'mode-pessimist', 'mode-skeptic', 'mode-pragmatist', 'mode-strategist', 'mode-stakeholder', 'mode-contrarian', 'mode-decision-analyst') or p_price <> 100 then
+  if p_item_id not in ('custom-loader', 'custom-accent', 'custom-text', 'clean-mode', 'custom-background', 'custom-mode', 'mode-optimist', 'mode-pessimist', 'mode-skeptic', 'mode-pragmatist', 'mode-strategist', 'mode-stakeholder', 'mode-contrarian', 'mode-decision-analyst') or p_price <> 50 then
     raise exception 'INVALID_SHOP_ITEM';
   end if;
   if exists(select 1 from public.shop_purchases where user_id = p_user_id and item_id = p_item_id) then
@@ -123,7 +123,7 @@ declare
   v_billing public.user_billing%rowtype;
   v_grant_id uuid;
   v_balance integer;
-  v_expected integer := case when p_interval = 'month' then 25 when p_interval = 'year' then 300 else null end;
+  v_expected integer := case when p_interval = 'month' then 65 when p_interval = 'year' then 780 else null end;
 begin
   if p_invoice_id is null or p_invoice_id = '' or p_subscription_id is null or p_subscription_id = ''
      or v_expected is null or p_credits <> v_expected then
