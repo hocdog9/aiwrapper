@@ -1277,7 +1277,8 @@ select.settingsInput {
   padding: 10px 12px;
   font: inherit;
   resize: none;
-  min-height: 52px;
+  /* Match the one-line action controls so bottom alignment is also centered. */
+  min-height: 44px;
   max-height: 180px;
   line-height: 1.5;
 }
