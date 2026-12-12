@@ -338,8 +338,11 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </div>
       <div className={styles.shopGrid}>{shopSection.items.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
         <div className={`${styles.shopPreview} ${styles[item.preview]}`} aria-hidden="true"><i /><i /><i /></div>
-        <h4>{item.name}</h4><p className={styles.settingsNote}>{item.category}</p>
-        <span className={styles.shopPrice}><CreditIcon />{item.price} credits</span>
+        <h4>{item.name}</h4>
+        <div className={styles.shopMetaRow}>
+          <p className={styles.settingsNote}>{item.category}</p>
+          <span className={styles.shopPrice}><CreditIcon />{item.price} credits</span>
+        </div>
         {item.id === CUSTOM_LOADER_ITEM_ID ? <>
           <p className={styles.settingsNote}>Unlock a personalized loading icon. Upload and activate your PNG from Settings after purchase.</p>
           <button type="button" className={`${styles.profileButton} ${!customLoaderOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customLoaderOwned && (!premium || (wallet?.balance ?? 0) < item.price))}

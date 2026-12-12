@@ -2201,7 +2201,9 @@ button.replyQuote { width: 100%; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .confettiBurst i { animation: none; transform: rotate(var(--confetti-angle)) translateY(-36px); opacity: .9; }
 }
-.shopPrice { display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; margin-bottom: 4px; }
+.shopMetaRow { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; margin-bottom: 4px; }
+.shopMetaRow .settingsNote { min-width: 0; }
+.shopPrice { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; font-size: .8rem; white-space: nowrap; }
 .shopPrice svg { flex-shrink: 0; color: var(--credit-color); }
 .shopPreview { height: 68px; display: flex; gap: 8px; align-items: center; justify-content: center; border-radius: 8px; background: #94a3b812; color: var(--accent-color); overflow: hidden; }
 .lavender i, .mint i { width: 20px; height: 20px; border-radius: 50%; background: #a78bfa; }
