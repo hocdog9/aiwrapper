@@ -3,7 +3,7 @@ import "server-only";
 import OpenAI from "openai";
 import Anthropic from "@anthropic-ai/sdk";
 import type { ContentBlockParam, ImageBlockParam, MessageParam } from "@anthropic-ai/sdk/resources/messages";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import type { ProviderName, TokenUsage } from "./model-pricing";
 
 export type ImageAttachment = { dataUrl: string; mimeType: string; name?: string };
@@ -106,14 +106,36 @@ export function selectRecentModels(entries: ListedModel[], limit = MODEL_MENU_LI
 }
 
 export function safeProviderError(error: unknown): string {
-  const candidate = error as { status?: number; statusCode?: number; name?: string } | null;
+  const candidate = error as { status?: number; statusCode?: number; name?: string; message?: string } | null;
   const status = candidate?.status ?? candidate?.statusCode;
+  if (candidate?.message?.startsWith("Gemini returned no text")) {
+    if (candidate.message.includes("finish_reason=MAX_TOKENS")) return "Gemini used its output allowance before producing an answer. Try again with a lower-thinking model.";
+    if (candidate.message.includes("finish_reason=SAFETY") || !candidate.message.includes("block_reason=none")) return "Gemini did not return an answer because its safety filter stopped the response.";
+    return "Gemini returned an empty response. Try again or choose another model.";
+  }
   if (status === 401 || status === 403) return "The provider rejected this credential. Check or replace the configured key.";
   if (status === 404) return "The selected model is unavailable to this provider account. Choose another model in Settings.";
   if (status === 503) return "This model is busy. Choose another model in Settings or try again later.";
   if (status === 429) return "The provider rate limit or account quota was reached. Try again later or check provider billing.";
   if (candidate?.name === "AbortError" || candidate?.name === "TimeoutError") return "The provider request timed out. Try again.";
   return "The provider could not complete this request. Try again or check the provider status.";
+}
+
+export function geminiThinkingConfig(model: string): { thinkingLevel: ThinkingLevel } | undefined {
+  const major = Number(model.match(/^gemini-(\d+)/i)?.[1]);
+  return major >= 3 ? { thinkingLevel: ThinkingLevel.LOW } : undefined;
+}
+
+export function describeGeminiEmptyResponse(response: {
+  candidates?: Array<{ finishReason?: string }>;
+  promptFeedback?: { blockReason?: string };
+  usageMetadata?: { thoughtsTokenCount?: number; candidatesTokenCount?: number };
+}): Error {
+  const finishReason = response.candidates?.[0]?.finishReason ?? "none";
+  const blockReason = response.promptFeedback?.blockReason ?? "none";
+  const thoughts = response.usageMetadata?.thoughtsTokenCount ?? 0;
+  const candidates = response.usageMetadata?.candidatesTokenCount ?? 0;
+  return new Error(`Gemini returned no text (finish_reason=${finishReason}, block_reason=${blockReason}, thoughts_tokens=${thoughts}, candidate_tokens=${candidates})`);
 }
 
 export function extractClaudeText(content: ReadonlyArray<{ type: string; text?: string }>): string {
@@ -158,10 +180,16 @@ export async function invokeProvider(input: ProviderInvocation): Promise<Provide
     const response = await client.models.generateContent({
       model: input.model,
       contents: [{ role: "user", parts: [{ text: input.prompt }, ...images.map((image) => ({ inlineData: { mimeType: image.mimeType, data: image.dataUrl.split(",")[1] } }))] }],
-      config: { maxOutputTokens: input.maxOutputTokens ?? 1024, temperature: 0.4 },
+      config: {
+        maxOutputTokens: Math.max(input.maxOutputTokens ?? 0, 4096),
+        temperature: 0.4,
+        ...(geminiThinkingConfig(input.model) ? { thinkingConfig: geminiThinkingConfig(input.model) } : {}),
+      },
     });
+    const text = response.text || "";
+    if (!text.trim()) throw describeGeminiEmptyResponse(response);
     return {
-      provider: input.provider, model: input.model, text: response.text || "",
+      provider: input.provider, model: input.model, text,
       usage: { inputTokens: response.usageMetadata?.promptTokenCount ?? null, outputTokens: response.usageMetadata?.candidatesTokenCount ?? null, cachedInputTokens: response.usageMetadata?.cachedContentTokenCount ?? null },
       latencyMs: Date.now() - start, providerRequestId: response.responseId ?? null,
     };

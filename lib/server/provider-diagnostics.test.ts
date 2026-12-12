@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { providerErrorDetails } from "./provider-diagnostics";
-import { describeClaudeEmptyResponse, extractClaudeText } from "./providers";
+import { describeClaudeEmptyResponse, describeGeminiEmptyResponse, extractClaudeText, geminiThinkingConfig, safeProviderError } from "./providers";
 
 test("decodes Gemini errors without exposing API keys", () => {
   const details = providerErrorDetails(new Error(JSON.stringify({ error: { code: 400, message: "Invalid key AIzaExampleSecret at https://example.com?key=another-secret" } })));
@@ -35,4 +35,20 @@ test("Claude text extraction ignores non-text blocks and reports empty stop meta
   );
   assert.equal(error.message,
     "Claude returned no text (stop_reason=end_turn, content_types=thinking,tool_use)");
+});
+
+test("Gemini empty responses retain safe finish diagnostics", () => {
+  const error = describeGeminiEmptyResponse({
+    candidates: [{ finishReason: "MAX_TOKENS" }],
+    usageMetadata: { thoughtsTokenCount: 4096, candidatesTokenCount: 0 },
+  });
+  assert.equal(error.message,
+    "Gemini returned no text (finish_reason=MAX_TOKENS, block_reason=none, thoughts_tokens=4096, candidate_tokens=0)");
+  assert.match(safeProviderError(error), /output allowance/i);
+});
+
+test("newer Gemini models use low thinking while older models keep provider defaults", () => {
+  assert.deepEqual(geminiThinkingConfig("gemini-4-hydrogen"), { thinkingLevel: "LOW" });
+  assert.deepEqual(geminiThinkingConfig("gemini-3.8-flash"), { thinkingLevel: "LOW" });
+  assert.equal(geminiThinkingConfig("gemini-2.5-flash-lite"), undefined);
 });
