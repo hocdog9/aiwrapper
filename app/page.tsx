@@ -1868,7 +1868,20 @@ export default function Home() {
         if (event.key === "Escape") { event.preventDefault(); setChatMenu(null); }
       }}>
         <div ref={chatMenuRef} className={styles.chatMenu} style={{ ...chatMenuPosition, maxHeight: `calc(100dvh - ${chatMenuPosition.top + 12}px)` }} role="dialog" aria-label="Chat actions" onClick={event => event.stopPropagation()}>
-          <div className={styles.historyHeader}><strong>Move chat to</strong><button type="button" className={styles.settingsCloseButton} aria-label="Close chat actions" onClick={() => setChatMenu(null)}>×</button></div>
+          <div className={styles.chatMenuTopRow}>
+            <div className={styles.actionRow}>
+              <button type="button" className={styles.folderAction} disabled={navigationBusy} data-tooltip="Rename chat" aria-label="Rename chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) renameChat(session); }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />
+                </svg>
+              </button>
+              <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} data-tooltip="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) deleteChat(session); }}>
+                <TrashIcon />
+              </button>
+            </div>
+            <button type="button" className={styles.settingsCloseButton} aria-label="Close chat actions" onClick={() => setChatMenu(null)}>×</button>
+          </div>
+          <h2 className={styles.chatMenuTitle}>Move chat to</h2>
           {[{ id: null, name: "Chats" }, ...projects].map(project => <button key={project.id ?? "personal"} type="button" className={styles.folderRow}
             disabled={navigationBusy || !projectReady || (sessions.find(s => s.id === chatMenu)?.project_id ?? null) === project.id}
             onClick={() => moveChat(chatMenu, project.id)}>{folderIcon}<span>{project.name}</span></button>)}
@@ -1876,16 +1889,6 @@ export default function Home() {
             aria-label="Create a new project and move this chat" data-tooltip="New project" onClick={() => void createProject(chatMenu)}>
             {folderIcon}<span aria-hidden="true">+</span>
           </button>
-          <div className={styles.actionRow}>
-      <button type="button" className={styles.folderAction} disabled={navigationBusy} data-tooltip="Rename chat" aria-label="Rename chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) renameChat(session); }}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />
-        </svg>
-      </button>
-      <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} data-tooltip="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) deleteChat(session); }}>
-        <TrashIcon />
-      </button>
-          </div>
         </div>
       </div>}
 

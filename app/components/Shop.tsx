@@ -13,7 +13,10 @@ const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
 };
 
 const SHOP_SECTIONS = [
-  { id: "performance", title: "Performance", description: "Add specialized viewpoints and expand your Premium workspace.", items: SHOP_ITEMS.filter(item => item.category === "Model mode" || item.category === "Workspace") },
+  { id: "performance", title: "Performance", description: "Expand your Premium workspace and add specialized viewpoints.", items: [
+    ...SHOP_ITEMS.filter(item => item.category === "Workspace"),
+    ...SHOP_ITEMS.filter(item => item.category === "Model mode"),
+  ] },
   { id: "cosmetic", title: "Cosmetic", description: "Personalize how Merune looks and feels.", items: SHOP_ITEMS.filter(item => item.category !== "Model mode" && item.category !== "Workspace") },
 ] as const;
 
