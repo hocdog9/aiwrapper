@@ -1349,11 +1349,16 @@ select.settingsInput {
 }
 
 .submitButton {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
   border: none;
   background: #16a34a;
   color: white;
   border-radius: 14px;
-  padding: 13px 20px;
+  padding: 0 20px;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -1564,16 +1569,27 @@ select.settingsInput {
   align-self: flex-end;
   justify-content: flex-end;
   gap: 10px;
+  /* Match the controls inset by the input shell's four-pixel padding. */
+  margin-bottom: 4px;
 }
 
 .modelPicker { position: relative; }
 
 .modelPickerButton {
+  box-sizing: border-box;
+  min-height: 44px;
   cursor: pointer;
   padding: 12px;
   border: 1px solid #94a3b866;
   border-radius: 12px;
   font-size: 0.85rem;
+}
+
+.composerUploadButton {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
 }
 
 .modelPickerButton:focus-visible {

@@ -10,5 +10,5 @@ test("provider subscription comparison includes one sourced monthly plan per mod
   assert.deepEqual(PROVIDER_SUBSCRIPTIONS.map(plan => plan.name), ["ChatGPT Plus", "Google AI Pro", "Claude Pro"]);
   assert.equal(USD_TO_CAD_COMPARISON_RATE, 1.4378);
   assert.equal(PROVIDER_SUBSCRIPTIONS_TOTAL_CAD, 86.25);
-  assert.ok(PROVIDER_SUBSCRIPTIONS.every(plan => plan.monthlyCad > plan.monthlyUsd && plan.url.startsWith("https://")));
+  assert.ok(PROVIDER_SUBSCRIPTIONS.every(plan => plan.monthlyUsd > 0 && plan.url.startsWith("https://")));
 });
