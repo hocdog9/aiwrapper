@@ -411,6 +411,12 @@ function ConsensusDetails({
 
   return (
     <div className={styles.consensusDetailsWrap}>
+      {result.errors.some(item => item.provider !== "Comparison") && (
+        <div className={styles.partialProviderWarning} role="status">
+          Incomplete response. {result.errors.filter(item => item.provider !== "Comparison").map((item) => `${item.provider}: ${item.message}`).join(" ")}
+          <button type="button" className={styles.profileButton} disabled={disabled} onClick={openRerunPicker}>Change models</button>
+        </div>
+      )}
       <p className={styles.comparisonStatus}>{comparisonStatus(result)}</p>
       <div className={styles.answerActions}>
         <button type="button" className={`${styles.consensusSummary} ${styles.compareButton}`}
@@ -2261,12 +2267,6 @@ export default function Home() {
                   </span>)}
                 </div>}
                 {messageDisplay(message).text && <div className={styles.messageContent}><FormattedMarkdown>{messageDisplay(message).text}</FormattedMarkdown></div>}
-                {message.role === "assistant" && message.result?.errors.some(item => item.provider !== "Comparison") ? (
-                  <div className={styles.partialProviderWarning} role="status">
-                    Incomplete response. {message.result.errors.filter(item => item.provider !== "Comparison").map((item) => `${item.provider}: ${item.message}`).join(" ")}
-                    <button type="button" className={styles.profileButton} onClick={() => { setSettingsTab(0); setShowSettings(true); }}>Change models</button>
-                  </div>
-                ) : null}
                 {message.role === "assistant" && message.result && (
                   <ConsensusDetails
                     key={String(settings.consensusDropdownDefaultOpen)}
