@@ -262,7 +262,7 @@ function hydrateSessionResults(session: ChatSession): ChatSession {
   return { ...session, chat: hydrateLatestResult(session.chat, session.result) };
 }
 
-function ComparisonBreakdown({ comparison }: { comparison: AnswerComparison }) {
+function ComparisonBreakdown({ comparison, summary }: { comparison: AnswerComparison; summary?: string }) {
   const conflicts = comparison.conflicts.filter(isValidatedConflict);
   const unverified = comparison.conflicts.filter(c => !isValidatedConflict(c));
   const differences = [...comparison.reasoningDifferences, ...unverified.map(conflictDifference)];
@@ -271,14 +271,12 @@ function ComparisonBreakdown({ comparison }: { comparison: AnswerComparison }) {
       {comparison.questions?.map((question, index) => (
         <section key={index}>
           <h4>{index + 1}. {question.question}</h4>
-          <p className={styles.settingsNote}>{question.summary}</p>
-          <ComparisonBreakdown comparison={question.comparison} />
+          <ComparisonBreakdown comparison={question.comparison} summary={question.summary} />
         </section>
       ))}
     </div>;
   }
   return <>
-            {comparison.issues?.length ? <p className={styles.settingsNote}>Some comparison details could not be verified. The available evidence is shown below.</p> : null}
             {comparison.kind === "multiple_choice" && <div className={styles.metaCard}>
               <h4>Answer choices</h4>
               <ul>{comparison.votes.map(vote => <li key={vote.provider}>
@@ -286,31 +284,39 @@ function ComparisonBreakdown({ comparison }: { comparison: AnswerComparison }) {
                 {vote.quote && <blockquote>{vote.quote}</blockquote>}
               </li>)}</ul>
             </div>}
-            <div className={styles.metaGrid}>
-              <details className={`${styles.metaCard} ${styles.providerCard} ${styles.reasoningDisclosure}`}>
-                <summary>Shared reasoning</summary>
-                <div className={styles.providerContent}>
+            <details className={`${styles.metaCard} ${styles.providerCard} ${styles.reasoningDisclosure}`}>
+              <summary>Reasoning breakdown</summary>
+              <div className={`${styles.providerContent} ${styles.reasoningSections}`}>
+                {comparison.issues?.length ? <p className={styles.settingsNote}>Some comparison details could not be verified. The available evidence is shown below.</p> : null}
+                {summary && <div className={styles.metaCard}>
+                  <h4>Summary</h4>
+                  <p>{summary}</p>
+                </div>}
+                <div className={styles.metaGrid}>
+                  <div className={styles.metaCard}>
+                    <h4>Shared reasoning</h4>
                   {comparison.sharedReasoning.length ? comparison.sharedReasoning.map((point, index) => <div key={index}>
                     <FormattedMarkdown>{point.point}</FormattedMarkdown>
                     {point.evidence.map(e => <blockquote key={e.provider}><strong>{e.provider}:</strong> {e.quote}</blockquote>)}
                   </div>) : <p>No shared reasoning identified. This does not imply disagreement.</p>}
+                  </div>
+                  <div className={styles.metaCard}>
+                    <h4>Conflicting claims</h4>
+                    {conflicts.length ? conflicts.map((conflict, index) => <div key={index}>
+                      <FormattedMarkdown>{conflict.validation!.contradiction}</FormattedMarkdown>
+                      {conflict.positions.map((position, i) => <div key={i}>
+                        <FormattedMarkdown>{position.claim}</FormattedMarkdown>
+                        {position.evidence.map(e => <blockquote key={e.provider}><strong>{e.provider}:</strong> {e.quote}</blockquote>)}
+                      </div>)}
+                    </div>) : <p>{(comparison.issues?.length || unverified.length) ? "The conflict check is incomplete. Do not interpret this as agreement." : "No explicit conflicts identified in the responding models’ answers."}</p>}
+                  </div>
                 </div>
-              </details>
-              <div className={styles.metaCard}>
-                <h4>Conflicting claims</h4>
-                {conflicts.length ? conflicts.map((conflict, index) => <div key={index}>
-                  <FormattedMarkdown>{conflict.validation!.contradiction}</FormattedMarkdown>
-                  {conflict.positions.map((position, i) => <div key={i}>
-                    <FormattedMarkdown>{position.claim}</FormattedMarkdown>
-                    {position.evidence.map(e => <blockquote key={e.provider}><strong>{e.provider}:</strong> {e.quote}</blockquote>)}
-                  </div>)}
-                </div>) : <p>{(comparison.issues?.length || unverified.length) ? "The conflict check is incomplete. Do not interpret this as agreement." : "No explicit conflicts identified in the responding models’ answers."}</p>}
+                {differences.length > 0 && <div className={styles.metaCard}>
+                  <h4>Different explanations, not disagreements</h4>
+                  <ul>{differences.map((item, index) => <li key={index}><FormattedMarkdown>{item}</FormattedMarkdown></li>)}</ul>
+                </div>}
               </div>
-            </div>
-            {differences.length > 0 && <div className={styles.metaCard}>
-              <h4>Different explanations, not disagreements</h4>
-              <ul>{differences.map((item, index) => <li key={index}><FormattedMarkdown>{item}</FormattedMarkdown></li>)}</ul>
-            </div>}
+            </details>
   </>;
 }
 
@@ -516,8 +522,10 @@ export default function Home() {
   const [projectBusy, setProjectBusy] = useState(false);
   const projectFileInputRef = useRef<HTMLInputElement | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const sessionsRef = useRef<ChatSession[]>([]);
   const [activeChatId, setActiveChatIdState] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [processingSessionId, setProcessingSessionId] = useState<string | null>(null);
   const requestQueueActiveRef = useRef(false);
   const [queuedPrompts, setQueuedPrompts] = useState<QueuedPrompt[]>([]);
   const queuedPromptsRef = useRef<QueuedPrompt[]>([]);
@@ -525,6 +533,7 @@ export default function Home() {
   const [generationPhase, setGenerationPhase] = useState<GenerationPhase>("providers");
   const [generationModelCount, setGenerationModelCount] = useState(1);
   const generationController = useRef<AbortController | null>(null);
+  useEffect(() => { sessionsRef.current = sessions; }, [sessions]);
   useEffect(() => () => {
     generationController.current?.abort();
     queueDelayController.current?.abort();
@@ -1250,11 +1259,10 @@ export default function Home() {
     setQueuedPrompts(queuedPromptsRef.current);
   }
 
-  function takeQueuedPrompt(sessionId: string) {
-    const index = queuedPromptsRef.current.findIndex(prompt => prompt.sessionId === sessionId);
-    if (index < 0) return null;
-    const prompt = queuedPromptsRef.current[index];
-    queuedPromptsRef.current = queuedPromptsRef.current.filter((_, promptIndex) => promptIndex !== index);
+  function takeQueuedPrompt() {
+    const prompt = queuedPromptsRef.current[0];
+    if (!prompt) return null;
+    queuedPromptsRef.current = queuedPromptsRef.current.slice(1);
     setQueuedPrompts(queuedPromptsRef.current);
     return prompt;
   }
@@ -1278,17 +1286,24 @@ export default function Home() {
   async function runRequestQueue(initialMessages: ChatTurn[], sessionId: string, requestId: string, requestSettings: AppSettings, retryOf?: string) {
     requestQueueActiveRef.current = true;
     setIsLoading(true);
+    setProcessingSessionId(sessionId);
     try {
+      const messagesBySession = new Map<string, ChatTurn[]>();
       let previousRequestStartedAt = Date.now();
       let messages = await runRequest(initialMessages, sessionId, requestId, requestSettings, retryOf);
-      let queued = takeQueuedPrompt(sessionId);
+      messagesBySession.set(sessionId, messages);
+      let queued = takeQueuedPrompt();
       while (queued) {
         if (!await waitForQueuedRequestSlot(previousRequestStartedAt)) break;
         const prompt = queued;
-        const queuedMessages = [...messages, prompt.userTurn];
+        const baseMessages = messagesBySession.get(prompt.sessionId)
+          ?? sessionsRef.current.find(session => session.id === prompt.sessionId)?.chat
+          ?? [];
+        const queuedMessages = [...baseMessages, prompt.userTurn];
         const queuedRequestId = crypto.randomUUID();
-        setLastRequest({ messages: queuedMessages, userTurn: prompt.userTurn, sessionId, requestId: queuedRequestId });
-        setSessions(current => current.map(session => session.id === sessionId ? {
+        setProcessingSessionId(prompt.sessionId);
+        setLastRequest({ messages: queuedMessages, userTurn: prompt.userTurn, sessionId: prompt.sessionId, requestId: queuedRequestId });
+        setSessions(current => current.map(session => session.id === prompt.sessionId ? {
           ...session,
           chat: queuedMessages,
           result: null,
@@ -1297,12 +1312,14 @@ export default function Home() {
         setError(null);
         setStatusText(`Asking ${getEnabledProviderLabel(prompt.settings)}…`);
         previousRequestStartedAt = Date.now();
-        messages = await runRequest(queuedMessages, sessionId, queuedRequestId, prompt.settings);
-        queued = takeQueuedPrompt(sessionId);
+        messages = await runRequest(queuedMessages, prompt.sessionId, queuedRequestId, prompt.settings);
+        messagesBySession.set(prompt.sessionId, messages);
+        queued = takeQueuedPrompt();
       }
     } finally {
       requestQueueActiveRef.current = false;
       setIsLoading(false);
+      setProcessingSessionId(null);
     }
   }
 
@@ -1713,10 +1730,11 @@ export default function Home() {
     setStatusText("Ready to compare model responses.");
   }
 
-  const navigationBusy = isLoading || isReadingFiles || projectBusy;
+  const navigationBusy = isReadingFiles || projectBusy;
+  const chatMutationBusy = navigationBusy || isLoading;
   const folderIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></svg>;
   function moveChat(chatId: string, projectId: string | null) {
-    if (navigationBusy || !projectReady || !sessions.some(s => s.id === chatId) || (projectId && !projects.some(p => p.id === projectId))) return;
+    if (chatMutationBusy || !projectReady || !sessions.some(s => s.id === chatId) || (projectId && !projects.some(p => p.id === projectId))) return;
     setSessions(current => current.map(session => session.id === chatId ? { ...session, project_id: projectId } : session));
     if (chatId === activeChatId) {
       setSelectedProjectId(projectId);
@@ -1730,7 +1748,7 @@ export default function Home() {
   function folderDropHandlers(projectId: string | null) {
     return {
       onDragOver: (event: React.DragEvent) => {
-        if (!draggedChat || navigationBusy || !projectReady) return;
+        if (!draggedChat || chatMutationBusy || !projectReady) return;
         event.preventDefault(); event.dataTransfer.dropEffect = "move";
         setDropFolder(projectId ?? "personal");
       },
@@ -1748,14 +1766,14 @@ export default function Home() {
   }
   function renderChat(session: ChatSession) {
     return <div key={session.id} className={`${styles.historyItem} ${session.id === activeChatId ? styles.activeHistoryItem : ""}`}
-      draggable={!navigationBusy && projectReady}
+      draggable={!chatMutationBusy && projectReady}
       onDragStart={event => { event.dataTransfer.setData("application/x-consensus-chat", session.id); event.dataTransfer.effectAllowed = "move"; setDraggedChat(session.id); }}
       onDragEnd={() => { setDraggedChat(null); setDropFolder(null); }}
-      onContextMenu={event => { event.preventDefault(); if (!navigationBusy) showChatMenu(session.id, event.clientX, event.clientY); }}>
+      onContextMenu={event => { event.preventDefault(); if (!chatMutationBusy) showChatMenu(session.id, event.clientX, event.clientY); }}>
       <button type="button" className={styles.historySelect} disabled={navigationBusy} title={session.title} onClick={() => {
         setActiveChatId(session.id); setSelectedProjectId(session.project_id ?? null); setError(null); setInput("");
       }}>{session.title}</button>
-      <button type="button" className={styles.folderAction} disabled={navigationBusy} aria-label={`Actions for ${session.title}`} title="Chat actions" onClick={event => showChatMenu(session.id, event.clientX, event.clientY)}>⋯</button>
+      <button type="button" className={styles.folderAction} disabled={chatMutationBusy} aria-label={`Actions for ${session.title}`} title="Chat actions" onClick={event => showChatMenu(session.id, event.clientX, event.clientY)}>⋯</button>
     </div>;
   }
 
@@ -1813,12 +1831,12 @@ export default function Home() {
                 }}>
                 {folderIcon}<span>{project.name}</span><i className={styles.disclosureChevron} aria-hidden="true" />
               </button>
-              <button type="button" className={styles.folderAction} disabled={navigationBusy} title="Rename folder" data-tooltip="Rename project" aria-label={`Rename folder ${project.name}`} onClick={() => void renameProject(project)}>
+              <button type="button" className={styles.folderAction} disabled={chatMutationBusy} title="Rename folder" data-tooltip="Rename project" aria-label={`Rename folder ${project.name}`} onClick={() => void renameProject(project)}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />
                 </svg>
               </button>
-              <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} title="Delete project" data-tooltip="Delete project" aria-label={`Delete project ${project.name}`} onClick={() => void deleteProject(project)}>
+              <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={chatMutationBusy} title="Delete project" data-tooltip="Delete project" aria-label={`Delete project ${project.name}`} onClick={() => void deleteProject(project)}>
                 <TrashIcon />
               </button>
               </div>
@@ -1827,13 +1845,13 @@ export default function Home() {
                 {!sessions.some(session => session.project_id === project.id) && <p className={styles.settingsNote}>Drop a chat here</p>}
                 {activeProject?.id === project.id && <details className={styles.folderTools}>
                   <summary>Project files</summary>
-                  <button type="button" className={`${styles.profileButton} ${styles.projectUploadButton}`} disabled={navigationBusy} onClick={() => projectFileInputRef.current?.click()} aria-label="Upload shared files" title="Upload shared files"><UploadIcon /></button>
+                  <button type="button" className={`${styles.profileButton} ${styles.projectUploadButton}`} disabled={chatMutationBusy} onClick={() => projectFileInputRef.current?.click()} aria-label="Upload shared files" title="Upload shared files"><UploadIcon /></button>
                   <input hidden ref={projectFileInputRef} type="file" accept={FILE_ACCEPT} multiple onChange={event => {
                     void attachFiles(Array.from(event.target.files ?? []), project.id);
                     event.target.value = "";
                   }} />
                   <ul className={styles.projectFiles}>
-                    {project.files.map(file => <li key={file.id}><span>{file.name}</span><button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} title="Remove shared file" aria-label={`Remove shared file ${file.name}`} onClick={() => void removeProjectFile(file.id)}><TrashIcon /></button></li>)}
+                    {project.files.map(file => <li key={file.id}><span>{file.name}</span><button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={chatMutationBusy} title="Remove shared file" aria-label={`Remove shared file ${file.name}`} onClick={() => void removeProjectFile(file.id)}><TrashIcon /></button></li>)}
                   </ul>
                 </details>}
               </div>}
@@ -1870,25 +1888,27 @@ export default function Home() {
         <div ref={chatMenuRef} className={styles.chatMenu} style={{ ...chatMenuPosition, maxHeight: `calc(100dvh - ${chatMenuPosition.top + 12}px)` }} role="dialog" aria-label="Chat actions" onClick={event => event.stopPropagation()}>
           <div className={styles.chatMenuTopRow}>
             <div className={styles.actionRow}>
-              <button type="button" className={styles.folderAction} disabled={navigationBusy} data-tooltip="Rename chat" aria-label="Rename chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) renameChat(session); }}>
+              <button type="button" className={styles.folderAction} disabled={chatMutationBusy} data-tooltip="Rename chat" aria-label="Rename chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) renameChat(session); }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />
                 </svg>
               </button>
-              <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={navigationBusy} data-tooltip="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) deleteChat(session); }}>
+              <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={chatMutationBusy} data-tooltip="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) deleteChat(session); }}>
                 <TrashIcon />
               </button>
             </div>
             <button type="button" className={styles.settingsCloseButton} aria-label="Close chat actions" onClick={() => setChatMenu(null)}>×</button>
           </div>
-          <h2 className={styles.chatMenuTitle}>Move chat to</h2>
+          <div className={styles.chatMenuSectionHeader}>
+            <h2 className={styles.chatMenuTitle}>Move chat to</h2>
+            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={chatMutationBusy || !projectReady}
+              aria-label="Create a new project and move this chat" data-tooltip="New project" onClick={() => void createProject(chatMenu)}>
+              {folderIcon}<span aria-hidden="true">+</span>
+            </button>
+          </div>
           {[{ id: null, name: "Chats" }, ...projects].map(project => <button key={project.id ?? "personal"} type="button" className={styles.folderRow}
-            disabled={navigationBusy || !projectReady || (sessions.find(s => s.id === chatMenu)?.project_id ?? null) === project.id}
+            disabled={chatMutationBusy || !projectReady || (sessions.find(s => s.id === chatMenu)?.project_id ?? null) === project.id}
             onClick={() => moveChat(chatMenu, project.id)}>{folderIcon}<span>{project.name}</span></button>)}
-          <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={navigationBusy || !projectReady}
-            aria-label="Create a new project and move this chat" data-tooltip="New project" onClick={() => void createProject(chatMenu)}>
-            {folderIcon}<span aria-hidden="true">+</span>
-          </button>
         </div>
       </div>}
 
@@ -2313,7 +2333,7 @@ export default function Home() {
             </div>;
           })}
 
-          {isLoading && (
+          {isLoading && processingSessionId === activeChatId && (
             <div className={styles.loadingRow}>
                 <div className={styles.loader} role="status" aria-live="polite" aria-atomic="true">
                   {equippedLoadingItemId === CUSTOM_LOADER_ITEM_ID && customLoaderUrl
