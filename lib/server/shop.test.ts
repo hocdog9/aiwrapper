@@ -22,9 +22,23 @@ test("shop lists all implemented rewards while invite rewards are enabled", () =
   }
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "invite")?.enabled, true);
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "feedback")?.enabled, true);
-  assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.enabled, false);
-  assert.ok(SHOP_REWARDS.every(reward => reward.credits === 50));
+  assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.enabled, true);
+  assert.ok(SHOP_REWARDS.filter(reward => reward.id !== "weekly").every(reward => reward.credits === 50));
+  assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.credits, 10);
   assert.deepEqual(EMPTY_SHOP_WALLET, { balance: 0 });
+});
+
+test("weekly activity rewards are repeatable weekly, server-only, and require three successful UTC days", () => {
+  const migration = readFileSync("supabase/weekly_activity_reward_migration.sql", "utf8");
+  assert.match(migration, /status = 'succeeded'/);
+  assert.match(migration, /select distinct \(created_at at time zone 'UTC'\)::date/);
+  assert.match(migration, /v_days < 3/);
+  assert.match(migration, /unique \(user_id, week_start\)/);
+  assert.match(migration, /where user_id = p_user_id and week_start = v_week_start/);
+  assert.match(migration, /values \('weekly_activity', v_grant_id, p_user_id, p_reward\)/);
+  assert.match(migration, /p_reward <> 10/);
+  assert.match(migration, /revoke all on function public\.claim_weekly_activity_reward\(uuid, integer\)/);
+  assert.match(migration, /grant execute on function public\.claim_weekly_activity_reward\(uuid, integer\) to service_role/);
 });
 
 test("shop balances persist, isolate accounts, reject client writes, and migration is repeatable", async () => {

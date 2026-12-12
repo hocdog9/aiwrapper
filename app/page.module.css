@@ -2228,6 +2228,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shell .historySelect { color: var(--body-text-color, inherit); }
 
 .shell .historySelect:hover { color: var(--body-text-color, inherit); }
+.shell .folderRow > span { color: var(--body-text-color, inherit); }
 .customAccent i:nth-child(2) { opacity: .65; }
 .customAccent i:nth-child(3) { opacity: .35; }
 .soft, .minimal { flex-direction: column; gap: 5px; padding: 12px 22px; }

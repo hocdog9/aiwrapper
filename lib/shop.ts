@@ -48,10 +48,11 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
 export const SHOP_REWARDS = [
   { id: "invite", label: "Invite a friend", credits: 50, enabled: true },
   { id: "feedback", label: "Share your first feedback", credits: 50, enabled: true },
-  { id: "weekly", label: "Use the app on three separate days in a week", credits: 50, enabled: false },
+  { id: "weekly", label: "Use the app on three separate days in a week", credits: 10, enabled: true },
 ] as const;
 export const INVITE_REWARD_CREDITS = SHOP_REWARDS.find(reward => reward.id === "invite")!.credits;
 export const FEEDBACK_REWARD_CREDITS = SHOP_REWARDS.find(reward => reward.id === "feedback")!.credits;
+export const WEEKLY_ACTIVITY_REWARD_CREDITS = SHOP_REWARDS.find(reward => reward.id === "weekly")!.credits;
 export const SHOP_STATE_LABELS: Record<ShopItemState, string> = {
   "coming-soon": "Coming soon", locked: "Premium required", available: "Redeem", owned: "Owned",
 };

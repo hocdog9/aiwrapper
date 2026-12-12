@@ -128,6 +128,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackStatus, setFeedbackStatus] = useState("");
   const [feedbackError, setFeedbackError] = useState("");
+  const [weeklyActivity, setWeeklyActivity] = useState({ status: isGuest ? "account_required" : "in_progress", daysUsed: 0, requiredDays: 3 });
   const purchaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabId = useId();
   useEffect(() => {
@@ -141,7 +142,16 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         if (!Number.isSafeInteger(payload.wallet?.balance) || payload.wallet.balance < 0) throw new Error("Invalid balance");
         const history = Array.isArray(payload.earnings) ? payload.earnings.filter((event: ShopCreditEvent) =>
           ["referral", "weekly_activity", "feedback", "subscription"].includes(event.source) && Number.isSafeInteger(event.amount) && event.amount > 0 && typeof event.createdAt === "string") : [];
-        if (!controller.signal.aborted) { setWallet(payload.wallet); setEarnings(history); }
+        if (!controller.signal.aborted) {
+          setWallet(payload.wallet); setEarnings(history);
+          if (payload.weeklyActivity && Number.isSafeInteger(payload.weeklyActivity.daysUsed)) {
+            setWeeklyActivity({
+              status: typeof payload.weeklyActivity.status === "string" ? payload.weeklyActivity.status : "in_progress",
+              daysUsed: Math.max(0, Math.min(3, payload.weeklyActivity.daysUsed)),
+              requiredDays: 3,
+            });
+          }
+        }
       } catch {
         if (!controller.signal.aborted) setError("Your credit balance is temporarily unavailable. Please reopen Rewards to try again.");
       }
@@ -299,7 +309,11 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
           </form>
         </div>
       </details>
-      <ul>{SHOP_REWARDS.filter(reward => !["invite", "feedback"].includes(reward.id)).map(reward => <li key={reward.id}><span>{reward.label}</span><span className={styles.shopUpcoming}>Upcoming · +{reward.credits}</span></li>)}</ul>
+      <div className={styles.inviteReward}>
+        <div className={styles.rewardHeading}><strong>Use Merune on three separate days in a week</strong><span>{weeklyActivity.status === "earned_this_week" || weeklyActivity.status === "awarded" ? "Earned this week" : `+${SHOP_REWARDS.find(reward => reward.id === "weekly")!.credits} credits`}</span></div>
+        <p className={styles.settingsNote}>Ask at least one successful question on three different days during the same Monday–Sunday week. Earn this reward again each week.</p>
+        <p className={styles.settingsNote}>{isGuest ? "Create an account to track weekly activity." : weeklyActivity.status === "earned_this_week" || weeklyActivity.status === "awarded" ? "3 of 3 days completed this week" : `${weeklyActivity.daysUsed} of ${weeklyActivity.requiredDays} days completed this week`}</p>
+      </div>
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
       <p className={styles.settingsNote}>Redeemed rewards appear in Settings, where you can equip or change them.</p>
