@@ -267,11 +267,11 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         <EarningsSourceChart events={earnings} />
       </div>
       <div className={styles.inviteReward}>
-        <div className={styles.rewardHeading}><strong>Premium subscription</strong><span><CreditIcon />+65 credits / month</span></div>
+        <div className={styles.rewardHeading}><strong>Premium subscription</strong><span>+<CreditIcon />65 credits / month</span></div>
         <p className={styles.settingsNote}>Monthly Premium earns 65 credits after each successful payment. Annual Premium earns the equivalent 780 credits after its annual payment.</p>
       </div>
       <div className={styles.inviteReward}>
-        <div className={styles.rewardHeading}><strong>Invite a friend</strong><span><CreditIcon />+{SHOP_REWARDS[0].credits} credits</span></div>
+        <div className={styles.rewardHeading}><strong>Invite a friend</strong><span>+<CreditIcon />{SHOP_REWARDS[0].credits} credits</span></div>
         <p className={styles.settingsNote}>Earn credits when a friend uses your link to create their Merune account.</p>
         {isGuest ? <button type="button" className={styles.profileButton} onClick={onRequireAccount}>Create an account to invite</button> : invite ? <>
           <div className={styles.inviteLinkRow}>
@@ -288,7 +288,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         {inviteStatus && <p className={styles.settingsNote} role="status">{inviteStatus}</p>}
       </div>
       <details className={`${styles.inviteReward} ${styles.feedbackReward}`}>
-        <summary className={styles.rewardHeading}><strong>Share feedback</strong><span>{earnings.some(event => event.source === "feedback") ? "Reward earned" : <><CreditIcon />+{SHOP_REWARDS.find(reward => reward.id === "feedback")!.credits} credits</>}</span></summary>
+        <summary className={styles.rewardHeading}><strong>Share feedback</strong><span>{earnings.some(event => event.source === "feedback") ? "Reward earned" : <>+<CreditIcon />{SHOP_REWARDS.find(reward => reward.id === "feedback")!.credits} credits</>}</span></summary>
         <div className={styles.feedbackRewardBody}>
           <p className={styles.settingsNote}>Earn credits for your first valid feedback submission. You can continue sending feedback afterward without another reward.</p>
           <form className={styles.feedbackForm} onSubmit={submitFeedback}>
@@ -310,7 +310,7 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
         </div>
       </details>
       <div className={styles.inviteReward}>
-        <div className={styles.rewardHeading}><strong>Use Merune on three separate days in a week</strong><span>{weeklyActivity.status === "earned_this_week" || weeklyActivity.status === "awarded" ? "Earned this week" : <><CreditIcon />+{SHOP_REWARDS.find(reward => reward.id === "weekly")!.credits} credits</>}</span></div>
+        <div className={styles.rewardHeading}><strong>Use Merune on three separate days in a week</strong><span>{weeklyActivity.status === "earned_this_week" || weeklyActivity.status === "awarded" ? "Earned this week" : <>+<CreditIcon />{SHOP_REWARDS.find(reward => reward.id === "weekly")!.credits} credits</>}</span></div>
         <p className={styles.settingsNote}>Ask at least one successful question on three different days during the same Monday–Sunday week. Earn this reward again each week.</p>
         <p className={styles.settingsNote}>{isGuest ? "Create an account to track weekly activity." : weeklyActivity.status === "earned_this_week" || weeklyActivity.status === "awarded" ? "3 of 3 days completed this week" : `${weeklyActivity.daysUsed} of ${weeklyActivity.requiredDays} days completed this week`}</p>
       </div>
