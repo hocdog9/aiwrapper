@@ -1443,6 +1443,12 @@ select.settingsInput {
 
 .loadingCosmeticSetting { display: grid; gap: 8px; padding-top: 8px; }
 .rewardsSettingsHeading { margin: 8px 0 0; padding-top: 14px; border-top: 1px solid #94a3b840; }
+.performanceSettingsGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.expandedPerformanceSetting { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .performanceSettingsGrid { grid-template-columns: 1fr; }
+  .expandedPerformanceSetting { grid-column: auto; }
+}
 .lockedFeature { order: 1; }
 .loadingCosmeticSetting .mutedLabel { margin: 0; }
 .featureLockHeading { display: inline-flex; align-items: center; gap: 7px; width: fit-content; }

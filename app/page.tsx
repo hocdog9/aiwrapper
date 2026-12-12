@@ -2163,10 +2163,11 @@ export default function Home() {
             </>}
           </div>
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Performance upgrades</h3>
+          <div className={styles.performanceSettingsGrid}>
           {[...SHOP_ITEMS.filter(item => item.category === "Model mode" || item.category === "Workspace")]
             .sort((left, right) => Number(ownedCosmetics.includes(right.id)) - Number(ownedCosmetics.includes(left.id)))
             .map(item => item.id === CUSTOM_MODE_ITEM_ID ? (
-              <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? "" : styles.lockedFeature}`}>
+              <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? styles.expandedPerformanceSetting : styles.lockedFeature}`}>
                 <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
                 {ownedCosmetics.includes(item.id) && <>
                   <p className={styles.settingsNote}>Name one response mode and describe its viewpoint. Merune still requires factual, balanced answers.</p>
@@ -2185,7 +2186,10 @@ export default function Home() {
                 <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
               </div>
             ))}
-          <button type="button" className={`${styles.profileButton} ${styles.resetDefaultsButton}`} disabled={cosmeticBusy} onClick={() => void resetDisplayDefaults()}>
+          </div>
+          <button type="button" className={`${styles.profileButton} ${styles.resetDefaultsButton}`} disabled={cosmeticBusy} onClick={() => {
+            if (window.confirm("Reset all appearance settings to their defaults? Your unlocked rewards will remain available.")) void resetDisplayDefaults();
+          }}>
             {cosmeticBusy ? "Resetting…" : "Reset to defaults"}
           </button>
           {cosmeticError && <p className={styles.authError} role="alert">{cosmeticError}</p>}
