@@ -50,6 +50,23 @@ test("open-ended conflicts retain each model's position and supporting excerpt",
   c.conflicts[0].positions.pop();
   assert.throws(() => parse(c, answers));
 });
+test("open-ended answers cannot selectively attribute only some responding providers", () => {
+  const answers = [
+    { provider: "GPT", content: "The likely range is C$60,000–C$65,000." },
+    { provider: "Gemini", content: "The likely range is C$62,000–C$72,000." },
+    { provider: "Claude", content: "The likely range is C$65,000–C$75,000." },
+  ];
+  const comparison: AnswerComparison = { kind: "open_ended", votes: [], sharedReasoning: [], conflicts: [], reasoningDifferences: [] };
+  assert.throws(() => parseComparison(JSON.stringify({
+    answer: "GPT estimates C$60,000–C$65,000 while Claude estimates C$65,000–C$75,000.", comparison,
+  }), answers), /selectively attributes/i);
+  assert.doesNotThrow(() => parseComparison(JSON.stringify({
+    answer: "GPT estimates C$60,000–C$65,000, Gemini C$62,000–C$72,000, and Claude C$65,000–C$75,000.", comparison,
+  }), answers));
+  assert.doesNotThrow(() => parseComparison(JSON.stringify({
+    answer: "The estimates span approximately C$60,000–C$75,000.", comparison,
+  }), answers));
+});
 test("shared reasoning needs two sources; an unmentioned claim is not a conflict", () => {
   const c = fixture();
   c.sharedReasoning = [{ point: "Supply affects prices", evidence: [{ provider: "GPT", quote: sources[0].content }] }];

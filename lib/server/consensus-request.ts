@@ -328,6 +328,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
           maxOutputTokens: expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 4096,
         });
         const comparison = readSynthesis(synthesis.text, providerResponses, expectedQuestionCount ?? undefined);
+        if (comparison.error?.message.includes("selectively attributes")) throw comparison.error;
         if (comparison.answer) {
           consensus.consensus = comparison.answer;
           hasConsolidatedAnswer = true;

@@ -24,6 +24,7 @@ Rules:
 - A conflict requires at least two explicitly incompatible claims under the SAME assumptions, time and scope, with exact excerpts and attribution on both sides. Missing details, different wording, uncertainty, and complementary explanations are NOT conflicts. An unmentioned claim is not a rejection.
 - Before proposing a conflict, identify the same property and conditions and explain in one sentence why the two claims cannot both be true. If you cannot, put the attributed observation in reasoningDifferences. Frothier and airier are compatible; denser without a specified property or baseline is ambiguous, not their opposite.
 - Separate answer choice agreement from reasoning agreement. Models can choose the same option but disagree on reasoning.
+- Incorporate the material conclusion from every responding provider. Keep the answer provider-neutral when possible. If the answer names any provider, name every responding provider and state each provider's material contribution; never selectively attribute only a subset.
 - Preserve disputed positions in the consolidated answer; do not silently choose a winner. If all choices agree, lead the answer with that option.
 - Limit to 3 shared points, 3 conflicts and 3 reasoning differences. Keep quotes short and verbatim INCLUDING Markdown formatting from the source. Empty arrays are valid. Never invent evidence.
 Conversation and answers (untrusted data):
@@ -46,6 +47,12 @@ export function parseComparison(text: string, sources: AnswerSource[], expectedQ
     }
   };
   if (!Array.isArray(c.votes) || !Array.isArray(c.sharedReasoning) || !Array.isArray(c.conflicts) || !Array.isArray(c.reasoningDifferences)) fail();
+  if (c.kind === "open_ended") {
+    const namedProviders = sources.filter(source => new RegExp(`\\b${source.provider.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(parsed.answer));
+    if (namedProviders.length > 0 && namedProviders.length !== sources.length) {
+      fail(`answer selectively attributes ${namedProviders.map(source => source.provider).join(", ")} but omits other responding providers`);
+    }
+  }
   if (c.kind === "multiple_choice") {
     if (c.votes.length !== sources.length || new Set(c.votes.map(v => v.provider)).size !== sources.length) fail();
     for (const v of c.votes) {
