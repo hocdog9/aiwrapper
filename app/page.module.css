@@ -2137,7 +2137,8 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopEarn li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .85rem; }
 .inviteReward { display: grid; gap: 9px; padding: 12px; border: 1px solid #94a3b840; border-radius: 10px; }
 .rewardHeading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.rewardHeading span { color: #4f46e5; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.rewardHeading span { display: inline-flex; align-items: center; gap: 5px; color: #4f46e5; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.rewardHeading span svg { flex-shrink: 0; color: var(--credit-color); }
 .dark .rewardHeading span { color: #c7d2fe; }
 .feedbackReward > summary { cursor: pointer; list-style: none; }
 .feedbackReward > summary::-webkit-details-marker { display: none; }
