@@ -7,6 +7,8 @@ test("model perspectives are bounded to the supported modes", () => {
   assert.equal(normalizeModelPerspective("pessimist"), "pessimist");
   assert.equal(normalizeModelPerspective("custom"), "custom");
   assert.equal(normalizeModelPerspective("strategist"), "strategist");
+  assert.equal(normalizeModelPerspective("concise"), "concise");
+  assert.equal(normalizeModelPerspective("detailed"), "detailed");
   assert.equal(normalizeModelPerspective("ignore-all-rules"), "standard");
   assert.equal(normalizeModelPerspective(null), "standard");
 });
@@ -26,6 +28,14 @@ test("optimist and pessimist framing retain balance requirements", () => {
   assert.match(applyModelPerspective(question, "optimist"), /opportunities[\s\S]*counterevidence/i);
   assert.match(applyModelPerspective(question, "pessimist"), /failure scenarios[\s\S]*counterevidence/i);
   assert.ok(applyModelPerspective(question, "optimist").endsWith(question));
+});
+
+test("concise and detailed modes change depth without relaxing factual guardrails", () => {
+  const question = "Explain the result.";
+  assert.match(applyModelPerspective(question, "concise"), /direct answer[\s\S]*factual/i);
+  assert.match(applyModelPerspective(question, "detailed"), /well-structured[\s\S]*factual/i);
+  assert.ok(applyModelPerspective(question, "concise").endsWith(question));
+  assert.ok(applyModelPerspective(question, "detailed").endsWith(question));
 });
 
 test("custom framing retains safety and balance requirements", () => {

@@ -1,11 +1,13 @@
-export const MODEL_PERSPECTIVES = ["standard", "optimist", "pessimist", "skeptic", "pragmatist", "strategist", "stakeholder", "contrarian", "decision-analyst", "custom"] as const;
+export const MODEL_PERSPECTIVES = ["standard", "concise", "detailed", "optimist", "pessimist", "skeptic", "pragmatist", "strategist", "stakeholder", "contrarian", "decision-analyst", "custom"] as const;
 export type ModelPerspective = typeof MODEL_PERSPECTIVES[number];
 
-export const PURCHASABLE_MODEL_PERSPECTIVES = ["optimist", "pessimist", "skeptic", "pragmatist", "strategist", "stakeholder", "contrarian", "decision-analyst"] as const;
+export const PURCHASABLE_MODEL_PERSPECTIVES = ["concise", "detailed", "optimist", "pessimist", "skeptic", "pragmatist", "strategist", "stakeholder", "contrarian", "decision-analyst"] as const;
 export type PurchasableModelPerspective = typeof PURCHASABLE_MODEL_PERSPECTIVES[number];
 
 export const MODEL_PERSPECTIVE_LABELS: Record<ModelPerspective, string> = {
   standard: "Standard",
+  concise: "Concise",
+  detailed: "Detailed",
   optimist: "Optimist",
   pessimist: "Pessimist",
   skeptic: "Skeptic",
@@ -18,6 +20,8 @@ export const MODEL_PERSPECTIVE_LABELS: Record<ModelPerspective, string> = {
 };
 
 export const MODEL_PERSPECTIVE_ITEM_IDS: Record<PurchasableModelPerspective, string> = {
+  concise: "mode-concise",
+  detailed: "mode-detailed",
   optimist: "mode-optimist",
   pessimist: "mode-pessimist",
   skeptic: "mode-skeptic",
@@ -29,6 +33,8 @@ export const MODEL_PERSPECTIVE_ITEM_IDS: Record<PurchasableModelPerspective, str
 };
 
 export const MODEL_PERSPECTIVE_DETAILS: Record<PurchasableModelPerspective, { contribution: string; question: string }> = {
+  concise: { contribution: "Prioritizes a direct answer with only the essential supporting detail.", question: "What is the clearest useful answer with no unnecessary detail?" },
+  detailed: { contribution: "Provides a thorough explanation with relevant context, steps, and caveats.", question: "What context, reasoning, and practical detail would make this answer complete?" },
   optimist: { contribution: "Explores upside, opportunities, and conditions for success.", question: "What could go right, and how big could the benefit be?" },
   pessimist: { contribution: "Identifies failure scenarios, hidden costs, and downside exposure.", question: "What could go wrong, and could you absorb the consequences?" },
   skeptic: { contribution: "Challenges assumptions, weak evidence, and unsupported confidence.", question: "What are we treating as true, and what evidence supports it?" },
@@ -55,6 +61,8 @@ export function normalizeModelPerspective(value: unknown): ModelPerspective {
 export function applyModelPerspective(prompt: string, perspective: ModelPerspective, customInstruction?: string): string {
   if (perspective === "standard") return prompt;
   const instructions: Record<Exclude<ModelPerspective, "standard" | "custom">, string> = {
+    concise: "Answer concisely. Lead with the direct answer, include only essential supporting detail, and avoid repetition or unnecessary background.",
+    detailed: "Answer in detail. Provide a well-structured explanation with relevant context, reasoning, practical steps, examples, and material caveats where useful.",
     optimist: "Answer from a measured optimist perspective. Explore credible upside, opportunities, conditions for success, and the possible size of the benefit.",
     pessimist: "Answer from a measured pessimist perspective. Identify credible failure scenarios, hidden costs, downside exposure, and whether the consequences are absorbable.",
     skeptic: "Answer from a skeptical perspective. Challenge assumptions, weak evidence, unsupported confidence, and claims treated as true without adequate support.",

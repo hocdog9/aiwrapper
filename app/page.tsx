@@ -30,6 +30,7 @@ import AccountUsage from "./components/AccountUsage";
 import { getWorkspaceLimits } from "@/lib/workspace-limits";
 import { answerVotes } from "@/lib/share-card";
 import { GuestInitializationError, guestFailureCode, guestFailureMessage, type GuestInitializationPhase } from "@/lib/guest-session";
+import { COMPOSER_EXAMPLE_PROMPTS, nextComposerPromptIndex } from "@/lib/composer-prompts";
 
 const THEME_KEY = "consensus-ai-theme";
 const SIDEBAR_COLLAPSED_KEY = "merune-sidebar-collapsed";
@@ -85,6 +86,7 @@ type ChatSession = {
   title: string;
   chat: ChatTurn[];
   result: ResponsePayload | null;
+  updated_at: string;
 };
 
 type ProviderName = "GPT" | "Gemini" | "Claude";
@@ -216,7 +218,16 @@ function createChatSession(): ChatSession {
     title: "New chat",
     chat: [],
     result: null,
+    updated_at: new Date().toISOString(),
   };
+}
+
+function sortChatsByRecentActivity(sessions: ChatSession[]): ChatSession[] {
+  return [...sessions].sort((left, right) => {
+    const leftTime = Date.parse(left.updated_at) || 0;
+    const rightTime = Date.parse(right.updated_at) || 0;
+    return rightTime - leftTime;
+  });
 }
 
 function normalizeSettings(settings: Partial<AppSettings>): AppSettings {
@@ -259,7 +270,11 @@ function perspectiveOptions(customModeName: string, ownedItemIds: string[]) {
 }
 
 function hydrateSessionResults(session: ChatSession): ChatSession {
-  return { ...session, chat: hydrateLatestResult(session.chat, session.result) };
+  return {
+    ...session,
+    chat: hydrateLatestResult(session.chat, session.result),
+    updated_at: session.updated_at || new Date(0).toISOString(),
+  };
 }
 
 function ComparisonBreakdown({ comparison, summary }: { comparison: AnswerComparison; summary?: string }) {
@@ -513,6 +528,7 @@ function ConsensusDetails({
 
 export default function Home() {
   const [input, setInput] = useState("");
+  const [composerPromptIndex, setComposerPromptIndex] = useState(0);
   const [replyTo, setReplyTo] = useState<MessageReply | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectReady, setProjectReady] = useState(false);
@@ -868,6 +884,13 @@ export default function Home() {
     field.style.height = `${Math.min(height, 180)}px`;
     field.style.overflowY = height > 180 ? "auto" : "hidden";
   }, [input]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setComposerPromptIndex(current => nextComposerPromptIndex(current));
+    }, 10_000);
+    return () => window.clearInterval(interval);
+  }, []);
   function setActiveChatId(id: string) {
     // Discard a pending read when switching chats; attachments belong to a draft.
     setActiveChatIdState(id);
@@ -1069,7 +1092,7 @@ export default function Home() {
           ...(projectReady ? { project_id: session.project_id ?? null } : {}),
           chat: session.chat,
           result: session.result,
-          updated_at: new Date().toISOString(),
+          updated_at: session.updated_at,
         }))).then(({ error: saveError }) => {
           if (saveError && /(?:FREE|WORKSPACE)_CHAT_LIMIT/.test(saveError.message)) {
             // Keep the chat in this browser; only cloud persistence is limited.
@@ -1240,7 +1263,7 @@ export default function Home() {
       }];
       setSessions((current) => current.map((session) => {
         if (session.id !== sessionId) return session;
-        return { ...session, chat: completedMessages, result: payload };
+        return { ...session, chat: completedMessages, result: payload, updated_at: new Date().toISOString() };
       }));
       return completedMessages;
     } catch (submitError) {
@@ -1314,6 +1337,7 @@ export default function Home() {
           chat: queuedMessages,
           result: null,
           title: session.title === "New chat" ? prompt.title : session.title,
+          updated_at: new Date().toISOString(),
         } : session));
         setError(null);
         setStatusText(`Asking ${getEnabledProviderLabel(prompt.settings)}…`);
@@ -1423,6 +1447,7 @@ export default function Home() {
           chat: [...session.chat, userTurn],
           result: null,
           title: session.title === "New chat" ? title : session.title,
+          updated_at: new Date().toISOString(),
         }
       : session));
     setInput("");
@@ -1738,6 +1763,7 @@ export default function Home() {
 
   const navigationBusy = isReadingFiles || projectBusy;
   const chatMutationBusy = navigationBusy || isLoading;
+  const sessionsByRecentActivity = sortChatsByRecentActivity(sessions);
   const folderIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></svg>;
   function moveChat(chatId: string, projectId: string | null) {
     if (chatMutationBusy || !projectReady || !sessions.some(s => s.id === chatId) || (projectId && !projects.some(p => p.id === projectId))) return;
@@ -1847,7 +1873,7 @@ export default function Home() {
               </button>
               </div>
               {expanded && <div className={styles.folderContents}>
-                {sessions.filter(session => session.project_id === project.id).map(renderChat)}
+                {sessionsByRecentActivity.filter(session => session.project_id === project.id).map(renderChat)}
                 {!sessions.some(session => session.project_id === project.id) && <p className={styles.settingsNote}>Drop a chat here</p>}
                 {activeProject?.id === project.id && <details className={styles.folderTools}>
                   <summary>Project files</summary>
@@ -1873,7 +1899,7 @@ export default function Home() {
               </svg>
             </button>
           </div>
-          {sessions.filter(session => !session.project_id).map(renderChat)}
+          {sessionsByRecentActivity.filter(session => !session.project_id).map(renderChat)}
         </nav>
         <div className={styles.sidebarFooter}>
           <button type="button" className={styles.sidebarToggle} onClick={() => {
@@ -2012,7 +2038,7 @@ export default function Home() {
             <div className={styles.settingsContent}>
           {userId && <section className={styles.settingsContent} aria-labelledby="model-choices-title">
             <h3 id="model-choices-title" className={styles.settingsSectionLabel}>Models</h3>
-          <p className={styles.settingsNote}>Choose a model and perspective for each provider. Standard stays neutral; Optimist emphasizes credible upside, while Pessimist emphasizes credible downside. All modes must remain factual and balanced. Changes apply to your next message.</p>
+          <p className={styles.settingsNote}>Choose a model and mode for each provider. Standard stays neutral. Premium modes can change answer depth or apply a specialized viewpoint while remaining factual and balanced. Changes apply to your next message.</p>
           {(["GPT", "Gemini", "Claude"] as ProviderName[]).map((provider) => {
             const modelIds = modelCatalog[provider];
             return (
@@ -2427,7 +2453,8 @@ export default function Home() {
             onChange={(event) => setInput(event.target.value)}
             rows={1}
             className={styles.textarea}
-            placeholder="Ask a question or paste a multiple-choice question…"
+            aria-label="Message"
+            placeholder={COMPOSER_EXAMPLE_PROMPTS[composerPromptIndex]}
             onPaste={(event) => {
               const files = Array.from(event.clipboardData.files);
               if (!files.length) return;

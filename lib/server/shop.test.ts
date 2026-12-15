@@ -6,8 +6,8 @@ import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID
 import { MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "../model-perspective";
 
 test("shop lists all implemented rewards while invite rewards are enabled", () => {
-  assert.equal(SHOP_ITEMS.length, 15);
-  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 15);
+  assert.equal(SHOP_ITEMS.length, 17);
+  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 17);
   assert.ok(SHOP_ITEMS.every(item => item.price === 50));
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_LOADER_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");
@@ -26,6 +26,14 @@ test("shop lists all implemented rewards while invite rewards are enabled", () =
   assert.ok(SHOP_REWARDS.filter(reward => reward.id !== "weekly").every(reward => reward.credits === 50));
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.credits, 10);
   assert.deepEqual(EMPTY_SHOP_WALLET, { balance: 0 });
+});
+
+test("Concise and Detailed mode purchases are enabled by the latest migration", () => {
+  const migration = readFileSync("supabase/concise_detailed_modes_migration.sql", "utf8");
+  assert.match(migration, /'mode-concise', 'mode-detailed'/);
+  assert.match(migration, /create or replace function public\.purchase_shop_item/);
+  assert.match(migration, /p_price <> 50/);
+  assert.match(migration, /grant execute on function public\.purchase_shop_item\(uuid, text, integer\) to service_role/);
 });
 
 test("weekly activity rewards are repeatable weekly, server-only, and require three successful UTC days", () => {
