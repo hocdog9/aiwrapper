@@ -2,7 +2,7 @@
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { MODEL_PERSPECTIVE_DETAILS, MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "@/lib/model-perspective";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, SHOP_STATE_LABELS, type ShopCreditEvent, type ShopItem, type ShopWallet } from "@/lib/shop";
+import { CUSTOM_MODE_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, type ShopCreditEvent, type ShopItem, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
 
 const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
@@ -12,13 +12,10 @@ const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
   subscription: "Premium subscription",
 };
 
-const SHOP_SECTIONS = [
-  { id: "performance", title: "Performance", description: "Expand your Premium workspace and add specialized viewpoints.", items: [
-    ...SHOP_ITEMS.filter(item => item.category === "Workspace"),
-    ...SHOP_ITEMS.filter(item => item.category === "Model mode"),
-  ] },
-  { id: "cosmetic", title: "Cosmetic", description: "Personalize how Merune looks and feels.", items: SHOP_ITEMS.filter(item => item.category !== "Model mode" && item.category !== "Workspace") },
-] as const;
+const PERFORMANCE_SHOP_ITEMS = [
+  ...SHOP_ITEMS.filter(item => item.category === "Workspace"),
+  ...SHOP_ITEMS.filter(item => item.category === "Model mode"),
+];
 
 function CreditIcon({ size = 16 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
@@ -105,8 +102,8 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, customLoaderOwned, customAccentOwned, customTextOwned, customBackgroundOwned, customModeOwned, ownedItemIds, request, onRequireAccount, onPurchased }: {
-  userId: string | null; premium: boolean; isGuest: boolean; customLoaderOwned: boolean; customAccentOwned: boolean; customTextOwned: boolean; customBackgroundOwned: boolean; customModeOwned: boolean;
+export default function Shop({ userId, premium, isGuest, customModeOwned, ownedItemIds, request, onRequireAccount, onPurchased }: {
+  userId: string | null; premium: boolean; isGuest: boolean; customModeOwned: boolean;
   ownedItemIds: string[];
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
@@ -116,7 +113,6 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
   const [earnings, setEarnings] = useState<ShopCreditEvent[]>([]);
   const [error, setError] = useState("");
   const [section, setSection] = useState<"earn" | "shop">("shop");
-  const [shopCategory, setShopCategory] = useState<"cosmetic" | "performance">("cosmetic");
   const [invite, setInvite] = useState<{ code: string; rewardCredits: number; invitedCount: number; creditsEarned: number } | null>(null);
   const [inviteStatus, setInviteStatus] = useState("");
   const [purchaseStatus, setPurchaseStatus] = useState("");
@@ -316,58 +312,15 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
       </div>
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
-      <p className={styles.settingsNote}>Redeemed rewards appear in Settings, where you can equip or change them.</p>
-      <div className={styles.rewardsTabs} role="tablist" aria-label="Shop categories">
-        {SHOP_SECTIONS.map((shopSection, index) => <button key={shopSection.id} type="button" role="tab"
-          id={`${tabId}-${shopSection.id}-tab`} aria-controls={`${tabId}-${shopSection.id}-panel`} aria-selected={shopCategory === shopSection.id}
-          tabIndex={shopCategory === shopSection.id ? 0 : -1} onClick={() => setShopCategory(shopSection.id)}
-          onKeyDown={event => {
-            const next = event.key === "ArrowLeft" ? (index - 1 + SHOP_SECTIONS.length) % SHOP_SECTIONS.length
-              : event.key === "ArrowRight" ? (index + 1) % SHOP_SECTIONS.length
-                : event.key === "Home" ? 0 : event.key === "End" ? SHOP_SECTIONS.length - 1 : null;
-            if (next === null) return;
-            event.preventDefault(); setShopCategory(SHOP_SECTIONS[next].id);
-            document.getElementById(`${tabId}-${SHOP_SECTIONS[next].id}-tab`)?.focus();
-          }}>{shopSection.title}</button>)}
-      </div>
-      {SHOP_SECTIONS.filter(shopSection => shopSection.id === shopCategory).map(shopSection => <section key={shopSection.id}
-        id={`${tabId}-${shopSection.id}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${shopSection.id}-tab`} className={styles.shopSection}>
-        <div className={styles.shopSectionHeader}>
-          <h3 id={`${tabId}-${shopSection.id}-title`}>{shopSection.title}</h3>
-          <p className={styles.settingsNote}>{shopSection.description}</p>
-        </div>
-      <div className={styles.shopGrid}>{shopSection.items.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
+      <p className={styles.settingsNote}>Performance upgrades expand your Premium workspace and add specialized model viewpoints.</p>
+      <div className={styles.shopGrid}>{PERFORMANCE_SHOP_ITEMS.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
         <div className={`${styles.shopPreview} ${styles[item.preview]}`} aria-hidden="true"><i /><i /><i /></div>
         <h4>{item.name}</h4>
         <div className={styles.shopMetaRow}>
           <p className={styles.settingsNote}>{item.category}</p>
           <span className={styles.shopPrice}><CreditIcon />{item.price} credits</span>
         </div>
-        {item.id === CUSTOM_LOADER_ITEM_ID ? <>
-          <p className={styles.settingsNote}>Unlock a personalized loading icon. Upload and activate your PNG from Settings after purchase.</p>
-          <button type="button" className={`${styles.profileButton} ${!customLoaderOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customLoaderOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customLoaderOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customLoaderOwned ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
-          </button>
-        </> : item.id === CUSTOM_ACCENT_ITEM_ID ? <>
-          <p className={styles.settingsNote}>Unlock any accent color. Choose, edit, or switch it off from Settings after purchase.</p>
-          <button type="button" className={`${styles.profileButton} ${!customAccentOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customAccentOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customAccentOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customAccentOwned ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
-          </button>
-        </> : item.id === CUSTOM_TEXT_ITEM_ID ? <>
-          <p className={styles.settingsNote}>Unlock a custom color for message and answer body text. Headers stay unchanged.</p>
-          <button type="button" className={`${styles.profileButton} ${!customTextOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customTextOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customTextOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customTextOwned ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
-          </button>
-        </> : item.id === CUSTOM_BACKGROUND_ITEM_ID ? <>
-          <p className={styles.settingsNote}>Personalize the chat background with a solid color, PNG, JPG, or animated GIF.</p>
-          <button type="button" className={`${styles.profileButton} ${!customBackgroundOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customBackgroundOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
-            onClick={() => isGuest ? onRequireAccount() : customBackgroundOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customBackgroundOwned ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
-          </button>
-        </> : item.id === CUSTOM_MODE_ITEM_ID ? <>
+        {item.id === CUSTOM_MODE_ITEM_ID ? <>
           <p className={styles.settingsNote}>Create one named response mode and add it to each provider’s mode list.</p>
           <button type="button" className={`${styles.profileButton} ${!customModeOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customModeOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
             onClick={() => isGuest ? onRequireAccount() : customModeOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
@@ -383,9 +336,8 @@ export default function Shop({ userId, premium, isGuest, customLoaderOwned, cust
               onClick={() => isGuest ? onRequireAccount() : ownedItemIds.includes(item.id) ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
               {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : ownedItemIds.includes(item.id) ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
             </button>
-          </> : <button type="button" className={styles.profileButton} disabled>{SHOP_STATE_LABELS[item.state]}</button>}
+          </> : null}
       </article>)}</div>
-      </section>)}
       {purchaseStatus && <p className={styles.authError} role="alert">{purchaseStatus}</p>}
     </section>
   </section>;

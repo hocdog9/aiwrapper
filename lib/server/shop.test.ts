@@ -2,18 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET, UNLIMITED_CHATS_ITEM_ID, UNLIMITED_PROJECTS_ITEM_ID } from "../shop";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET, STANDARD_COSMETIC_ITEM_IDS, UNLIMITED_CHATS_ITEM_ID, UNLIMITED_PROJECTS_ITEM_ID } from "../shop";
 import { MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "../model-perspective";
 
-test("shop lists all implemented rewards while invite rewards are enabled", () => {
-  assert.equal(SHOP_ITEMS.length, 17);
-  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, 17);
+test("shop lists performance upgrades while visual customization is standard", () => {
+  assert.equal(SHOP_ITEMS.length, PURCHASABLE_MODEL_PERSPECTIVES.length + 3);
+  assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, SHOP_ITEMS.length);
   assert.ok(SHOP_ITEMS.every(item => item.price === 50));
-  assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_LOADER_ITEM_ID)?.state, "available");
-  assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_ACCENT_ITEM_ID)?.state, "available");
-  assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_TEXT_ITEM_ID)?.state, "available");
+  assert.deepEqual(STANDARD_COSMETIC_ITEM_IDS, [CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID]);
+  for (const cosmeticId of STANDARD_COSMETIC_ITEM_IDS) assert.equal(SHOP_ITEMS.some(item => item.id === cosmeticId), false);
   assert.equal(SHOP_ITEMS.some(item => item.id === "clean-mode"), false);
-  assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_BACKGROUND_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_MODE_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === UNLIMITED_CHATS_ITEM_ID)?.category, "Workspace");
   assert.equal(SHOP_ITEMS.find(item => item.id === UNLIMITED_PROJECTS_ITEM_ID)?.category, "Workspace");
@@ -26,6 +24,21 @@ test("shop lists all implemented rewards while invite rewards are enabled", () =
   assert.ok(SHOP_REWARDS.filter(reward => reward.id !== "weekly").every(reward => reward.credits === 50));
   assert.equal(SHOP_REWARDS.find(reward => reward.id === "weekly")?.credits, 10);
   assert.deepEqual(EMPTY_SHOP_WALLET, { balance: 0 });
+});
+
+test("standard visual customization does not require a shop purchase", () => {
+  for (const route of [
+    "app/api/shop/cosmetics/route.ts",
+    "app/api/shop/cosmetics/accent/route.ts",
+    "app/api/shop/cosmetics/text/route.ts",
+    "app/api/shop/cosmetics/background/route.ts",
+  ]) {
+    const source = readFileSync(route, "utf8");
+    assert.doesNotMatch(source, /Purchase .*Rewards first/);
+    assert.doesNotMatch(source, /Create an account before .*cosmetic/);
+  }
+  const purchaseRoute = readFileSync("app/api/shop/purchases/route.ts", "utf8");
+  for (const itemId of STANDARD_COSMETIC_ITEM_IDS) assert.doesNotMatch(purchaseRoute, new RegExp(itemId));
 });
 
 test("Concise and Detailed mode purchases are enabled by the latest migration", () => {

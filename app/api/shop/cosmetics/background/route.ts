@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CUSTOM_BACKGROUND_ITEM_ID } from "@/lib/shop";
 import { authenticateRequest } from "@/lib/server/auth";
 import { validateCustomBackground } from "@/lib/server/custom-background";
 
@@ -9,12 +8,7 @@ const unavailable = () => NextResponse.json({ error: "Background settings are te
 export async function POST(request: NextRequest) {
   const context = await authenticateRequest(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
-  if (context.user.is_anonymous) return NextResponse.json({ error: "Create an account before configuring cosmetics." }, { status: 403 });
   if (!context.adminClient) return unavailable();
-  const purchase = await context.adminClient.from("shop_purchases").select("item_id")
-    .eq("user_id", context.user.id).eq("item_id", CUSTOM_BACKGROUND_ITEM_ID).maybeSingle();
-  if (purchase.error) return unavailable();
-  if (!purchase.data) return NextResponse.json({ error: "Purchase Custom background from Rewards first." }, { status: 403 });
 
   let background: { kind: "color" | "image"; value: string; mimeType: string | null };
   if (request.headers.get("content-type")?.includes("multipart/form-data")) {
@@ -47,7 +41,6 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   const context = await authenticateRequest(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
-  if (context.user.is_anonymous) return NextResponse.json({ error: "Create an account before configuring cosmetics." }, { status: 403 });
   if (!context.adminClient) return unavailable();
   const body = await request.json().catch(() => ({}));
   if (typeof body.enabled !== "boolean") return NextResponse.json({ error: "Choose Standard or Custom background." }, { status: 400 });

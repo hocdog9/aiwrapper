@@ -20,7 +20,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
+import { CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -803,11 +803,11 @@ export default function Home() {
     setCosmeticBusy(true); setCosmeticError("");
     try {
       const updates: Promise<Response>[] = [];
-      if (ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics", { method: "PUT", body: JSON.stringify({ loadingItemId: null }) }));
-      if (ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/accent", { method: "PUT", body: JSON.stringify({ color: null }) }));
-      if (ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/text", { method: "PUT", body: JSON.stringify({ color: null }) }));
+      updates.push(authenticatedFetch("/api/shop/cosmetics", { method: "PUT", body: JSON.stringify({ loadingItemId: null }) }));
+      updates.push(authenticatedFetch("/api/shop/cosmetics/accent", { method: "PUT", body: JSON.stringify({ color: null }) }));
+      updates.push(authenticatedFetch("/api/shop/cosmetics/text", { method: "PUT", body: JSON.stringify({ color: null }) }));
       updates.push(authenticatedFetch("/api/shop/cosmetics/clean", { method: "PUT", body: JSON.stringify({ enabled: true }) }));
-      if (ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)) updates.push(authenticatedFetch("/api/shop/cosmetics/background", { method: "PUT", body: JSON.stringify({ enabled: false }) }));
+      updates.push(authenticatedFetch("/api/shop/cosmetics/background", { method: "PUT", body: JSON.stringify({ enabled: false }) }));
       const responses = await Promise.all(updates);
       if (responses.some(response => !response.ok)) throw new Error("Could not reset every display preference.");
       setEquippedLoadingItemId(null);
@@ -1951,7 +1951,7 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customLoaderOwned={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} customAccentOwned={ownedCosmetics.includes("custom-accent")} customTextOwned={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} customBackgroundOwned={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId, _balance, openSettings) => {
                   setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]);
@@ -2113,10 +2113,9 @@ export default function Home() {
                 aria-pressed={cleanMode} onClick={() => void equipCleanMode(true)}>Clean</button>
             </div>
           </div>
-          <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Cosmetic upgrades</h3>
-          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID) ? "" : styles.lockedFeature}`}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom background <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID)} /></p>
-            {ownedCosmetics.includes(CUSTOM_BACKGROUND_ITEM_ID) && <>
+          <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Customization</h3>
+          <div className={styles.loadingCosmeticSetting}>
+            <p className={styles.mutedLabel}>Custom background</p>
               <p className={styles.settingsNote}>Use a solid color, PNG, JPG, or animated GIF behind your chats.</p>
               <div className={styles.colorPreferenceRow} role="group" aria-label="Custom background">
                 <button type="button" className={`${styles.profileButton} ${!backgroundEnabled ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
@@ -2137,11 +2136,9 @@ export default function Home() {
                 }} />
                 <p className={styles.settingsNote}>Images can be up to 4096 × 4096 pixels and 2 MB. Uploading or saving replaces your previous custom background.</p>
               </div>
-            </>}
           </div>
-          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) ? "" : styles.lockedFeature}`}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom loading icon <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID)} /></p>
-            {ownedCosmetics.includes(CUSTOM_LOADER_ITEM_ID) && <>
+          <div className={styles.loadingCosmeticSetting}>
+            <p className={styles.mutedLabel}>Custom loading icon</p>
               <p className={styles.settingsNote}>{customLoaderUrl ? "Select Custom PNG to use it while answers generate, or replace it below." : "Upload a square PNG to activate your custom loading icon."}</p>
               {!customLoaderUrl && <button type="button" className={styles.profileButton} disabled={cosmeticBusy} onClick={() => cosmeticFileInputRef.current?.click()} aria-label="Upload custom loading icon">Upload PNG</button>}
               {customLoaderUrl && <>
@@ -2160,11 +2157,9 @@ export default function Home() {
                 event.target.value = "";
               }} />
               <p className={styles.settingsNote}>Use a square PNG up to 512 × 512 pixels and 500 KB. Transparent backgrounds work best.</p>
-            </>}
           </div>
-          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID) ? "" : styles.lockedFeature}`}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom accent color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID)} /></p>
-            {ownedCosmetics.includes(CUSTOM_ACCENT_ITEM_ID) && <>
+          <div className={styles.loadingCosmeticSetting}>
+            <p className={styles.mutedLabel}>Custom accent color</p>
               <p className={styles.settingsNote}>{equippedAccentColor === null ? customAccentColor ? "Standard accent is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom accent color." : "Custom accent is active. Edit and save it below, or return to Standard."}</p>
               <div className={styles.colorPreferenceRow} role="group" aria-label="Accent color">
                 <button type="button" className={`${styles.profileButton} ${equippedAccentColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
@@ -2176,11 +2171,9 @@ export default function Home() {
                   <span style={{ backgroundColor: accentDraft }} aria-hidden="true" />
                 </button>
               </div>
-            </>}
           </div>
-          <div className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) ? "" : styles.lockedFeature}`}>
-            <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>Custom text color <FeatureLockIcon unlocked={ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID)} /></p>
-            {ownedCosmetics.includes(CUSTOM_TEXT_ITEM_ID) && <>
+          <div className={styles.loadingCosmeticSetting}>
+            <p className={styles.mutedLabel}>Custom text color</p>
               <p className={styles.settingsNote}>{equippedBodyTextColor === null ? customTextColor ? "Standard body text is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom body-text color." : "Custom body text is active. Edit and save it below, or return to Standard."}</p>
               <div className={styles.colorPreferenceRow} role="group" aria-label="Body text color">
                 <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
@@ -2192,7 +2185,6 @@ export default function Home() {
                   <span style={{ backgroundColor: textColorDraft }} aria-hidden="true" />
                 </button>
               </div>
-            </>}
           </div>
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Performance upgrades</h3>
           <div className={styles.performanceSettingsGrid}>

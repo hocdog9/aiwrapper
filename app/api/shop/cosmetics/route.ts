@@ -39,13 +39,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const context = await authenticateRequest(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
-  if (context.user.is_anonymous) return NextResponse.json({ error: "Create an account before redeeming cosmetics." }, { status: 403 });
   if (!context.adminClient) return unavailable();
-
-  const purchase = await context.adminClient.from("shop_purchases").select("item_id")
-    .eq("user_id", context.user.id).eq("item_id", CUSTOM_LOADER_ITEM_ID).maybeSingle();
-  if (purchase.error) return unavailable();
-  if (!purchase.data) return NextResponse.json({ error: "Purchase this loading icon from Rewards first." }, { status: 403 });
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
