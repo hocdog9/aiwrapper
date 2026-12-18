@@ -432,8 +432,9 @@ function ConsensusDetails({
           <button type="button" className={styles.profileButton} disabled={disabled} onClick={openRerunPicker}>Change models</button>
         </div>
       )}
-      <p className={styles.comparisonStatus}>{comparisonStatus(result)}</p>
-      <div className={styles.answerActions}>
+      <div className={styles.answerStatusRow}>
+        <p className={styles.comparisonStatus}>{comparisonStatus(result)}</p>
+        <div className={styles.answerActions}>
         <button type="button" className={`${styles.consensusSummary} ${styles.compareButton}`}
           aria-expanded={open} aria-controls={panelId} aria-label="Compare models" title="Compare models" data-tooltip="Compare models" onClick={() => setOpen(value => !value)}>
           <span className={styles.actionLabel}>Compare models</span>
@@ -485,6 +486,7 @@ function ConsensusDetails({
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>
           <span className={styles.actionLabel}>Share</span>
         </button>
+      </div>
       </div>
       {shareOpen && <div className={styles.shareDialog} role="dialog" aria-label="Preview public answer card">
         <div className={styles.historyHeader}><strong>Public answer preview</strong><button type="button" className={styles.settingsCloseButton} aria-label="Close share preview" onClick={() => setShareOpen(false)}>×</button></div>

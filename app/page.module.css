@@ -1853,6 +1853,17 @@ button.replyQuote { width: 100%; cursor: pointer; }
   gap: 8px 12px;
 }
 
+.answerStatusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+}
+
+.answerStatusRow .comparisonStatus { flex: 1 1 300px; }
+.answerStatusRow .answerActions { flex: 0 0 auto; }
+
 .answerActions .regenerateButton,
 .answerActions .replyAction {
   margin-top: 0;
