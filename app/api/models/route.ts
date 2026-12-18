@@ -8,10 +8,12 @@ export async function POST(request: NextRequest) {
   const context = await authenticateRequest(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   try {
+    const body = await request.json().catch(() => ({})) as { refresh?: unknown };
+    const forceRefresh = body.refresh === true;
     const mode = await getBillingMode(context);
-    const models = await getModelAllowlist(context, mode);
+    const models = await getModelAllowlist(context, mode, forceRefresh);
     const { data: billing } = await context.userClient.from("user_billing").select("plan_id").eq("user_id", context.user.id).maybeSingle();
-    return NextResponse.json({ defaults: defaultModelChoices(models ?? {}), useEconomyDefaults: billing?.plan_id === "free", models, loaded: { GPT: true, Gemini: true, Claude: true }, errors: {} });
+    return NextResponse.json({ defaults: defaultModelChoices(models ?? {}), useEconomyDefaults: billing?.plan_id === "free", models, loaded: { GPT: true, Gemini: true, Claude: true }, errors: {}, refreshedAt: new Date().toISOString() });
   } catch {
     return NextResponse.json({ error: "Models are temporarily unavailable. Please try again shortly." }, { status: 503 });
   }

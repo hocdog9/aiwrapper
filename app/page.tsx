@@ -1144,7 +1144,9 @@ export default function Home() {
         const response = await authenticatedFetch("/api/models", {
           method: "POST",
           signal: controller.signal,
-          body: JSON.stringify({}),
+          // Opening a model picker requests the provider's latest account-scoped
+          // catalog instead of waiting for the normal one-hour server cache.
+          body: JSON.stringify({ refresh: modelRefresh > 0 }),
         });
         const payload = await response.json() as {
           models?: ModelCatalog;

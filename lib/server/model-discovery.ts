@@ -7,10 +7,10 @@ import type { ProviderName } from "./model-pricing";
 export function createModelDiscovery(list = listTextModels, now = Date.now) {
   const cache = new Map<string, { models: string[]; expires: number }>();
   const pending = new Map<string, Promise<string[]>>();
-  return async (provider: ProviderName, key: string): Promise<string[]> => {
+  return async (provider: ProviderName, key: string, forceRefresh = false): Promise<string[]> => {
     const id = `${provider}:${createHash("sha256").update(key).digest("hex")}`;
     const previous = cache.get(id);
-    if (previous && previous.expires > now()) return previous.models;
+    if (!forceRefresh && previous && previous.expires > now()) return previous.models;
     const running = pending.get(id);
     if (running) return running;
     const request = (async () => {

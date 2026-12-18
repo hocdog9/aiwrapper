@@ -44,6 +44,7 @@ export function resolveModelChoices(configured: unknown): Record<ProviderName, s
 export async function getModelAllowlist(
   context: AuthenticatedContext,
   billingMode: BillingMode,
+  forceRefresh = false,
 ): Promise<ProviderModelAllowlist | null> {
   void billingMode;
   const { data: billing, error: billingError } = await context.userClient
@@ -60,7 +61,7 @@ export async function getModelAllowlist(
     if (configured?.[provider]?.length || process.env[MODEL_LIST_ENV[provider]]?.trim()) return [provider, fallback[provider]];
     try {
       const { apiKey } = await resolveProviderCredential(context, provider, billingMode);
-      return [provider, await discoverModels(provider, apiKey)];
+      return [provider, await discoverModels(provider, apiKey, forceRefresh)];
     } catch { return [provider, fallback[provider]]; }
   }));
   return Object.fromEntries(entries);
