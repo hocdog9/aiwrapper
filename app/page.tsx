@@ -2500,8 +2500,8 @@ export default function Home() {
                 <div className={styles.modelPickerRow}>
                 <label className={styles.providerCheck}>
                   <input type="checkbox" checked={settings[provider].enabled}
-                    disabled={isLoading || (settings[provider].enabled &&
-                      (["GPT", "Gemini", "Claude"] as ProviderName[]).filter(p => settings[p].enabled).length === 1)}
+                    disabled={settings[provider].enabled &&
+                      ((["GPT", "Gemini", "Claude"] as ProviderName[]).filter(p => settings[p].enabled).length === 1)}
                     onChange={event => setSettings(current => ({
                       ...current, [provider]: { ...current[provider], enabled: event.target.checked },
                     }))} />
@@ -2509,14 +2509,14 @@ export default function Home() {
                 </label>
                 <span className={styles.selectWrap}>
                 <select className={styles.settingsInput} aria-label={`${provider} model for your next message`}
-                  value={settings[provider].model} disabled={isLoading}
+                  value={settings[provider].model}
                   onChange={event => void changeModel(provider, event.target.value)}>
                   {modelCatalog[provider].map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
                 </select>
                 </span>
                 <span className={styles.selectWrap}>
                 <select className={styles.settingsInput} aria-label={`${provider} perspective for your next message`}
-                  value={settings[provider].perspective} disabled={isLoading || !settings[provider].enabled}
+                  value={settings[provider].perspective} disabled={!settings[provider].enabled}
                   onChange={event => setSettings(current => ({
                     ...current,
                     [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) },
