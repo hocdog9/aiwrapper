@@ -1118,7 +1118,10 @@ export default function Home() {
   }, [isDark]);
 
   useEffect(() => {
-    const collapsed = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
+    const storedSidebarState = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+    const collapsed = storedSidebarState === null
+      ? window.matchMedia("(max-width: 840px)").matches
+      : storedSidebarState === "true";
     const frame = window.requestAnimationFrame(() => setSidebarCollapsed(collapsed));
     return () => window.cancelAnimationFrame(frame);
   }, []);
@@ -1620,6 +1623,7 @@ export default function Home() {
     setInput("");
     setError(null);
     setStatusText("Ready to compare model responses.");
+    if (window.matchMedia("(max-width: 840px)").matches) setSidebarVisibility(true);
   }
 
   function renameChat(session: ChatSession) {
@@ -1808,6 +1812,7 @@ export default function Home() {
       onContextMenu={event => { event.preventDefault(); if (!chatMutationBusy) showChatMenu(session.id, event.clientX, event.clientY); }}>
       <button type="button" className={styles.historySelect} disabled={navigationBusy} title={session.title} onClick={() => {
         setActiveChatId(session.id); setSelectedProjectId(session.project_id ?? null); setError(null); setInput("");
+        if (window.matchMedia("(max-width: 840px)").matches) setSidebarVisibility(true);
       }}>{session.title}</button>
       <button type="button" className={styles.folderAction} disabled={chatMutationBusy} aria-label={`Actions for ${session.title}`} title="Chat actions" onClick={event => showChatMenu(session.id, event.clientX, event.clientY)}>⋯</button>
     </div>;
@@ -1917,6 +1922,7 @@ export default function Home() {
         </div>
         </>}
       </aside>
+      {!sidebarCollapsed && <button type="button" className={styles.mobileSidebarBackdrop} aria-label="Close navigation" onClick={() => setSidebarVisibility(true)} />}
 
       {chatMenu && <div className={styles.chatMenuBackdrop} onClick={() => setChatMenu(null)} onKeyDown={event => {
         if (event.key === "Escape") { event.preventDefault(); setChatMenu(null); }
