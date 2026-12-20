@@ -1906,8 +1906,8 @@ export default function Home() {
                 title={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : `New chat in ${project.name}`}
                 data-tooltip={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat in project"}
                 aria-label={`New chat in ${project.name}`} onClick={() => startProjectChat(project.id)}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M4 5h16v11H9l-5 4V5Z" /><path d="M12 8v5M9.5 10.5h5" />
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
                 </svg>
               </button>
               <button type="button" className={styles.folderAction} disabled={chatMutationBusy} title="Rename folder" data-tooltip="Rename project" aria-label={`Rename folder ${project.name}`} onClick={() => void renameProject(project)}>
