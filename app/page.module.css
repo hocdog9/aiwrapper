@@ -56,6 +56,20 @@
   gap: 12px;
 }
 
+.brandIdentity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+
+.brandLogo {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+
 .sidebarToggle {
   display: inline-grid;
   place-items: center;
