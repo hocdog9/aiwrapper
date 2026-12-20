@@ -693,6 +693,8 @@ select.settingsInput {
   white-space: nowrap;
   font-size: 0.86rem;
 }
+.pinnedChatIndicator { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; color: var(--accent-color); }
+.pinnedChatAction { color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 12%, transparent); }
 
 .renameButton {
   flex-shrink: 0;

@@ -20,6 +20,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
+import { sortChatsByPinAndActivity } from "@/lib/chat-order";
 import { CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, SHOP_ITEMS, SMART_ROUTING_ITEM_ID } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
@@ -82,6 +83,7 @@ type ResponsePayload = {
 
 type ChatSession = {
   project_id?: string | null;
+  pinned?: boolean;
   id: string;
   title: string;
   chat: ChatTurn[];
@@ -174,6 +176,12 @@ function TrashIcon() {
   );
 }
 
+function PinIcon({ filled = false }: { filled?: boolean }) {
+  return <svg width="15" height="15" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 5h12v2l-3 3 1 7H8l1-7-3-3V5ZM12 17v5" />
+  </svg>;
+}
+
 function UploadIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -220,16 +228,9 @@ function createChatSession(): ChatSession {
     title: "New chat",
     chat: [],
     result: null,
+    pinned: false,
     updated_at: new Date().toISOString(),
   };
-}
-
-function sortChatsByRecentActivity(sessions: ChatSession[]): ChatSession[] {
-  return [...sessions].sort((left, right) => {
-    const leftTime = Date.parse(left.updated_at) || 0;
-    const rightTime = Date.parse(right.updated_at) || 0;
-    return rightTime - leftTime;
-  });
 }
 
 function normalizeSettings(settings: Partial<AppSettings>): AppSettings {
@@ -276,6 +277,7 @@ function hydrateSessionResults(session: ChatSession): ChatSession {
   return {
     ...session,
     chat: hydrateLatestResult(session.chat, session.result),
+    pinned: session.pinned === true,
     updated_at: session.updated_at || new Date(0).toISOString(),
   };
 }
@@ -1028,8 +1030,8 @@ export default function Home() {
       if (chatError) {
         setProfileSyncError(`Chat history error: ${chatError.message}`);
       } else if (remoteChats?.length) {
-        const nextSessions = remoteChats as ChatSession[];
-        setSessions(nextSessions.map(hydrateSessionResults));
+        const nextSessions = sortChatsByPinAndActivity((remoteChats as ChatSession[]).map(hydrateSessionResults));
+        setSessions(nextSessions);
         setActiveChatId(nextSessions[0].id);
         setSelectedProjectId(nextSessions[0].project_id ?? null);
         setExpandedFolders(nextSessions[0].project_id ? [nextSessions[0].project_id] : []);
@@ -1103,6 +1105,7 @@ export default function Home() {
           id: session.id,
           user_id: userId,
           title: session.title,
+          pinned: session.pinned === true,
           ...(projectReady ? { project_id: session.project_id ?? null } : {}),
           chat: session.chat,
           result: session.result,
@@ -1662,6 +1665,11 @@ export default function Home() {
     setSessions((current) => current.map((item) => item.id === session.id ? { ...item, title: nextTitle.trim().slice(0, 60) } : item));
   }
 
+  function toggleChatPin(session: ChatSession) {
+    setSessions(current => current.map(item => item.id === session.id ? { ...item, pinned: item.pinned !== true } : item));
+    setChatMenu(null);
+  }
+
   async function startCheckout(purchase: "premium" | "topup" = "premium", interval: BillingInterval = "month") {
     if (isGuest) { setShowAccountForm(true); setAuthMode("signup"); setShowSettings(true); return; }
     if (billingBusy) return;
@@ -1801,7 +1809,8 @@ export default function Home() {
 
   const navigationBusy = isReadingFiles || projectBusy;
   const chatMutationBusy = navigationBusy || isLoading;
-  const sessionsByRecentActivity = sortChatsByRecentActivity(sessions);
+  const sessionsByRecentActivity = sortChatsByPinAndActivity(sessions);
+  const chatMenuSession = chatMenu ? sessions.find(session => session.id === chatMenu) : undefined;
   const folderIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></svg>;
   function moveChat(chatId: string, projectId: string | null) {
     if (chatMutationBusy || !projectReady || !sessions.some(s => s.id === chatId) || (projectId && !projects.some(p => p.id === projectId))) return;
@@ -1844,6 +1853,7 @@ export default function Home() {
         setActiveChatId(session.id); setSelectedProjectId(session.project_id ?? null); setError(null); setInput("");
         if (window.matchMedia("(max-width: 840px)").matches) setSidebarVisibility(true);
       }}>{session.title}</button>
+      {session.pinned && <span className={styles.pinnedChatIndicator} title="Pinned chat" role="img" aria-label="Pinned chat"><PinIcon filled /></span>}
       <button type="button" className={styles.folderAction} disabled={chatMutationBusy} aria-label={`Actions for ${session.title}`} title="Chat actions" onClick={event => showChatMenu(session.id, event.clientX, event.clientY)}>⋯</button>
     </div>;
   }
@@ -1968,6 +1978,11 @@ export default function Home() {
         <div ref={chatMenuRef} className={styles.chatMenu} style={{ ...chatMenuPosition, maxHeight: `calc(100dvh - ${chatMenuPosition.top + 12}px)` }} role="dialog" aria-label="Chat actions" onClick={event => event.stopPropagation()}>
           <div className={styles.chatMenuTopRow}>
             <div className={styles.actionRow}>
+              <button type="button" className={`${styles.folderAction} ${chatMenuSession?.pinned ? styles.pinnedChatAction : ""}`} disabled={chatMutationBusy || !chatMenuSession}
+                data-tooltip={chatMenuSession?.pinned ? "Unpin chat" : "Pin chat"} aria-label={chatMenuSession?.pinned ? "Unpin chat" : "Pin chat"}
+                onClick={() => { if (chatMenuSession) toggleChatPin(chatMenuSession); }}>
+                <PinIcon filled={chatMenuSession?.pinned === true} />
+              </button>
               <button type="button" className={styles.folderAction} disabled={chatMutationBusy} data-tooltip="Rename chat" aria-label="Rename chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) renameChat(session); }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />

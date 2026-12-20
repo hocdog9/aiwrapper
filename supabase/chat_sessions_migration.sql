@@ -4,6 +4,7 @@ create table if not exists public.chat_sessions (
   title text not null,
   chat jsonb not null default '[]'::jsonb,
   result jsonb,
+  pinned boolean not null default false,
   updated_at timestamptz not null default now()
 );
 
@@ -32,5 +33,6 @@ create policy "Users can delete their own chat sessions"
 
 create index if not exists chat_sessions_user_id_idx on public.chat_sessions(user_id);
 create index if not exists chat_sessions_updated_at_idx on public.chat_sessions(updated_at desc);
+create index if not exists chat_sessions_user_pinned_updated_idx on public.chat_sessions(user_id, pinned desc, updated_at desc);
 
 notify pgrst, 'reload schema';
