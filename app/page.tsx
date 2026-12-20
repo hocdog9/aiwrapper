@@ -1882,7 +1882,7 @@ export default function Home() {
         <div className={styles.sidebarTop}>
           <div className={styles.brandWrap}>
             <div className={styles.brandIdentity}>
-              <Image className={styles.brandLogo} src="/icon.png" alt="" width={42} height={42} priority />
+              <Image className={styles.brandLogo} src="/merune-symbol-transparent.png" alt="" width={42} height={42} priority />
               <h1>Merune</h1>
             </div>
             <button type="button" className={styles.sidebarToggle} onClick={() => setSidebarVisibility(true)} aria-label="Collapse sidebar" title="Collapse sidebar" data-tooltip="Collapse sidebar">
