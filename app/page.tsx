@@ -1638,6 +1638,24 @@ export default function Home() {
     if (window.matchMedia("(max-width: 840px)").matches) setSidebarVisibility(true);
   }
 
+  function startProjectChat(projectId: string) {
+    if (chatLimitReached) {
+      setProjectError(`${workspaceLimitLabel} includes ${formatWorkspaceLimit(workspaceLimits.chatLimit)} chats. ${workspaceLimits.premium ? "Unlock Unlimited chats in Rewards." : "Upgrade to Premium to create more."}`);
+      return;
+    }
+    const newSession = { ...createChatSession(), project_id: projectId };
+    setLastRequest(null);
+    setSessions(current => [newSession, ...current]);
+    setActiveChatId(newSession.id);
+    setSelectedProjectId(projectId);
+    setExpandedFolders(current => current.includes(projectId) ? current : [...current, projectId]);
+    setInput("");
+    setError(null);
+    setProjectError("");
+    setStatusText("Ready to compare model responses.");
+    if (window.matchMedia("(max-width: 840px)").matches) setSidebarVisibility(true);
+  }
+
   function renameChat(session: ChatSession) {
     const nextTitle = window.prompt("Rename chat", session.title);
     if (!nextTitle?.trim()) return;
@@ -1884,6 +1902,14 @@ export default function Home() {
                 }}>
                 {folderIcon}<span>{project.name}</span><i className={styles.disclosureChevron} aria-hidden="true" />
               </button>
+              <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={navigationBusy || !projectReady || chatLimitReached}
+                title={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : `New chat in ${project.name}`}
+                data-tooltip={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat in project"}
+                aria-label={`New chat in ${project.name}`} onClick={() => startProjectChat(project.id)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 5h16v11H9l-5 4V5Z" /><path d="M12 8v5M9.5 10.5h5" />
+                </svg>
+              </button>
               <button type="button" className={styles.folderAction} disabled={chatMutationBusy} title="Rename folder" data-tooltip="Rename project" aria-label={`Rename folder ${project.name}`} onClick={() => void renameProject(project)}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />
@@ -1895,7 +1921,7 @@ export default function Home() {
               </div>
               {expanded && <div className={styles.folderContents}>
                 {sessionsByRecentActivity.filter(session => session.project_id === project.id).map(renderChat)}
-                {!sessions.some(session => session.project_id === project.id) && <p className={styles.settingsNote}>Drop a chat here</p>}
+                {!sessions.some(session => session.project_id === project.id) && <p className={styles.settingsNote}>Start a chat here or drop an existing chat into the project.</p>}
                 {activeProject?.id === project.id && <details className={styles.folderTools}>
                   <summary>Project files</summary>
                   <button type="button" className={`${styles.profileButton} ${styles.projectUploadButton}`} disabled={chatMutationBusy} onClick={() => projectFileInputRef.current?.click()} aria-label="Upload shared files" title="Upload shared files"><UploadIcon /></button>
