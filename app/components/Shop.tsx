@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { MODEL_PERSPECTIVE_DETAILS, MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "@/lib/model-perspective";
 import { CUSTOM_MODE_ITEM_ID, EMPTY_SHOP_WALLET, SHOP_ITEMS, SHOP_REWARDS, type ShopCreditEvent, type ShopItem, type ShopWallet } from "@/lib/shop";
 import styles from "../page.module.css";
@@ -22,6 +22,60 @@ function CreditIcon({ size = 16 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
     <circle cx="12" cy="12" r="9" /><path d="m12 6 4 6-4 6-4-6Z" />
   </svg>;
+}
+
+function FeaturePreview({ item }: { item: ShopItem }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  let artwork: ReactNode;
+  switch (item.id) {
+    case "unlimited-chats":
+      artwork = <><path d="M5 7h14v9H9l-4 3V7Z" /><path d="M9 11h6" /><path d="M9.5 23c2.5-4 5.5-4 8 0 2.5 4 5.5 4 8 0" transform="translate(-1 -3) scale(.72)" /></>;
+      break;
+    case "unlimited-projects":
+      artwork = <><path d="M3.5 8h7l2 2h8v9h-17V8Z" /><path d="M7 5h6l2 2h5" opacity=".45" /><path d="M9.5 24c2.5-4 5.5-4 8 0 2.5 4 5.5 4 8 0" transform="translate(-1 -3.5) scale(.72)" /></>;
+      break;
+    case "smart-routing":
+      artwork = <><circle cx="5" cy="12" r="1.8" /><circle cx="19" cy="6" r="1.8" /><circle cx="19" cy="18" r="1.8" /><path d="M7 12h3c4 0 3-6 7-6M10 12c4 0 3 6 7 6" /><path d="m15 4 2 2-2 2M15 16l2 2-2 2" /></>;
+      break;
+    case "custom-mode":
+      artwork = <><path d="M4 7h7M15 7h5M4 12h3M11 12h9M4 17h9M17 17h3" /><circle cx="13" cy="7" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="15" cy="17" r="2" /></>;
+      break;
+    case "mode-concise":
+      artwork = <><path d="M4 7h16M4 12h11M4 17h7" /><path d="m17 15 3 2-3 2" opacity=".55" /></>;
+      break;
+    case "mode-detailed":
+      artwork = <><path d="M6 3.5h9l3 3V20H6V3.5Z" /><path d="M15 3.5V7h3M9 10h6M9 13h6M9 16h4" /></>;
+      break;
+    case "mode-optimist":
+      artwork = <><circle cx="7" cy="8" r="3" /><path d="M7 2v2M7 12v2M1 8h2M11 8h2M3 4l1.5 1.5M11 4 9.5 5.5" /><path d="m12 18 4-4 3 3 3-5M18 12h4v4" /></>;
+      break;
+    case "mode-pessimist":
+      artwork = <><path d="M4 9a4 4 0 0 1 7.5-2A3.5 3.5 0 1 1 16 12H5a3 3 0 0 1-1-3Z" /><path d="M8 15v5M12 15v3M16 15v5" /><path d="m14 18 2 2 2-2" /></>;
+      break;
+    case "mode-skeptic":
+      artwork = <><circle cx="10" cy="10" r="6" /><path d="m14.5 14.5 5 5M8.5 8a2 2 0 1 1 2.5 2c-1 .4-1 1.2-1 2M10 14.5h.01" /></>;
+      break;
+    case "mode-pragmatist":
+      artwork = <><path d="M14 5a4 4 0 0 0-5 5L4 15l5 5 5-5a4 4 0 0 0 5-5l-3 3-3-3 3-3-2-2Z" /><path d="m8 15 2 2 5-6" /></>;
+      break;
+    case "mode-strategist":
+      artwork = <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="1" /><path d="m14 10 6-6M17 4h3v3" /></>;
+      break;
+    case "mode-stakeholder":
+      artwork = <><circle cx="12" cy="7" r="3" /><circle cx="5" cy="10" r="2" /><circle cx="19" cy="10" r="2" /><path d="M7 20v-2a5 5 0 0 1 10 0v2M2 19v-1a3 3 0 0 1 4-3M22 19v-1a3 3 0 0 0-4-3" /></>;
+      break;
+    case "mode-contrarian":
+      artwork = <><path d="M4 7h5c5 0 5 10 10 10h1M4 17h5c5 0 5-10 10-10h1" /><path d="m18 5 2 2-2 2M18 15l2 2-2 2" /></>;
+      break;
+    case "mode-decision-analyst":
+      artwork = <><path d="M12 4v16M7 20h10M5 7h14" /><path d="m5 7-3 6h6L5 7Zm14 0-3 6h6l-3-6Z" /><path d="M2 13c1 2 5 2 6 0M16 13c1 2 5 2 6 0" /></>;
+      break;
+    default:
+      artwork = <><path d="M4 7h16M4 12h12M4 17h8" /></>;
+  }
+  return <div className={styles.shopPreview} aria-hidden="true">
+    <svg className={styles.featurePreviewIcon} viewBox="0 0 24 24" {...common}>{artwork}</svg>
+  </div>;
 }
 
 function ModeShopActions({ item, owned, busy, disabled, accountRequired, onRequireAccount, onPurchase, onOwned }: {
@@ -315,7 +369,7 @@ export default function Shop({ userId, premium, isGuest, customModeOwned, ownedI
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
       <p className={styles.settingsNote}>Performance upgrades expand your Premium workspace and add specialized model viewpoints.</p>
       <div className={styles.shopGrid}>{PERFORMANCE_SHOP_ITEMS.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
-        <div className={`${styles.shopPreview} ${styles[item.preview]}`} aria-hidden="true"><i /><i /><i /></div>
+        <FeaturePreview item={item} />
         <h4>{item.name}</h4>
         <div className={styles.shopMetaRow}>
           <p className={styles.settingsNote}>{item.category}</p>

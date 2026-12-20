@@ -1679,6 +1679,10 @@ select.settingsInput {
   font-weight: 600;
 }
 .modelPickerHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.smartRoutingPickerRow { display: grid; gap: 3px; padding-top: 12px; border-top: 1px solid #94a3b840; cursor: pointer; }
+.smartRoutingPickerRow > span { display: flex; align-items: center; gap: 8px; }
+.smartRoutingPickerRow input { margin: 0; }
+.smartRoutingPickerRow small { padding-left: 22px; color: var(--muted); line-height: 1.35; }
 
 .visuallyHidden {
   position: absolute;
@@ -2273,6 +2277,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopPrice { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; font-size: .8rem; white-space: nowrap; }
 .shopPrice svg { flex-shrink: 0; color: var(--credit-color); }
 .shopPreview { height: 68px; display: flex; gap: 8px; align-items: center; justify-content: center; border-radius: 8px; background: #94a3b812; color: var(--accent-color); overflow: hidden; }
+.featurePreviewIcon { width: 46px; height: 46px; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent-color) 22%, transparent)); }
 .lavender i, .mint i { width: 20px; height: 20px; border-radius: 50%; background: #a78bfa; }
 .mint i { background: #6ee7b7; }
 .lavender i:nth-child(2), .mint i:nth-child(2) { opacity: .65; }

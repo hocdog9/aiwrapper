@@ -464,7 +464,7 @@ function ConsensusDetails({
                   {provider}
                 </label>
                 <span className={styles.selectWrap}><select className={styles.settingsInput} value={rerunSettings[provider].model}
-                  aria-label={`${provider} model for this rerun`} disabled={!rerunSettings[provider].enabled}
+                  aria-label={`${provider} model for this rerun`} disabled={!rerunSettings[provider].enabled || rerunSettings.smartRouting}
                   onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], model: event.target.value, manualModel: true } }))}>
                   {options.map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
                 </select></span>
@@ -477,6 +477,14 @@ function ConsensusDetails({
               {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
             </div>;
           })}
+          {ownedModeItemIds.includes(SMART_ROUTING_ITEM_ID) && <label className={styles.smartRoutingPickerRow}>
+            <span>
+              <input type="checkbox" checked={rerunSettings.smartRouting}
+                onChange={event => setRerunSettings(current => ({ ...current, smartRouting: event.target.checked }))} />
+              <strong>Smart Routing</strong>
+            </span>
+            <small>Automatically choose each selected provider’s model for this rerun.</small>
+          </label>}
           <div className={styles.rerunPickerFooter}>
             <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} onClick={() => { setRerunOpen(false); onRetry(rerunSettings); }}>
               <span aria-hidden="true">↻</span> Rerun
@@ -2530,7 +2538,7 @@ export default function Home() {
                 </label>
                 <span className={styles.selectWrap}>
                 <select className={styles.settingsInput} aria-label={`${provider} model for your next message`}
-                  value={settings[provider].model}
+                  value={settings[provider].model} disabled={settings.smartRouting || !settings[provider].enabled}
                   onChange={event => void changeModel(provider, event.target.value)}>
                   {modelCatalog[provider].map(modelId => <option key={modelId} value={modelId}>{modelId}</option>)}
                 </select>
@@ -2549,6 +2557,14 @@ export default function Home() {
                 {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
                 </div>
               ))}
+              {ownedCosmetics.includes(SMART_ROUTING_ITEM_ID) && <label className={styles.smartRoutingPickerRow}>
+                <span>
+                  <input type="checkbox" checked={settings.smartRouting}
+                    onChange={event => setSettings(current => ({ ...current, smartRouting: event.target.checked }))} />
+                  <strong>Smart Routing</strong>
+                </span>
+                <small>Automatically choose a model for each selected provider on your next message.</small>
+              </label>}
             </fieldset>
           </details>
           </div>
