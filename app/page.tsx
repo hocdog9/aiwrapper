@@ -874,6 +874,7 @@ export default function Home() {
   useEffect(() => {
     const field = composerRef.current;
     if (!field) return;
+    const maximumHeight = window.matchMedia("(max-width: 600px)").matches ? 112 : 180;
     field.style.height = "auto";
     field.style.overflowY = "hidden";
     if (!input) {
@@ -883,8 +884,8 @@ export default function Home() {
     // scrollHeight includes padding, but not the border-box borders.
     const borderHeight = field.offsetHeight - field.clientHeight;
     const height = field.scrollHeight + borderHeight;
-    field.style.height = `${Math.min(height, 180)}px`;
-    field.style.overflowY = height > 180 ? "auto" : "hidden";
+    field.style.height = `${Math.min(height, maximumHeight)}px`;
+    field.style.overflowY = height > maximumHeight ? "auto" : "hidden";
   }, [input]);
 
   useEffect(() => {
@@ -2537,7 +2538,6 @@ export default function Home() {
             </fieldset>
           </details>
           </div>
-          </div>
           <div className={styles.composerActions}>
           {isLoading ? <>
             <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>Queue</button>
@@ -2551,6 +2551,7 @@ export default function Home() {
           </> : <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>
             {!authChecked || guestPhase === "loading" ? "Getting ready…" : "Send"}
           </button>}
+          </div>
           </div>
         </form>
       </section>
