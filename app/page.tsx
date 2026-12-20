@@ -481,9 +481,9 @@ function ConsensusDetails({
             <span>
               <input type="checkbox" checked={rerunSettings.smartRouting}
                 onChange={event => setRerunSettings(current => ({ ...current, smartRouting: event.target.checked }))} />
-              <strong>Smart Routing</strong>
+              <span className={styles.smartRoutingPickerTitle}>Smart Routing</span>
             </span>
-            <small>Automatically choose each selected provider’s model for this rerun.</small>
+            <small>Choose each selected provider’s model automatically.</small>
           </label>}
           <div className={styles.rerunPickerFooter}>
             <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} onClick={() => { setRerunOpen(false); onRetry(rerunSettings); }}>
@@ -2561,9 +2561,9 @@ export default function Home() {
                 <span>
                   <input type="checkbox" checked={settings.smartRouting}
                     onChange={event => setSettings(current => ({ ...current, smartRouting: event.target.checked }))} />
-                  <strong>Smart Routing</strong>
+                  <span className={styles.smartRoutingPickerTitle}>Smart Routing</span>
                 </span>
-                <small>Automatically choose a model for each selected provider on your next message.</small>
+                <small>Choose each selected provider’s model automatically.</small>
               </label>}
             </fieldset>
           </details>
