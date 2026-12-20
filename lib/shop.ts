@@ -9,7 +9,7 @@ export type ShopCreditEvent = { source: "referral" | "weekly_activity" | "feedba
 export const EMPTY_SHOP_WALLET: ShopWallet = { balance: 0 };
 export type ShopItemState = "coming-soon" | "locked" | "available" | "owned";
 export type ShopItem = {
-  id: string; name: string; category: "Accent color" | "Text color" | "Loading animation" | "Chat style" | "Model mode" | "Workspace";
+  id: string; name: string; category: "Accent color" | "Text color" | "Loading animation" | "Chat style" | "Model mode" | "Workspace" | "Routing";
   price: number; preview: "lavender" | "mint" | "orbit" | "constellation" | "soft" | "minimal" | "customLoader" | "customAccent" | "customText" | "customMode";
   state: ShopItemState;
 };
@@ -25,6 +25,8 @@ export const CUSTOM_BACKGROUND_PRICE = SHOP_ITEM_PRICE;
 export const CUSTOM_MODE_ITEM_ID = "custom-mode";
 export const CUSTOM_MODE_PRICE = SHOP_ITEM_PRICE;
 export const MODEL_MODE_PRICE = SHOP_ITEM_PRICE;
+export const SMART_ROUTING_ITEM_ID = "smart-routing";
+export const SMART_ROUTING_PRICE = SHOP_ITEM_PRICE;
 export const SUBSCRIPTION_MONTHLY_REWARD_CREDITS = 65;
 export const SUBSCRIPTION_ANNUAL_REWARD_CREDITS = SUBSCRIPTION_MONTHLY_REWARD_CREDITS * 12;
 export const STANDARD_COSMETIC_ITEM_IDS = [
@@ -47,6 +49,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   })),
   { id: UNLIMITED_CHATS_ITEM_ID, name: "Unlimited chats", category: "Workspace", price: WORKSPACE_UPGRADE_PRICE, preview: "minimal", state: "available" },
   { id: UNLIMITED_PROJECTS_ITEM_ID, name: "Unlimited projects", category: "Workspace", price: WORKSPACE_UPGRADE_PRICE, preview: "minimal", state: "available" },
+  { id: SMART_ROUTING_ITEM_ID, name: "Smart Routing", category: "Routing", price: SMART_ROUTING_PRICE, preview: "minimal", state: "available" },
 ];
 export const SHOP_REWARDS = [
   { id: "invite", label: "Invite a friend", credits: 50, enabled: true },

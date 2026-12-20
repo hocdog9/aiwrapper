@@ -12,3 +12,8 @@ test("profile settings retain valid model perspectives and reject unknown modes"
   assert.equal(settings.Gemini.perspective, "optimist");
   assert.equal(settings.Claude.perspective, "standard");
 });
+
+test("profile settings retain only an explicit Smart Routing preference", () => {
+  assert.equal(sanitizeProfileSettings({ smartRouting: true }).smartRouting, true);
+  assert.equal(sanitizeProfileSettings({ smartRouting: "true" }).smartRouting, false);
+});

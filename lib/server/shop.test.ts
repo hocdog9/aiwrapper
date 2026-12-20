@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET, STANDARD_COSMETIC_ITEM_IDS, UNLIMITED_CHATS_ITEM_ID, UNLIMITED_PROJECTS_ITEM_ID } from "../shop";
+import { CUSTOM_ACCENT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID, CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, CUSTOM_TEXT_ITEM_ID, SHOP_ITEMS, SHOP_REWARDS, EMPTY_SHOP_WALLET, SMART_ROUTING_ITEM_ID, STANDARD_COSMETIC_ITEM_IDS, UNLIMITED_CHATS_ITEM_ID, UNLIMITED_PROJECTS_ITEM_ID } from "../shop";
 import { MODEL_PERSPECTIVE_ITEM_IDS, PURCHASABLE_MODEL_PERSPECTIVES } from "../model-perspective";
 
 test("shop lists performance upgrades while visual customization is standard", () => {
-  assert.equal(SHOP_ITEMS.length, PURCHASABLE_MODEL_PERSPECTIVES.length + 3);
+  assert.equal(SHOP_ITEMS.length, PURCHASABLE_MODEL_PERSPECTIVES.length + 4);
   assert.equal(new Set(SHOP_ITEMS.map(item => item.id)).size, SHOP_ITEMS.length);
   assert.ok(SHOP_ITEMS.every(item => item.price === 50));
   assert.deepEqual(STANDARD_COSMETIC_ITEM_IDS, [CUSTOM_LOADER_ITEM_ID, CUSTOM_ACCENT_ITEM_ID, CUSTOM_TEXT_ITEM_ID, CUSTOM_BACKGROUND_ITEM_ID]);
@@ -15,6 +15,7 @@ test("shop lists performance upgrades while visual customization is standard", (
   assert.equal(SHOP_ITEMS.find(item => item.id === CUSTOM_MODE_ITEM_ID)?.state, "available");
   assert.equal(SHOP_ITEMS.find(item => item.id === UNLIMITED_CHATS_ITEM_ID)?.category, "Workspace");
   assert.equal(SHOP_ITEMS.find(item => item.id === UNLIMITED_PROJECTS_ITEM_ID)?.category, "Workspace");
+  assert.equal(SHOP_ITEMS.find(item => item.id === SMART_ROUTING_ITEM_ID)?.category, "Routing");
   for (const mode of PURCHASABLE_MODEL_PERSPECTIVES) {
     assert.equal(SHOP_ITEMS.find(item => item.id === MODEL_PERSPECTIVE_ITEM_IDS[mode])?.state, "available");
   }
@@ -46,6 +47,14 @@ test("Concise and Detailed mode purchases are enabled by the latest migration", 
   assert.match(migration, /'mode-concise', 'mode-detailed'/);
   assert.match(migration, /create or replace function public\.purchase_shop_item/);
   assert.match(migration, /p_price <> 50/);
+  assert.match(migration, /grant execute on function public\.purchase_shop_item\(uuid, text, integer\) to service_role/);
+});
+
+test("Smart Routing purchase is enabled by its server-only migration", () => {
+  const migration = readFileSync("supabase/smart_routing_migration.sql", "utf8");
+  assert.match(migration, /'smart-routing'/);
+  assert.match(migration, /p_price <> 50/);
+  assert.match(migration, /revoke all on function public\.purchase_shop_item/);
   assert.match(migration, /grant execute on function public\.purchase_shop_item\(uuid, text, integer\) to service_role/);
 });
 

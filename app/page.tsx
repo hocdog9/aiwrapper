@@ -20,7 +20,7 @@ import { comparisonStatus } from "@/lib/comparison-status";
 import { isValidatedConflict, conflictDifference } from "@/lib/conflict-validation";
 import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
-import { CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, SHOP_ITEMS } from "@/lib/shop";
+import { CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, SHOP_ITEMS, SMART_ROUTING_ITEM_ID } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -120,6 +120,7 @@ type ProviderSettings = {
 type AppSettings = Record<ProviderName, ProviderSettings> & {
   consensusDropdownDefaultOpen: boolean;
   economyDefaultsApplied?: boolean;
+  smartRouting: boolean;
 };
 
 type QueuedPrompt = {
@@ -204,6 +205,7 @@ const defaultSettings: AppSettings = {
   Claude: { enabled: false, model: ECONOMY_MODELS.Claude, perspective: "standard" },
   consensusDropdownDefaultOpen: false,
   economyDefaultsApplied: true,
+  smartRouting: false,
 };
 
 const fallbackModels: ModelCatalog = {
@@ -253,6 +255,7 @@ function normalizeSettings(settings: Partial<AppSettings>): AppSettings {
     },
     consensusDropdownDefaultOpen: settings.consensusDropdownDefaultOpen === true,
     economyDefaultsApplied: settings.economyDefaultsApplied === true,
+    smartRouting: settings.smartRouting === true,
   };
 }
 
@@ -2199,9 +2202,20 @@ export default function Home() {
           </div>
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Performance upgrades</h3>
           <div className={styles.performanceSettingsGrid}>
-          {[...SHOP_ITEMS.filter(item => item.category === "Model mode" || item.category === "Workspace")]
+          {[...SHOP_ITEMS.filter(item => item.category === "Model mode" || item.category === "Workspace" || item.category === "Routing")]
             .sort((left, right) => Number(ownedCosmetics.includes(right.id)) - Number(ownedCosmetics.includes(left.id)))
-            .map(item => item.id === CUSTOM_MODE_ITEM_ID ? (
+            .map(item => item.id === SMART_ROUTING_ITEM_ID ? (
+              <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? styles.expandedPerformanceSetting : styles.lockedFeature}`}>
+                <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
+                {ownedCosmetics.includes(item.id) && <>
+                  <p className={styles.settingsNote}>Automatically choose an available model version for each provider you select. Routing uses the question type plus your measured provider reliability; it never changes the selected providers.</p>
+                  <label className={styles.providerCheck}>
+                    <input type="checkbox" checked={settings.smartRouting} onChange={event => setSettings(current => ({ ...current, smartRouting: event.target.checked }))} />
+                    Use Smart Routing for new messages
+                  </label>
+                </>}
+              </div>
+            ) : item.id === CUSTOM_MODE_ITEM_ID ? (
               <div key={item.id} className={`${styles.loadingCosmeticSetting} ${ownedCosmetics.includes(item.id) ? styles.expandedPerformanceSetting : styles.lockedFeature}`}>
                 <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={ownedCosmetics.includes(item.id)} /></p>
                 {ownedCosmetics.includes(item.id) && <>

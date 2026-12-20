@@ -10,6 +10,7 @@ export function sanitizeProfileSettings(value: unknown) {
   const safe: Record<string, unknown> = {
     consensusDropdownDefaultOpen: settings.consensusDropdownDefaultOpen === true,
     economyDefaultsApplied: settings.economyDefaultsApplied === true,
+    smartRouting: settings.smartRouting === true,
   };
   for (const provider of PROVIDERS) {
     const rawProviderSettings = settings[provider];

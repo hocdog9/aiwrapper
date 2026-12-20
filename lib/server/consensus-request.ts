@@ -19,11 +19,12 @@ import { invokeProvider, safeProviderError, type ImageAttachment } from "./provi
 import { getModelAllowlist } from "./model-policy";
 import { applyModelPerspective, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, perspectiveItemId, type ModelPerspective } from "../model-perspective";
 import { normalizeCustomMode } from "../custom-mode";
-import { CUSTOM_MODE_ITEM_ID } from "../shop";
+import { CUSTOM_MODE_ITEM_ID, SMART_ROUTING_ITEM_ID } from "../shop";
+import { classifySmartRoute, selectSmartModel, type ModelMeasurement } from "../smart-routing";
 
 type ChatMessage = { role: string; content: string; images?: ImageAttachment[] };
 type ProviderChoice = { enabled?: boolean; model?: string; perspective?: ModelPerspective };
-type RequestSettings = Partial<Record<ProviderName, ProviderChoice>>;
+type RequestSettings = Partial<Record<ProviderName, ProviderChoice>> & { smartRouting?: boolean };
 type SafeProviderError = { provider: string; message: string };
 
 const PROVIDERS: ProviderName[] = ["GPT", "Gemini", "Claude"];
@@ -193,10 +194,36 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     const billingMode = await getBillingMode(context);
     const modelAllowlist = await getModelAllowlist(context, billingMode);
     const defaults = defaultModelChoices(modelAllowlist ?? {});
+    const smartRouting = requestSettings.smartRouting === true;
+    const routedModels: Partial<Record<ProviderName, string>> = {};
+    if (smartRouting) {
+      const billing = await context.adminClient.from("user_billing")
+        .select("plan_id, subscription_status, subscription_period_end, current_period_end")
+        .eq("user_id", context.user.id).maybeSingle();
+      const premiumEnd = billing.data?.subscription_period_end ?? billing.data?.current_period_end;
+      if (billing.error) return safeErrorResponse("Smart Routing billing status is temporarily unavailable.", 503);
+      if (billing.data?.plan_id !== "premium" || !["active", "trialing"].includes(billing.data.subscription_status)
+          || !premiumEnd || new Date(premiumEnd).getTime() <= Date.now()) {
+        return safeErrorResponse("Smart Routing requires an active Premium subscription.", 403);
+      }
+      const ownership = await context.adminClient.from("shop_purchases").select("item_id")
+        .eq("user_id", context.user.id).eq("item_id", SMART_ROUTING_ITEM_ID).maybeSingle();
+      if (ownership.error || !ownership.data) return safeErrorResponse("Unlock Smart Routing in Rewards before using it.", 403);
+      const history = await context.adminClient.from("usage_events").select("provider, model, status, latency_ms")
+        .eq("user_id", context.user.id).eq("call_kind", "response").order("created_at", { ascending: false }).limit(300);
+      if (history.error) return safeErrorResponse("Smart Routing performance history is temporarily unavailable.", 503);
+      const routeKind = classifySmartRoute(currentQuestion(cleaned.messages));
+      for (const provider of selectedProviders) {
+        const available = modelAllowlist?.[provider] ?? [defaults[provider]];
+        const measurements = (history.data ?? []).filter(row => row.provider === provider && (row.status === "success" || row.status === "failed"))
+          .map(row => ({ model: row.model, status: row.status, latencyMs: row.latency_ms } as ModelMeasurement));
+        routedModels[provider] = selectSmartModel(available, routeKind, measurements);
+      }
+    }
     for (const provider of selectedProviders) {
-      const selectedModel = typeof requestSettings[provider]?.model === "string"
+      const selectedModel = routedModels[provider] ?? (typeof requestSettings[provider]?.model === "string"
         ? requestSettings[provider]!.model!
-        : defaults[provider];
+        : defaults[provider]);
       if (modelAllowlist && !modelAllowlist[provider]?.includes(selectedModel)) {
         return safeErrorResponse(`${selectedModel} is not included in your plan. Choose a model available in Settings.`, 403);
       }
@@ -241,9 +268,9 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     signal.throwIfAborted();
     onPhase?.("providers");
     const outcomes = await Promise.all(selectedProviders.map(async (provider) => {
-      const model = typeof requestSettings[provider]?.model === "string" && requestSettings[provider]!.model!.length <= 160
+      const model = routedModels[provider] ?? (typeof requestSettings[provider]?.model === "string" && requestSettings[provider]!.model!.length <= 160
         ? requestSettings[provider]!.model!
-        : defaults[provider];
+        : defaults[provider]);
       const perspective = normalizeModelPerspective(requestSettings[provider]?.perspective);
       const startedAt = Date.now();
       try {

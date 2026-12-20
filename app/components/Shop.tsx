@@ -14,6 +14,7 @@ const SOURCE_LABELS: Record<ShopCreditEvent["source"], string> = {
 
 const PERFORMANCE_SHOP_ITEMS = [
   ...SHOP_ITEMS.filter(item => item.category === "Workspace"),
+  ...SHOP_ITEMS.filter(item => item.category === "Routing"),
   ...SHOP_ITEMS.filter(item => item.category === "Model mode"),
 ];
 
@@ -329,8 +330,10 @@ export default function Shop({ userId, premium, isGuest, customModeOwned, ownedI
         </> : item.category === "Model mode" ? <ModeShopActions item={item} owned={ownedItemIds.includes(item.id)} busy={cosmeticBusy}
           disabled={!isGuest && !ownedItemIds.includes(item.id) && (!premium || (wallet?.balance ?? 0) < item.price)} accountRequired={isGuest}
           onRequireAccount={onRequireAccount} onOwned={() => onPurchased(item.id, wallet?.balance ?? 0, true)} onPurchase={() => void purchaseItem(item.id)} />
-          : item.category === "Workspace" ? <>
-            <p className={styles.settingsNote}>{item.id === "unlimited-chats" ? "Remove the 25-chat Premium limit while your subscription is active." : "Remove the 5-project Premium limit while your subscription is active."}</p>
+          : item.category === "Workspace" || item.category === "Routing" ? <>
+            <p className={styles.settingsNote}>{item.id === "unlimited-chats" ? "Remove the 25-chat Premium limit while your subscription is active."
+              : item.id === "unlimited-projects" ? "Remove the 5-project Premium limit while your subscription is active."
+              : "Choose an appropriate available model version for each selected provider based on the current question and measured reliability. Your selected providers stay unchanged."}</p>
             <button type="button" className={`${styles.profileButton} ${!ownedItemIds.includes(item.id) ? styles.purchaseButton : ""}`}
               disabled={cosmeticBusy || (!isGuest && !ownedItemIds.includes(item.id) && (!premium || (wallet?.balance ?? 0) < item.price))}
               onClick={() => isGuest ? onRequireAccount() : ownedItemIds.includes(item.id) ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
