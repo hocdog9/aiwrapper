@@ -77,6 +77,6 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
         </article>;
       })}
     </div>
-    <p className={styles.billingDisclosure}>Before purchase, review the <Link href="/terms">Terms of Service</Link>, <Link href="/privacy">Privacy Policy</Link>, and <Link href="/refunds">Refund Policy</Link>. Checkout shows the final price, currency, interval, taxes, and renewal terms. If the billing portal fails, contact <strong>{BUSINESS_DETAILS.supportContact}</strong>.</p>
+    <p className={styles.billingDisclosure}>Before purchase, review the <Link href="/terms">Terms of Service</Link>, <Link href="/privacy">Privacy Policy</Link>, and <Link href="/refunds">Refund Policy</Link>. Checkout shows the final price, currency, interval, taxes, and renewal terms. If the billing portal fails, contact <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a>.</p>
   </section>;
 }

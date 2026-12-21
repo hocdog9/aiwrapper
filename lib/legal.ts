@@ -5,8 +5,9 @@ export const BUSINESS_DETAILS = {
   structure: "individual sole proprietor",
   jurisdiction: "Ontario, Canada",
   mailingAddress: "[OWNER TO CONFIRM]",
-  supportContact: "[VERIFIED SUPPORT EMAIL]",
-  privacyContact: "[VERIFIED PRIVACY EMAIL]",
+  generalContact: "hello@askmerune.com",
+  supportContact: "support@askmerune.com",
+  privacyContact: "contact@askmerune.com",
   telephone: "[OWNER TO CONFIRM]",
   registrationStatus: "pending",
 } as const;

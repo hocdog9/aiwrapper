@@ -4,8 +4,8 @@ import { BUSINESS_DETAILS } from "@/lib/legal";
 import styles from "../legal.module.css";
 
 export default function PrivacyPage() {
-  return <LegalPage title="Privacy Policy" policy="privacy" review={<p>Confirm the operator identity, mailing address, working privacy inbox, telephone, Supabase region and backup plan, Vercel log retention, provider account data controls, Gemini billing tier, and support-record schedule. Add an effective date only after approval.</p>}>
-    <p>Merune is being established as an Ontario individual sole proprietorship. Registration is pending. Operator: <strong>{BUSINESS_DETAILS.legalOperator}</strong>. Privacy contact: <strong>{BUSINESS_DETAILS.privacyContact}</strong>. Mailing address: <strong>{BUSINESS_DETAILS.mailingAddress}</strong>. Telephone: <strong>{BUSINESS_DETAILS.telephone}</strong>.</p>
+  return <LegalPage title="Privacy Policy" policy="privacy" review={<p>Confirm the operator identity, mailing address, telephone, Supabase region and backup plan, Vercel log retention, provider account data controls, Gemini billing tier, and support-record schedule. Add an effective date only after approval.</p>}>
+    <p>Merune is being established as an Ontario individual sole proprietorship. Registration is pending. Operator: <strong>{BUSINESS_DETAILS.legalOperator}</strong>. Privacy contact: <a href={`mailto:${BUSINESS_DETAILS.privacyContact}`}>{BUSINESS_DETAILS.privacyContact}</a>. Mailing address: <strong>{BUSINESS_DETAILS.mailingAddress}</strong>. Telephone: <strong>{BUSINESS_DETAILS.telephone}</strong>.</p>
 
     <h2>Information Merune handles</h2>
     <ul>
@@ -48,7 +48,7 @@ export default function PrivacyPage() {
       <tr><td>Referrals and rewards</td><td>Stored with the account for attribution, fraud control, balance, and ownership; no automatic expiry schedule was found.</td><td>Legal, accounting, and fraud-retention needs require confirmation.</td></tr>
       <tr><td>Billing records</td><td>Subscription and purchase records remain in Merune and Stripe. Cancelling does not delete them.</td><td>Retained as needed for tax, accounting, disputes, fraud prevention, and other legal obligations; owner/accountant must set the schedule.</td></tr>
     </tbody></table></div>
-    <p>Clearing browser data does not delete cloud records, provider records, backups, or a Stripe subscription. Subscription cancellation does not delete an account. To request access, correction, deletion, consent withdrawal, or an available export, contact <strong>{BUSINESS_DETAILS.privacyContact}</strong>. Merune must authenticate the account or reasonably verify identity and may retain information for legal obligations, disputes, fraud prevention, and security. A request may limit or disable features.</p>
+    <p>Clearing browser data does not delete cloud records, provider records, backups, or a Stripe subscription. Subscription cancellation does not delete an account. To request access, correction, deletion, consent withdrawal, or an available export, contact <a href={`mailto:${BUSINESS_DETAILS.privacyContact}`}>{BUSINESS_DETAILS.privacyContact}</a>. Merune must authenticate the account or reasonably verify identity and may retain information for legal obligations, disputes, fraud prevention, and security. A request may limit or disable features.</p>
 
     <h2>Your rights and complaints</h2>
     <p>Merune will respond within applicable legal deadlines—generally 30 days under PIPEDA—subject to permitted extensions and notice. Applicable exceptions can limit access or deletion. If a concern is not resolved, you may contact the <a href="https://www.priv.gc.ca/en/report-a-concern/">Office of the Privacy Commissioner of Canada</a>.</p>

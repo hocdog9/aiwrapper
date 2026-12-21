@@ -40,7 +40,7 @@ Audit date: 2026-12-20. This document records repository evidence. Dashboard and
 
 ## Production confirmations required
 
-1. Legal operator name, mailing address, working support/privacy inboxes, telephone, registration completion, and policy effective date.
+1. Legal operator name, mailing address, telephone, registration completion, and policy effective date. The owner confirmed `hello@askmerune.com`, `support@askmerune.com`, and `contact@askmerune.com` on 2026-12-21.
 2. Supabase region, plan, backup/PITR settings, anonymous-user cleanup, auth token settings, and access controls.
 3. Vercel plan, runtime/build log retention, tracing, log drains, and production collaborators.
 4. OpenAI retention-control/opt-in state; Gemini paid or unpaid service status; Anthropic API retention/ZDR settings; provider agreements and processing regions.
