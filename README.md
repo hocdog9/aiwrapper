@@ -49,6 +49,10 @@ Visitors start chatting without signup using a persistent Supabase anonymous ses
 4. Run `npm install`, `npm run check`, `npm test`, and `npm run build`.
 5. Set the same environment variables in Vercel before deploying. SQL migrations are applied separately from deployment.
 
+### Legal acceptance and policy drafts
+
+Run `supabase/legal_acceptance_migration.sql` before deploying the legal-policy release. The app records the exact Terms and Privacy versions accepted by each signed-in or anonymous user and blocks chat and checkout until the current Terms are accepted. Changing `CURRENT_TERMS_VERSION` in `lib/legal.ts` requires a new migration-compatible release and renewed acceptance. Policy operator and contact placeholders in `lib/legal.ts` must be replaced and reviewed before publication.
+
 ### Premium subscriptions
 
 Create monthly (CA$6.90) and annual (CA$69) recurring Premium prices in Stripe. Set `BILLING_PREMIUM_MONTHLY_PRICE_ID`, `BILLING_PREMIUM_ANNUAL_PRICE_ID`, `BILLING_SECRET_KEY`, `BILLING_WEBHOOK_SECRET`, and `APP_URL`. Configure the Stripe customer portal and a webhook to `/api/billing/webhook` for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, `invoice.paid`, and `checkout.session.async_payment_succeeded`.

@@ -9,6 +9,7 @@
 .meta { color: #64748b; }
 .review { margin: 22px 0; padding: 16px; border: 1px solid #f59e0b66; border-radius: 12px; background: #fffbeb; }
 .review strong { display: block; margin-bottom: 6px; }
+.article aside:not(.review) { margin: 20px 0; padding: 14px 16px; border-left: 4px solid #f59e0b; background: #f59e0b14; line-height: 1.55; }
 .tableWrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .table th, .table td { padding: 10px; border: 1px solid #94a3b84d; text-align: left; vertical-align: top; }

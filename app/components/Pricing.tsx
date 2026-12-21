@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { PREMIUM_PRICES, type BillingInterval } from "@/lib/billing-plans";
 import { SUBSCRIPTION_ANNUAL_REWARD_CREDITS, SUBSCRIPTION_MONTHLY_REWARD_CREDITS } from "@/lib/shop";
+import { BUSINESS_DETAILS } from "@/lib/legal";
 import styles from "../page.module.css";
 
 type PricingProps = {
@@ -76,5 +77,6 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
         </article>;
       })}
     </div>
+    <p className={styles.billingDisclosure}>Before purchase, review the <Link href="/terms">Terms of Service</Link>, <Link href="/privacy">Privacy Policy</Link>, and <Link href="/refunds">Refund Policy</Link>. Checkout shows the final price, currency, interval, taxes, and renewal terms. If the billing portal fails, contact <strong>{BUSINESS_DETAILS.supportContact}</strong>.</p>
   </section>;
 }

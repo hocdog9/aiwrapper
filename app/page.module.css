@@ -1768,6 +1768,13 @@ select.settingsInput {
 .dark .guestInitialization { color: #94a3b8; }
 .guestInitialization > span { flex: 1; min-width: 0; }
 .guestInitialization .profileButton { flex: none; }
+.legalAcceptance { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; flex-basis: 100%; padding: 10px 12px; border: 1px solid #94a3b84d; border-radius: 12px; background: #f8fafc; color: #334155; font-size: .76rem; }
+.dark .legalAcceptance { background: #111827; color: #cbd5e1; }
+.legalAcceptance label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.legalAcceptance input { margin-top: 2px; }
+.legalAcceptance a { color: var(--accent-color, #2563eb); text-underline-offset: 2px; }
+.legalAcceptance > span { grid-column: 1 / -1; color: #b91c1c; }
+@media (max-width: 640px) { .legalAcceptance { grid-template-columns: 1fr; } .legalAcceptance .purchaseButton { width: 100%; } }
 
 .attachmentNotice {
   margin: 0;

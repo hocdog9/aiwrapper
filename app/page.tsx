@@ -7,6 +7,7 @@ import { generationDots, generationLabel, readGenerationResponse, type Generatio
 import { normalizeMarkdown } from "@/lib/markdown-format";
 import { ECONOMY_MODELS } from "@/lib/model-defaults";
 import { type BillingInterval } from "@/lib/billing-plans";
+import { TOPUP_AMOUNT, TOPUP_CREDITS } from "@/lib/billing-topup";
 import { hydrateLatestResult } from "@/lib/conversation-prompt";
 import { withReplyContext, type MessageReply } from "@/lib/message-reply";
 import { MODEL_PERSPECTIVES, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, perspectiveItemId, type ModelPerspective } from "@/lib/model-perspective";
@@ -33,6 +34,7 @@ import { getWorkspaceLimits } from "@/lib/workspace-limits";
 import { answerVotes } from "@/lib/share-card";
 import { GuestInitializationError, guestFailureCode, guestFailureMessage, type GuestInitializationPhase } from "@/lib/guest-session";
 import { COMPOSER_EXAMPLE_PROMPTS, nextComposerPromptIndex } from "@/lib/composer-prompts";
+import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal";
 
 const THEME_KEY = "consensus-ai-theme";
 const SIDEBAR_COLLAPSED_KEY = "merune-sidebar-collapsed";
@@ -610,6 +612,11 @@ export default function Home() {
   const [authPassword, setAuthPassword] = useState("");
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
+  const [legalAcceptanceChecked, setLegalAcceptanceChecked] = useState(false);
+  const [legalAcceptanceBusy, setLegalAcceptanceBusy] = useState(false);
+  const [legalAcceptanceError, setLegalAcceptanceError] = useState("");
+  const [pendingLegalAcceptance, setPendingLegalAcceptance] = useState(false);
   const [authError, setAuthError] = useState("");
   const [profileSyncError, setProfileSyncError] = useState("");
   const [browserDataNotice, setBrowserDataNotice] = useState("");
@@ -995,6 +1002,19 @@ export default function Home() {
       setIsGuest(data.user.is_anonymous === true);
       setUserEmail(data.user.is_anonymous ? "" : data.user.email ?? "");
       setUserId(data.user.id);
+      setLegalAcceptanceChecked(false);
+      setLegalAcceptanceError("");
+      try {
+        const legalResponse = await authenticatedFetch("/api/legal/acceptance", { headers: { "Cache-Control": "no-store" } });
+        const legalPayload = await legalResponse.json() as { accepted?: boolean; error?: string };
+        if (!legalResponse.ok) throw new Error(legalPayload.error ?? "Legal acceptance is unavailable.");
+        setLegalAccepted(legalPayload.accepted === true);
+      } catch (legalError) {
+        setLegalAccepted(false);
+        setLegalAcceptanceError(legalError instanceof Error ? legalError.message : "Legal acceptance is unavailable.");
+      } finally {
+        setLegalAcceptanceChecked(true);
+      }
       let remoteSettings: Array<{ id: string; settings: Partial<AppSettings> }> = [];
       try {
         const profileResponse = await authenticatedFetch("/api/settings/profiles");
@@ -1057,6 +1077,10 @@ export default function Home() {
         setUserEmail("");
         setUserId("");
         setIsGuest(true);
+        setLegalAccepted(false);
+        setLegalAcceptanceChecked(false);
+        setPendingLegalAcceptance(false);
+        setLegalAcceptanceError("");
         setGuestPhase("loading");
         setAuthChecked(true);
       }
@@ -1072,6 +1096,26 @@ export default function Home() {
     setGuestPhase("loading");
     setAuthChecked(false);
     setGuestRetryNonce(value => value + 1);
+  }
+
+  async function acceptCurrentLegalTerms(context: "guest" | "signup" | "account" | "checkout", confirmed = pendingLegalAcceptance) {
+    if (legalAcceptanceBusy || !confirmed) return false;
+    setLegalAcceptanceBusy(true);
+    setLegalAcceptanceError("");
+    try {
+      const response = await authenticatedFetch("/api/legal/acceptance", { method: "POST", body: JSON.stringify({
+        termsVersion: CURRENT_TERMS_VERSION, privacyVersion: CURRENT_PRIVACY_VERSION, context,
+      }) });
+      const payload = await response.json() as { accepted?: boolean; error?: string };
+      if (!response.ok || !payload.accepted) throw new Error(payload.error ?? "Could not record acceptance.");
+      setLegalAccepted(true);
+      return true;
+    } catch (acceptanceError) {
+      setLegalAcceptanceError(acceptanceError instanceof Error ? acceptanceError.message : "Could not record acceptance.");
+      return false;
+    } finally {
+      setLegalAcceptanceBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -1437,6 +1481,7 @@ export default function Home() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!userId) { setError(guestError || "Preparing your free session. Please try again in a moment."); return; }
+    if (!legalAccepted) { setLegalAcceptanceError("Accept the current Terms of Service before sending a message."); return; }
     const trimmed = input.trim();
     const replyContent = withReplyContext(trimmed, replyTo);
     if ((!trimmed && !pastedImages.length && !attachedDocuments.length) || readingFilesRef.current || !activeSession) return;
@@ -1720,11 +1765,19 @@ export default function Home() {
     try {
       const result = authMode === "login"
         ? await supabase.auth.signInWithPassword({ email: authEmail, password: authPassword })
-        : await supabase.auth.signUp({ email: authEmail, password: authPassword });
+        : await supabase.auth.signUp({ email: authEmail, password: authPassword, options: { data: {
+          terms_version_presented: CURRENT_TERMS_VERSION,
+          privacy_version_presented: CURRENT_PRIVACY_VERSION,
+          legal_presented_at: new Date().toISOString(),
+        } } });
       if (result.error) setAuthError(result.error.message);
       else {
         setAuthPassword("");
-        if (result.data.session && !result.data.session.user.is_anonymous) { setShowSettings(false); setShowAccountForm(false); }
+        if (result.data.session && !result.data.session.user.is_anonymous) {
+          setPendingLegalAcceptance(acceptedTerms);
+          if (acceptedTerms) await acceptCurrentLegalTerms("signup", true);
+          setShowSettings(false); setShowAccountForm(false);
+        }
         else setAuthNotice("Check your email to confirm your account, then sign in to start chatting.");
       }
     } catch {
@@ -2039,7 +2092,7 @@ export default function Home() {
                       <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
                       {authMode === "signup" && <label className={styles.legalConsent}>
                         <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required />
-                        <span>I agree to the <Link href="/terms">Terms of Service</Link> and acknowledge the <Link href="/privacy">Privacy Policy</Link>. Email is required for account access and billing; Merune does not request marketing consent because it does not send marketing messages.</span>
+                        <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/privacy">Privacy Policy</Link> ({CURRENT_PRIVACY_VERSION}). Email is required for account access and billing. Merune does not request marketing consent because it does not send marketing messages.</span>
                       </label>}
                       {authError && <p className={styles.authError}>{authError}</p>}
                       {authNotice && <p role="status">{authNotice}</p>}
@@ -2080,9 +2133,9 @@ export default function Home() {
                 />
 
                 {usageSummary?.topupAvailable && <section className={styles.usageCard} aria-label="Additional usage">
-                  <p>You’ve reached your monthly limit. Add extra usage for a one-time C$4.20, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
-                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("topup")}>{billingBusy ? "Opening…" : "Add usage · C$4.20"}</button>
-                  <p className={styles.settingsNote}>C$4.20 CAD, charged once for 100 requests. Merune adds no separate fee; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/refunds">Refund policy</Link>.</p>
+                  <p>You’ve reached your monthly limit. Add extra usage for a one-time C${(TOPUP_AMOUNT / 100).toFixed(2)}, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
+                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("topup")}>{billingBusy ? "Opening…" : `Add usage · C$${(TOPUP_AMOUNT / 100).toFixed(2)}`}</button>
+                  <p className={styles.settingsNote}>C${(TOPUP_AMOUNT / 100).toFixed(2)} CAD, charged once for {TOPUP_CREDITS} requests. Merune adds no separate fee; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/refunds">Refund policy</Link>.</p>
                 </section>}
 
                 <section className={styles.accountSection} aria-labelledby="policies-title">
@@ -2490,6 +2543,14 @@ export default function Home() {
             {guestPhase === "failed" && <><button type="button" className={styles.profileButton} onClick={retryGuestInitialization}>Retry</button>
               <button type="button" className={styles.authSwitch} onClick={() => { setAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
           </div>}
+          {userId && legalAcceptanceChecked && !legalAccepted && <div className={styles.legalAcceptance} role={legalAcceptanceError ? "alert" : "group"} aria-label="Legal acceptance">
+            <label><input type="checkbox" checked={pendingLegalAcceptance} onChange={(event) => setPendingLegalAcceptance(event.target.checked)} />
+              <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/privacy">Privacy Policy</Link>. You must be 18 or older.</span>
+            </label>
+            <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={!pendingLegalAcceptance || legalAcceptanceBusy}
+              onClick={() => void acceptCurrentLegalTerms(isGuest ? "guest" : "account")}>{legalAcceptanceBusy ? "Saving…" : "Accept and continue"}</button>
+            {legalAcceptanceError && <span>{legalAcceptanceError}</span>}
+          </div>}
           {replyTo && <div className={styles.replyDraft}>
             <div className={styles.replyQuote} role="status"><strong>Replying to {replyTo.role === "user" ? "you" : "Merune"}</strong><span>{replyTo.text}</span></div>
             <button type="button" className={styles.settingsCloseButton} aria-label="Cancel reply" title="Cancel reply" onClick={() => setReplyTo(null)}>×</button>
@@ -2613,7 +2674,7 @@ export default function Home() {
           </div>
           <div className={styles.composerActions}>
           {isLoading ? <>
-            <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>Queue</button>
+            <button type="submit" className={styles.submitButton} disabled={!authChecked || !legalAccepted || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>Queue</button>
             <button type="button" className={`${styles.submitButton} ${styles.stopButton}`} onClick={() => {
               clearQueuedPrompts(activeChatId);
               queueDelayController.current?.abort();
@@ -2621,7 +2682,7 @@ export default function Home() {
               setError(null);
               setStatusText("Stopping current response…");
             }}>Stop</button>
-          </> : <button type="submit" className={styles.submitButton} disabled={!authChecked || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>
+          </> : <button type="submit" className={styles.submitButton} disabled={!authChecked || !legalAccepted || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>
             {!authChecked || guestPhase === "loading" ? "Getting ready…" : "Send"}
           </button>}
           </div>

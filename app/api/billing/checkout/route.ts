@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { premiumPriceId, validPremiumPrice } from "@/lib/billing-plans";
 import { TOPUP_AMOUNT, TOPUP_CURRENCY, TOPUP_CREDITS } from "@/lib/billing-topup";
 import { authenticateRequest } from "@/lib/server/auth";
+import { hasCurrentLegalAcceptance } from "@/lib/server/legal-acceptance";
 
 function appUrl(): string | null {
   const value = process.env.APP_URL;
@@ -19,6 +20,13 @@ export async function POST(request: NextRequest) {
   const context = await authenticateRequest(request);
   if (!context || context.user.is_anonymous) return NextResponse.json({ error: "Sign in before choosing a plan." }, { status: 401 });
   if (!context.adminClient) return NextResponse.json({ error: "Billing storage is not configured on the server." }, { status: 503 });
+  try {
+    if (!await hasCurrentLegalAcceptance(context.adminClient, context.user.id)) {
+      return NextResponse.json({ error: "Accept the current Terms of Service before checkout." }, { status: 403 });
+    }
+  } catch {
+    return NextResponse.json({ error: "Legal acceptance storage is unavailable." }, { status: 503 });
+  }
   const body = await request.json().catch(() => ({}));
   const isTopup = body.purchase === "topup";
   const credits = TOPUP_CREDITS;

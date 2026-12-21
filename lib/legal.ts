@@ -1,0 +1,33 @@
+export const BUSINESS_DETAILS = {
+  brand: "Merune",
+  publicWebsite: "https://askmerune.com",
+  legalOperator: "[OWNER FULL LEGAL NAME]",
+  structure: "individual sole proprietor",
+  jurisdiction: "Ontario, Canada",
+  mailingAddress: "[OWNER TO CONFIRM]",
+  supportContact: "[VERIFIED SUPPORT EMAIL]",
+  privacyContact: "[VERIFIED PRIVACY EMAIL]",
+  telephone: "[OWNER TO CONFIRM]",
+  registrationStatus: "pending",
+} as const;
+
+export const LEGAL_DRAFT_UPDATED = "December 20, 2026";
+
+export const POLICY_VERSIONS = {
+  terms: "draft-2026-12-20",
+  privacy: "draft-2026-12-20",
+  refunds: "draft-2026-12-20",
+  cookies: "draft-2026-12-20",
+} as const;
+
+export type PolicyName = keyof typeof POLICY_VERSIONS;
+export const CURRENT_TERMS_VERSION = POLICY_VERSIONS.terms;
+export const CURRENT_PRIVACY_VERSION = POLICY_VERSIONS.privacy;
+
+export function isUnconfirmedBusinessDetail(value: string): boolean {
+  return value.startsWith("[") && value.endsWith("]");
+}
+
+export function formatCad(cents: number): string {
+  return `C$${(cents / 100).toFixed(2)} CAD`;
+}

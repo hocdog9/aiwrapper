@@ -21,6 +21,7 @@ import { applyModelPerspective, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspect
 import { normalizeCustomMode } from "../custom-mode";
 import { CUSTOM_MODE_ITEM_ID, SMART_ROUTING_ITEM_ID } from "../shop";
 import { classifySmartRoute, selectSmartModel, type ModelMeasurement } from "../smart-routing";
+import { hasCurrentLegalAcceptance } from "./legal-acceptance";
 
 type ChatMessage = { role: string; content: string; images?: ImageAttachment[] };
 type ProviderChoice = { enabled?: boolean; model?: string; perspective?: ModelPerspective };
@@ -172,6 +173,13 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
   }
   if (!context) return safeErrorResponse("Sign in to use Merune.", 401);
   if (!context.adminClient) return safeErrorResponse("Server setup is incomplete: configure SUPABASE_SERVICE_ROLE_KEY before serving model requests.", 503);
+  try {
+    if (!await hasCurrentLegalAcceptance(context.adminClient, context.user.id)) {
+      return safeErrorResponse("Accept the current Terms of Service before sending a message.", 403);
+    }
+  } catch {
+    return safeErrorResponse("Legal acceptance storage is unavailable. Apply the latest Supabase migration.", 503);
+  }
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > 4_500_000) return safeErrorResponse("The request is too large. Reduce prompt or image size.", 413);
 
