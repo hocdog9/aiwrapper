@@ -12,8 +12,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ accepted: await hasCurrentLegalAcceptance(context.adminClient, context.user.id),
       termsVersion: CURRENT_TERMS_VERSION, privacyVersion: CURRENT_PRIVACY_VERSION },
       { headers: { "Cache-Control": "private, no-store" } });
-  } catch {
-    return NextResponse.json({ error: "Apply the legal acceptance migration before enabling this release." }, { status: 503 });
+  } catch (error) {
+    console.error("legal_acceptance_lookup_failed", error instanceof Error ? error.message : "unknown");
+    return NextResponse.json({ error: "Terms acceptance is temporarily unavailable. Please try again shortly." }, { status: 503 });
   }
 }
 
@@ -32,7 +33,10 @@ export async function POST(request: NextRequest) {
     acceptance_context: acceptanceContext,
     accepted_at: new Date().toISOString(),
   }, { onConflict: "user_id,terms_version" });
-  if (saved.error) return NextResponse.json({ error: "Could not record acceptance. Apply the legal acceptance migration." }, { status: 503 });
+  if (saved.error) {
+    console.error("legal_acceptance_save_failed", saved.error.code ?? "unknown");
+    return NextResponse.json({ error: "Terms acceptance is temporarily unavailable. Please try again shortly." }, { status: 503 });
+  }
   return NextResponse.json({ accepted: true, termsVersion: CURRENT_TERMS_VERSION, privacyVersion: CURRENT_PRIVACY_VERSION },
     { headers: { "Cache-Control": "private, no-store" } });
 }

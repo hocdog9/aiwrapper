@@ -24,8 +24,9 @@ export async function POST(request: NextRequest) {
     if (!await hasCurrentLegalAcceptance(context.adminClient, context.user.id)) {
       return NextResponse.json({ error: "Accept the current Terms of Service before checkout." }, { status: 403 });
     }
-  } catch {
-    return NextResponse.json({ error: "Legal acceptance storage is unavailable." }, { status: 503 });
+  } catch (error) {
+    console.error("legal_acceptance_lookup_failed", error instanceof Error ? error.message : "unknown");
+    return NextResponse.json({ error: "Terms acceptance is temporarily unavailable. Please try again shortly." }, { status: 503 });
   }
   const body = await request.json().catch(() => ({}));
   const isTopup = body.purchase === "topup";

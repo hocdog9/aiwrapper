@@ -12,11 +12,11 @@ export const BUSINESS_DETAILS = {
   registrationStatus: "pending",
 } as const;
 
-export const LEGAL_DRAFT_UPDATED = "December 20, 2026";
+export const LEGAL_DRAFT_UPDATED = "December 21, 2026";
 
 export const POLICY_VERSIONS = {
-  terms: "draft-2026-12-20",
-  privacy: "draft-2026-12-20",
+  terms: "draft-2026-12-21",
+  privacy: "draft-2026-12-21",
   refunds: "draft-2026-12-20",
   cookies: "draft-2026-12-20",
 } as const;

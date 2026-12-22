@@ -2092,7 +2092,7 @@ export default function Home() {
                       <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
                       {authMode === "signup" && <label className={styles.legalConsent}>
                         <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required />
-                        <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/privacy">Privacy Policy</Link> ({CURRENT_PRIVACY_VERSION}). Email is required for account access and billing. Merune does not request marketing consent because it does not send marketing messages.</span>
+                        <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/privacy">Privacy Policy</Link> ({CURRENT_PRIVACY_VERSION}). I am at least 13 and, if I am below the age of majority where I live, my parent or legal guardian has authorized my use of Merune. Email is required for account access and billing. Merune does not request marketing consent because it does not send marketing messages.</span>
                       </label>}
                       {authError && <p className={styles.authError}>{authError}</p>}
                       {authNotice && <p role="status">{authNotice}</p>}
@@ -2545,7 +2545,7 @@ export default function Home() {
           </div>}
           {userId && legalAcceptanceChecked && !legalAccepted && <div className={styles.legalAcceptance} role={legalAcceptanceError ? "alert" : "group"} aria-label="Legal acceptance">
             <label><input type="checkbox" checked={pendingLegalAcceptance} onChange={(event) => setPendingLegalAcceptance(event.target.checked)} />
-              <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/privacy">Privacy Policy</Link>. You must be 18 or older.</span>
+              <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/privacy">Privacy Policy</Link>. I am at least 13 and, if I am below the age of majority where I live, my parent or legal guardian has authorized my use of Merune.</span>
             </label>
             <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={!pendingLegalAcceptance || legalAcceptanceBusy}
               onClick={() => void acceptCurrentLegalTerms(isGuest ? "guest" : "account")}>{legalAcceptanceBusy ? "Saving…" : "Accept and continue"}</button>

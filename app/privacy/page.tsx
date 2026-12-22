@@ -54,7 +54,7 @@ export default function PrivacyPage() {
     <p>Merune will respond within applicable legal deadlines—generally 30 days under PIPEDA—subject to permitted extensions and notice. Applicable exceptions can limit access or deletion. If a concern is not resolved, you may contact the <a href="https://www.priv.gc.ca/en/report-a-concern/">Office of the Privacy Commissioner of Canada</a>.</p>
 
     <h2>Security, eligibility, and policy changes</h2>
-    <p>Merune uses server-held provider credentials, row-level database controls, authenticated APIs, signed Stripe webhooks, rate limits, and transport security supplied by its processors. No system is completely secure. Merune is intended for users aged 18 or older. Material policy updates should be communicated, and fresh consent should be requested where law requires it.</p>
+    <p>Merune uses server-held provider credentials, row-level database controls, authenticated APIs, signed Stripe webhooks, rate limits, and transport security supplied by its processors. No system is completely secure. Merune is intended for users aged 13 or older. A parent or legal guardian must authorize use by a user who is below the age of majority where they live. Material policy updates should be communicated, and fresh consent should be requested where law requires it.</p>
     <p>The reviewed source does not initialize advertising, behavioral analytics, or optional marketing trackers and does not implement sale of personal information. This is a repository finding, not confirmation of every production proxy or dashboard setting.</p>
     <p>See the <Link href="/cookies">Cookie &amp; Browser Storage Policy</Link> for local storage details.</p>
   </LegalPage>;

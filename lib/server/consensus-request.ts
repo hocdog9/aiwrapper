@@ -177,8 +177,9 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     if (!await hasCurrentLegalAcceptance(context.adminClient, context.user.id)) {
       return safeErrorResponse("Accept the current Terms of Service before sending a message.", 403);
     }
-  } catch {
-    return safeErrorResponse("Legal acceptance storage is unavailable. Apply the latest Supabase migration.", 503);
+  } catch (error) {
+    console.error("legal_acceptance_lookup_failed", providerErrorDetails(error));
+    return safeErrorResponse("Terms acceptance is temporarily unavailable. Please try again shortly.", 503);
   }
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > 4_500_000) return safeErrorResponse("The request is too large. Reduce prompt or image size.", 413);
