@@ -2576,6 +2576,19 @@ export default function Home() {
             </span>)}
           </div>}
           <div className={styles.composerInputShell}>
+          {pastedImages.length > 0 && (
+            <div className={styles.imagePreviewList} aria-label="Attached images">
+              {pastedImages.map((image, imageIndex) => (
+                <div key={`${image.dataUrl}-${imageIndex}`} className={styles.imagePreviewWrap}>
+                  <img className={styles.imagePreview} src={image.dataUrl} alt={image.name ?? `Attached image ${imageIndex + 1}`} />
+                  {image.name && <span className={styles.attachmentCaption}>{image.name}</span>}
+                  <button type="button" className={styles.removeImageButton} disabled={isReadingFiles} onClick={() => setPastedImages((current) => current.filter((_, index) => index !== imageIndex))} aria-label={`Remove ${image.name ?? `attached image ${imageIndex + 1}`}`}>
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           <textarea
             ref={composerRef}
             value={input}
@@ -2597,19 +2610,6 @@ export default function Home() {
               }
             }}
           />
-          {pastedImages.length > 0 && (
-            <div className={styles.imagePreviewList}>
-              {pastedImages.map((image, imageIndex) => (
-                <div key={`${image.dataUrl}-${imageIndex}`} className={styles.imagePreviewWrap}>
-                  <img className={styles.imagePreview} src={image.dataUrl} alt={image.name ?? `Attached image ${imageIndex + 1}`} />
-                  {image.name && <span className={styles.attachmentCaption}>{image.name}</span>}
-                  <button type="button" className={styles.removeImageButton} disabled={isReadingFiles} onClick={() => setPastedImages((current) => current.filter((_, index) => index !== imageIndex))} aria-label={`Remove ${image.name ?? `attached image ${imageIndex + 1}`}`}>
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
           <div className={styles.composerInlineActions}>
           <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isReadingFiles}
             onClick={() => fileInputRef.current?.click()} aria-label="Upload files" title="Upload files">

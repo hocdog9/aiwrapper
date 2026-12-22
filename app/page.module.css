@@ -1265,6 +1265,7 @@ select.settingsInput {
 
 .composerInputShell {
   display: flex;
+  flex-wrap: wrap;
   flex: 1;
   min-width: 0;
   align-items: flex-end;
@@ -1321,15 +1322,23 @@ select.settingsInput {
 
 .imagePreviewWrap {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex-shrink: 0;
+  min-width: 0;
+  padding-right: 18px;
 }
 
 .imagePreviewList {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
-  max-width: min(240px, 45%);
+  width: 100%;
+  max-width: 100%;
+  padding: 4px 8px 2px;
 }
 
 .imagePreview {
