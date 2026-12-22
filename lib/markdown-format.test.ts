@@ -22,6 +22,13 @@ test("currency amounts remain literal", () => {
   assert.match(html, /\$15 to \$25/);
   assert.doesNotMatch(html, /katex/);
 });
+test("currency ranges do not turn the prose between them into math", () => {
+  const html = render("For Sydney, budget about C$60–100 per person per day **for a comfortable mix of cafés, casual meals, and dinner.** A budget approach may be **C$35–55**; nicer restaurants cost more.");
+  assert.match(html, /C\$60–100 per person per day/);
+  assert.match(html, /<strong>for a comfortable mix of cafés, casual meals, and dinner\.<\/strong>/);
+  assert.match(html, /<strong>C\$35–55<\/strong>/);
+  assert.doesNotMatch(html, /katex|math-error/);
+});
 test("price tiers written directly in prose do not consume the text between them", () => {
   const html = render("For a $ lunch, try Revolver Pizza. For $$, my pick is Mrakovic Meat & Deli. A $$$ option is nearby.");
   assert.match(html, /For a \$ lunch/);
