@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { modelPricing, type ProviderPrice, type TokenUsage } from "./model-pricing";
-import { buildClaudeRequest, invokeProvider, type ProviderInvocation } from "./providers";
+import { buildClaudeRequest, geminiOutputLimit, geminiThinkingConfig, invokeProvider, type ProviderInvocation } from "./providers";
 
 export const unavailable = "Merune cannot verify the cost of this model right now. Please choose another model.";
 export class SpendingError extends Error {}
@@ -34,8 +34,13 @@ export function quote(input: ProviderInvocation, price: ProviderPrice | undefine
   // Byte bound for text, plus envelope overhead and configured worst-case image and thinking limits.
   const inputBound = Buffer.byteLength(text) + 512 + 64 * (input.claudeConversation?.length ?? 1)
     + images.length * (price.maxImageTokens ?? 0);
+  const thinking = input.provider === "Gemini" ? geminiThinkingConfig(input.model) : undefined;
+  // Gemini's output cap includes thoughts. Keep an extra allowance for the explicit
+  // 2.5 thinking budget and preserve the configured bound for unverified models.
+  const extraThinking = Math.max(price.maxReasoningTokens ?? 0,
+    thinking && "thinkingBudget" in thinking ? thinking.thinkingBudget : 0);
   const outputBound = claude?.max_tokens ?? (input.provider === "Gemini"
-    ? Math.max(4096, input.maxOutputTokens ?? 0) + price.maxReasoningTokens! : input.maxOutputTokens ?? 1024);
+    ? geminiOutputLimit(input) + extraThinking : input.maxOutputTokens ?? 1024);
   const inputRate = Math.max(price.inputMicrosPerMillion, price.cachedInputMicrosPerMillion, price.cacheWriteInputMicrosPerMillion ?? 0);
   const max = ceilMicros(BigInt(inputBound) * BigInt(inputRate) + BigInt(outputBound) * BigInt(price.outputMicrosPerMillion))
     + BigInt(price.maxExtraMicros);

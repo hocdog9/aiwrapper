@@ -47,8 +47,8 @@ test("Gemini empty responses retain safe finish diagnostics", () => {
   assert.match(safeProviderError(error), /output allowance/i);
 });
 
-test("newer Gemini models use low thinking while older models keep provider defaults", () => {
+test("newer Gemini models use low thinking and 2.5 Flash-Lite uses a fixed budget", () => {
   assert.deepEqual(geminiThinkingConfig("gemini-4-hydrogen"), { thinkingLevel: "LOW" });
   assert.deepEqual(geminiThinkingConfig("gemini-3.8-flash"), { thinkingLevel: "LOW" });
-  assert.equal(geminiThinkingConfig("gemini-2.5-flash-lite"), undefined);
+  assert.deepEqual(geminiThinkingConfig("gemini-2.5-flash-lite"), { thinkingBudget: 512 });
 });

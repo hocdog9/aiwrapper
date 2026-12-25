@@ -105,6 +105,22 @@ test("economy text calls have verified rates and fit the initial comparison budg
   assert.equal(quote(batch, prices.Claude?.[model]).pricing.outputBound, 16000);
 });
 
+test("logo follow-up fits three reservations and GPT comparison under the five-cent limit", () => {
+  const prices = modelPricing();
+  const prompt = "generate a logo for an ai startup\none more try";
+  for (const gemini of ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]) {
+    const answers = [
+      quote({ ...input, prompt, model: "gpt-5-nano" }, prices.GPT?.["gpt-5-nano"]),
+      quote({ ...input, prompt, provider: "Gemini", model: gemini }, prices.Gemini?.[gemini]),
+      quote(budgetedInput({ ...input, prompt, provider: "Claude", model: "claude-haiku-5-5" }), prices.Claude?.["claude-haiku-5-5"]),
+    ];
+    const synthesis = quote({ ...input, model: "gpt-5-nano", prompt: prompt + "x".repeat(10000), maxOutputTokens: 4096 }, prices.GPT?.["gpt-5-nano"]);
+    const reserved = [...answers, synthesis].reduce((sum, call) => sum + Math.ceil(Number(call.max) * 1.15), 0);
+    assert.ok(reserved <= 50000);
+    assert.equal(answers[1].pricing.outputBound, gemini === "gemini-2.5-flash-lite" ? 4608 : 4096);
+  }
+});
+
 test("quote accounts for model-specific reasoning, image and cache bounds", () => {
   assert.throws(() => quote(input, undefined));
   assert.throws(() => quote({ ...input, provider: "Gemini" }, price));

@@ -123,9 +123,14 @@ export function safeProviderError(error: unknown): string {
   return "The provider could not complete this request. Try again or check the provider status.";
 }
 
-export function geminiThinkingConfig(model: string): { thinkingLevel: ThinkingLevel } | undefined {
+export function geminiThinkingConfig(model: string): { thinkingLevel: ThinkingLevel } | { thinkingBudget: number } | undefined {
+  if (model === "gemini-2.5-flash-lite") return { thinkingBudget: 512 };
   const major = Number(model.match(/^gemini-(\d+)/i)?.[1]);
   return major >= 3 ? { thinkingLevel: ThinkingLevel.LOW } : undefined;
+}
+
+export function geminiOutputLimit(input: Pick<ProviderInvocation, "maxOutputTokens">) {
+  return Math.max(4096, input.maxOutputTokens ?? 0);
 }
 
 export function describeGeminiEmptyResponse(response: {
@@ -184,7 +189,7 @@ export async function invokeProvider(input: ProviderInvocation): Promise<Provide
       contents: [{ role: "user", parts: [{ text: input.prompt }, ...images.map((image) => ({ inlineData: { mimeType: image.mimeType, data: image.dataUrl.split(",")[1] } }))] }],
       config: {
         abortSignal: input.signal,
-        maxOutputTokens: Math.max(input.maxOutputTokens ?? 0, 4096),
+        maxOutputTokens: geminiOutputLimit(input),
         temperature: 0.4,
         ...(geminiThinkingConfig(input.model) ? { thinkingConfig: geminiThinkingConfig(input.model) } : {}),
       },

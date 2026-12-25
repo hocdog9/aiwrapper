@@ -42,12 +42,12 @@ const standardRates: ModelPricing = {
     "gemini-2.5-flash-lite": {
       inputMicrosPerMillion: 100000, outputMicrosPerMillion: 400000, cachedInputMicrosPerMillion: 10000,
       source: "https://ai.google.dev/gemini-api/docs/pricing#gemini-2.5-flash-lite",
-      verifiedAt: "2026-12-25", economy: true, maxExtraMicros: 0, maxReasoningTokens: 65536,
+      verifiedAt: "2026-12-25", economy: true, maxExtraMicros: 0, maxReasoningTokens: 512,
     },
     "gemini-3.5-flash-lite": {
       inputMicrosPerMillion: 300000, outputMicrosPerMillion: 2500000, cachedInputMicrosPerMillion: 30000,
       source: "https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite",
-      verifiedAt: "2026-12-25", economy: true, maxExtraMicros: 0, maxReasoningTokens: 65536,
+      verifiedAt: "2026-12-25", economy: true, maxExtraMicros: 0, maxReasoningTokens: 0,
     },
   },
   Claude: {
