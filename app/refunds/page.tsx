@@ -1,20 +1,37 @@
 import Link from "next/link";
 import { LegalPage } from "../components/LegalPage";
-import { TOPUP_AMOUNT, TOPUP_CREDITS } from "@/lib/billing-topup";
-import { BUSINESS_DETAILS, formatCad } from "@/lib/legal";
+import { BUSINESS_DETAILS } from "@/lib/legal";
+import { TOPUP_CREDITS } from "@/lib/billing-topup";
 
 export default function RefundsPage() {
-  return <LegalPage title="Refund Policy" policy="refunds" review={<p>Confirm the effective date. Approve the voluntary 7-day subscription and 14-day unused-top-up windows. The requested non-expiring top-up rule conflicts with current code and must not be published until the entitlement system changes.</p>}>
-    <p>This draft proposes voluntary refund rules in addition to rights that cannot legally be limited. Request help at <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a>. Merune does not yet have an automated refund-request form.</p>
-    <h2>Subscriptions</h2>
-    <ul><li><strong>First payment:</strong> proposed refund requests are accepted within 7 calendar days after the first subscription purchase.</li><li><strong>Renewals:</strong> ordinary renewal payments are generally non-refundable, except for billing errors, material service failures, or remedies required by law.</li><li><strong>Cancellation:</strong> use Account → Manage subscription. Cancellation stops future renewal on the effective date Stripe displays and normally preserves paid access until then.</li><li><strong>Portal failure:</strong> contact <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a> for assisted cancellation. Cancelling a subscription does not delete the account.</li></ul>
-    <h2>One-time usage top-ups</h2>
-    <p>Checkout is the source of truth for the current price and quantity. The current configuration is {formatCad(TOPUP_AMOUNT)} for {TOPUP_CREDITS} additional requests. A top-up does not renew.</p>
-    <p>Proposed voluntary rule: an entirely unused top-up may be refunded within 14 calendar days after purchase. A consumed or partly consumed top-up is generally non-refundable unless there is a billing error, an undelivered purchase, a material service failure, or a mandatory legal remedy. If refunded, associated unused entitlement will be removed consistently.</p>
-    <aside className="policy-warning"><strong>Implementation mismatch:</strong> purchased top-ups currently expire at the end of the billing period shown at checkout. The requested non-expiring treatment is not implemented. Merune must not promise non-expiry until the database, checkout disclosure, usage accounting, renewal behavior, and existing balances are migrated safely.</aside>
-    <h2>Reward credits are different</h2><p>Promotional reward credits are not purchased AI usage and have no cash value. Correcting a payment can also require correcting credits or rewards that were awarded because of that payment.</p>
-    <h2>Billing problems and timing</h2>
-    <p>Merune will investigate duplicate charges, incorrect amounts, suspected unauthorized payments, undelivered purchases, and material service failures. The proposed service target is to answer within 5 business days and initiate an approved refund within 10 business days, or sooner where law requires. Banks and payment providers can take additional time to post a refund. Refunds will normally go to the original payment method where practicable.</p>
-    <p>Nothing in this draft limits statutory cancellation, refund, consumer-protection, or payment-dispute rights. See the <Link href="/terms">Terms of Service</Link> for renewal and usage terms.</p>
+  const support = <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a>;
+  return <LegalPage title="Refund and Cancellation Policy" policy="refunds" review={<p>Confirm the effective date, operator details, cancellation settings and consumer rights before launch.</p>}>
+    <h2>1. All Sales Are Final</h2>
+    <p>All purchases made through Merune, including subscriptions, subscription renewals, additional credits and plan upgrades, are final and non-refundable, except where required by applicable law.</p>
+    <h2>2. Subscription Payments</h2>
+    <p>Subscriptions automatically renew at the applicable billing frequency until cancelled. Except where required by applicable law, Merune does not provide refunds or prorated reimbursements for:</p>
+    <ul>
+      <li>Partially used subscription periods</li>
+      <li>Unused subscription periods</li>
+      <li>Unused credits or allowances</li>
+      <li>Changes of mind</li>
+      <li>Failure to cancel before a properly disclosed renewal</li>
+      <li>Dissatisfaction with individual AI-generated responses</li>
+      <li>Accidental purchases</li>
+    </ul>
+    <h2>3. Credit Purchases</h2>
+    <p>Purchased credits are non-refundable and have no cash redemption value, except where required by applicable law. When you exhaust your monthly allowance, you can purchase {TOPUP_CREDITS} extra requests. They expire at the end of the usage month in which Merune applies the payment, including on annual Premium. Unused requests do not roll over. Reward credits are separate.</p>
+    <h2>4. Subscription Cancellation</h2>
+    <p>Go to Account → Manage subscription to cancel. Cancellation prevents future automatic renewals. You retain paid access until the end of your current billing period unless the law requires otherwise or you explicitly agree to a different date. Cancellation does not automatically result in a refund for the current period. If the portal fails, contact {support}.</p>
+    <h2>5. AI-Generated Content</h2>
+    <p>AI-generated responses may vary in quality, accuracy, completeness and usefulness. Merune does not guarantee that individual responses will satisfy your expectations. Dissatisfaction with an individual response does not independently entitle you to a refund, subject to applicable consumer protection rights.</p>
+    <h2>6. Billing Errors and Service Issues</h2>
+    <p>Contact {support} about incorrect charges, duplicate transactions or missing purchases. Merune will investigate and provide appropriate corrections or remedies where warranted or legally required.</p>
+    <h2>7. Discretionary Refunds</h2>
+    <p>Merune may, at its sole discretion, issue goodwill refunds in exceptional circumstances. A discretionary refund does not establish an entitlement to future refunds or create a precedent for other customers.</p>
+    <h2>8. Statutory Consumer Rights</h2>
+    <p>Nothing in this policy excludes, restricts or modifies mandatory consumer protection rights, statutory cancellation rights, warranties or remedies. Merune will provide refunds and other remedies required by law. You retain your right to dispute payments.</p>
+    <h2>9. Contact</h2>
+    <p>For billing, cancellation and refund inquiries, email {support}. See the <Link href="/terms">Terms of Service</Link>.</p>
   </LegalPage>;
 }

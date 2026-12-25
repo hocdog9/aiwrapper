@@ -7,6 +7,8 @@ import { generationDots, generationLabel, readGenerationResponse, type Generatio
 import { normalizeMarkdown } from "@/lib/markdown-format";
 import { ECONOMY_MODELS } from "@/lib/model-defaults";
 import { type BillingInterval } from "@/lib/billing-plans";
+import { BillingRecords, PurchaseReview } from "./components/PurchaseReview";
+import { purchaseDetails, type Purchase } from "@/lib/purchase";
 import { TOPUP_AMOUNT, TOPUP_CREDITS } from "@/lib/billing-topup";
 import { hydrateLatestResult } from "@/lib/conversation-prompt";
 import { withReplyContext, type MessageReply } from "@/lib/message-reply";
@@ -34,7 +36,7 @@ import { getWorkspaceLimits } from "@/lib/workspace-limits";
 import { answerVotes } from "@/lib/share-card";
 import { GuestInitializationError, guestFailureCode, guestFailureMessage, type GuestInitializationPhase } from "@/lib/guest-session";
 import { COMPOSER_EXAMPLE_PROMPTS, nextComposerPromptIndex } from "@/lib/composer-prompts";
-import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal";
+import { BUSINESS_DETAILS, CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal";
 
 const THEME_KEY = "consensus-ai-theme";
 const SIDEBAR_COLLAPSED_KEY = "merune-sidebar-collapsed";
@@ -594,6 +596,7 @@ export default function Home() {
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [usageSummary, setUsageSummary] = useState<UsageSummary | null>(null);
   const [billingBusy, setBillingBusy] = useState(false);
+  const [review, setReview] = useState<Purchase | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState("");
   const [modelCatalog, setModelCatalog] = useState<ModelCatalog>(fallbackModels);
@@ -622,6 +625,8 @@ export default function Home() {
   const [browserDataNotice, setBrowserDataNotice] = useState("");
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
+  const [reviewOwner, setReviewOwner] = useState("");
+  if (review && (reviewOwner !== userId || !showSettings || settingsTab !== 1)) setReview(null);
   const [modelRefresh, setModelRefresh] = useState(0);
   const [customMode, setCustomMode] = useState<CustomMode | null>(null);
   const [customModeNameDraft, setCustomModeNameDraft] = useState("");
@@ -1716,15 +1721,20 @@ export default function Home() {
     setChatMenu(null);
   }
 
-  async function startCheckout(purchase: "premium" | "topup" = "premium", interval: BillingInterval = "month") {
+  function reviewPurchase(kind: Purchase) {
     if (isGuest) { setShowAccountForm(true); setAuthMode("signup"); setShowSettings(true); return; }
-    if (billingBusy) return;
+    setReviewOwner(userId);
+    setReview(kind);
+  }
+
+  async function startCheckout() {
+    if (billingBusy || !review) return;
     setBillingBusy(true);
     setProfileSyncError("");
     try {
       const response = await authenticatedFetch("/api/billing/checkout", {
         method: "POST",
-        body: JSON.stringify(purchase === "topup" ? { purchase } : { planId: "premium", interval }),
+        body: JSON.stringify({ consent: { ...purchaseDetails(review), accepted: true } }),
       });
       const payload = await response.json() as { url?: string; error?: string };
       if (!response.ok || !payload.url) throw new Error(payload.error ?? "Checkout is unavailable.");
@@ -2119,7 +2129,8 @@ export default function Home() {
                   longestStreak={usageSummary.longestStreak ?? null}
                 />}
 
-                <Pricing
+                {!isGuest && userId && <BillingRecords key={userId} request={authenticatedFetch} premium={usageSummary?.plan === "premium"} />}
+                {review ? <PurchaseReview key={review} kind={review} busy={billingBusy} submit={() => void startCheckout()} cancel={() => setReview(null)} /> : <Pricing
                   plan={usageSummary?.plan === "premium" ? "premium" : "free"}
                   billingInterval={usageSummary?.billingInterval}
                   subscriptionActive={Boolean(usageSummary && ["active", "trialing"].includes(usageSummary.subscriptionStatus))}
@@ -2127,14 +2138,15 @@ export default function Home() {
                   hasBillingAccount={Boolean(usageSummary?.hasBillingAccount)}
                   onCheckout={(interval) => {
                     if (isGuest) setSettingsTab(1);
-                    void startCheckout("premium", interval);
+                    reviewPurchase(interval);
                   }}
                   onManageSubscription={() => void openBillingPortal()}
-                />
+                />}
 
-                {usageSummary?.topupAvailable && <section className={styles.usageCard} aria-label="Additional usage">
+                {!review && usageSummary?.topupAvailable && <section className={styles.usageCard} aria-label="Additional usage">
                   <p>You’ve reached your monthly limit. Add extra usage for a one-time C${(TOPUP_AMOUNT / 100).toFixed(2)}, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
-                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => void startCheckout("topup")}>{billingBusy ? "Opening…" : `Add usage · C$${(TOPUP_AMOUNT / 100).toFixed(2)}`}</button>
+                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => reviewPurchase("topup")}>{billingBusy ? "Opening…" : `Add usage · C$${(TOPUP_AMOUNT / 100).toFixed(2)}`}</button>
+                  <p className={styles.billingDisclosure}>One-time purchase. All sales are final, except where required by law. <Link href="/refunds">View refund policy</Link>.</p>
                   <p className={styles.settingsNote}>C${(TOPUP_AMOUNT / 100).toFixed(2)} CAD, charged once for {TOPUP_CREDITS} requests. Merune adds no separate fee; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/refunds">Refund policy</Link>.</p>
                 </section>}
 
@@ -2145,6 +2157,7 @@ export default function Home() {
                     <Link href="/terms">Terms of Service</Link><Link href="/privacy">Privacy Policy</Link>
                     <Link href="/refunds">Refund Policy</Link><Link href="/cookies">Cookie &amp; storage policy</Link>
                   </nav>
+                  <p className={styles.settingsNote}>General <a href={`mailto:${BUSINESS_DETAILS.generalContact}`}>{BUSINESS_DETAILS.generalContact}</a> · Support and billing <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a> · Legal and privacy <a href={`mailto:${BUSINESS_DETAILS.privacyContact}`}>{BUSINESS_DETAILS.privacyContact}</a></p>
                   <div className={styles.browserDataRow}>
                     <div><strong>Browser data</strong><p className={styles.settingsNote}>No optional analytics or advertising tracking is active. Clear Merune&apos;s theme, sidebar layout, local chat cache, and pending referral data here.</p></div>
                     <button type="button" className={styles.profileButton} onClick={clearBrowserData}>Clear local data</button>

@@ -1,6 +1,6 @@
 export const BUSINESS_DETAILS = {
   brand: "Merune",
-  publicWebsite: "https://askmerune.com",
+  publicWebsite: "https://www.askmerune.com",
   legalOperator: "[OWNER FULL LEGAL NAME]",
   structure: "individual sole proprietor",
   jurisdiction: "Ontario, Canada",
@@ -12,12 +12,13 @@ export const BUSINESS_DETAILS = {
   registrationStatus: "pending",
 } as const;
 
-export const LEGAL_DRAFT_UPDATED = "December 21, 2026";
+export const LEGAL_DRAFT_UPDATED = "December 25, 2026";
+export const PURCHASE_POLICY_DATE = "December 25, 2026";
 
 export const POLICY_VERSIONS = {
-  terms: "draft-2026-12-21",
-  privacy: "draft-2026-12-21",
-  refunds: "draft-2026-12-20",
+  terms: "2026-12-25",
+  privacy: "draft-2026-12-25",
+  refunds: "2026-12-25",
   cookies: "draft-2026-12-20",
 } as const;
 

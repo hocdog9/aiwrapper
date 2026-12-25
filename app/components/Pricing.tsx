@@ -74,6 +74,7 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
                 onClick={onManageSubscription}>{billingBusy ? "Opening…" : "Manage subscription"}</button> :
               <button type="button" className={styles.profileButton} disabled={billingBusy}
                 onClick={() => onCheckout(tier.id)}>{billingBusy ? "Opening…" : `Choose ${tier.id === "month" ? "monthly" : "annual"}`}</button>}
+          {tier.id !== "free" && <p className={styles.billingDisclosure}>Renews automatically until cancelled. All sales are final, except where required by law. <Link href="/refunds">View refund policy</Link>.</p>}
         </article>;
       })}
     </div>

@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const stripe = new Stripe(secretKey);
     const session = await stripe.billingPortal.sessions.create({
       customer: data.stripe_customer_id,
-      return_url: new URL("/", baseUrl).toString(),
+      return_url: new URL("/?settings=account", baseUrl).toString(),
     });
     return NextResponse.json({ url: session.url });
   } catch {

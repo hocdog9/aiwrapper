@@ -50,6 +50,9 @@ test("annual billing SQL renews monthly, preserves retries/top-ups, and limits a
     assert.equal((await row()).credits_used, 1);
     // Re-delivery, including a different event for the same subscription period, must not refill usage.
     await db.query(`select sync_billing_subscription($1,'premium','cus_test','sub_test','active','year',date_trunc('month',now()),date_trunc('month',now())+interval '1 year',101)`, [user]);
+    // A scheduled cancellation remains active until Stripe ends the subscription.
+    assert.equal((await row()).plan_id, "premium");
+    assert.equal((await row()).included_credits, 500);
     assert.equal((await row()).credits_used, 1);
     await db.query(`select finish_chat_request($1,$2,'{}'::jsonb,true)`, [user, request]);
     assert.equal((await row()).credits_used, 0);

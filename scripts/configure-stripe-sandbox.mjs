@@ -36,7 +36,7 @@ try {
     ? await stripe.billingPortal.configurations.update(configurations.data[0].id, portalSettings)
     : await stripe.billingPortal.configurations.create(portalSettings);
   const url = `${appUrl}/api/billing/webhook`;
-  const events = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.payment_failed', 'invoice.paid', 'checkout.session.async_payment_succeeded'];
+  const events = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.payment_failed', 'invoice.paid', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'checkout.session.expired'];
   let endpoint;
   for await (const item of stripe.webhookEndpoints.list({ limit: 100 })) {
     if (item.url === url) { endpoint = item; break; }

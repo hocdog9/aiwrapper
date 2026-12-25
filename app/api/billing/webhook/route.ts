@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { paidTopup } from "@/lib/billing-topup";
 import { createAdminClient } from "@/lib/server/auth";
+import { confirmPurchase } from "@/lib/server/purchase-confirmation";
 import { subscriptionRewardCredits, type SubscriptionRewardInterval } from "@/lib/subscription-rewards";
 
 export const runtime = "nodejs";
@@ -87,7 +88,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    if (["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(verifiedEvent.type)) {
+    if (["checkout.session.expired", "checkout.session.async_payment_failed"].includes(verifiedEvent.type)) {
+      await confirmPurchase(admin, verifiedEvent.data.object as Stripe.Checkout.Session, verifiedEvent.created,
+        verifiedEvent.type === "checkout.session.expired" ? "expired" : "failed");
+    } else if (["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(verifiedEvent.type)) {
       const session = verifiedEvent.data.object as Stripe.Checkout.Session;
       const userId = session.metadata?.userId ?? session.client_reference_id;
       const planId = session.metadata?.planId;
@@ -98,10 +102,11 @@ export async function POST(request: NextRequest) {
         const { error } = await admin.rpc("apply_billing_topup", topup);
         if (error) throw new Error("Could not apply top-up.");
       }
-      if (session.mode === "subscription" && userId && planId && customerId && subscriptionId) {
+      if (session.mode === "subscription" && session.payment_status === "paid" && userId && planId && customerId && subscriptionId) {
         const subscription = await new Stripe(secretKey).subscriptions.retrieve(subscriptionId);
         await applySubscription(admin, subscription, verifiedEvent.created, userId);
       }
+      if (session.payment_status === "paid") await confirmPurchase(admin, session, verifiedEvent.created, "paid");
     } else if (["customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"].includes(verifiedEvent.type)) {
       const eventSubscription = verifiedEvent.data.object as Stripe.Subscription;
       // Re-read current Stripe state rather than replaying stale status from an old delivery.

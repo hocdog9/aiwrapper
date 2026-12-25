@@ -501,7 +501,11 @@
 .policyLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: .75rem; }
 .browserDataRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid #94a3b840; border-radius: 10px; }
 .browserDataRow p { margin-top: 4px; }
-.billingDisclosure { font-size: .7rem; line-height: 1.45; }
+.billingDisclosure { font-size: .78rem; line-height: 1.45; }
+.usageCard .legalConsent { font-size: .88rem; margin-block: 12px; }
+.usageCard p.billingDisclosure, .usageCard:has(.legalConsent) p { font-size: .82rem; }
+.usageCard .profileButton { margin-top: 6px; }
+.usageCard { overflow-wrap: anywhere; }
 .shareDialog { display: grid; gap: 12px; margin-top: 12px; padding: 14px; border: 1px solid #94a3b840; border-radius: 14px; background: #f8fafc; }
 .dark .shareDialog { background: #0f172a; }
 .sharePreview { display: grid; gap: 10px; padding: 16px; border: 1px solid #94a3b840; border-radius: 12px; background: white; }
