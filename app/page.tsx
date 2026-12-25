@@ -461,12 +461,12 @@ function ConsensusDetails({
           </div>
           {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => {
             const enabledCount = (["GPT", "Gemini", "Claude"] as ProviderName[]).filter(item => rerunSettings[item].enabled).length;
-            const options = [...new Set([rerunSettings[provider].model, ...modelCatalog[provider]])];
+            const options = modelCatalog[provider];
             return <div key={provider}>
               <div className={styles.modelPickerRow}>
                 <label className={styles.providerCheck}>
                   <input type="checkbox" checked={rerunSettings[provider].enabled}
-                    disabled={rerunSettings[provider].enabled && enabledCount === 1}
+                    disabled={!options.length || (rerunSettings[provider].enabled && enabledCount === 1)}
                     onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], enabled: event.target.checked } }))} />
                   {provider}
                 </label>
@@ -1234,19 +1234,25 @@ export default function Home() {
         if (controller.signal.aborted) return;
         if (!response.ok) throw new Error("Models unavailable");
         if (payload.models) {
-          setModelCatalog((current) => ({
-            GPT: payload.models?.GPT.length ? payload.models.GPT : current.GPT,
-            Gemini: payload.models?.Gemini.length ? payload.models.Gemini : current.Gemini,
-            Claude: payload.models?.Claude.length ? payload.models.Claude : current.Claude,
-          }));
+          setModelCatalog(payload.models);
           setSettings((current) => {
             const applyEconomy = payload.useEconomyDefaults && !current.economyDefaultsApplied;
             const nextSettings = { ...current, economyDefaultsApplied: true };
             for (const provider of ["GPT", "Gemini", "Claude"] as ProviderName[]) {
               const available = payload.models?.[provider] ?? [];
-              if (!payload.loaded?.[provider] || !available.length || (!applyEconomy && current[provider].manualModel && available.includes(current[provider].model))) continue;
+              if (!payload.loaded?.[provider]) continue;
+              if (!available.length) {
+                nextSettings[provider] = { ...current[provider], enabled: false };
+                continue;
+              }
+              if (!applyEconomy && current[provider].manualModel && available.includes(current[provider].model)) continue;
               const preferred = payload.defaults?.[provider] ?? available[0];
               nextSettings[provider] = { ...current[provider], model: preferred };
+            }
+            const providers: ProviderName[] = ["GPT", "Gemini", "Claude"];
+            if (!providers.some(provider => nextSettings[provider].enabled)) {
+              const first = providers.find(provider => payload.models?.[provider].length);
+              if (first) nextSettings[first] = { ...nextSettings[first], enabled: true };
             }
             return nextSettings;
           });
@@ -2187,7 +2193,7 @@ export default function Home() {
                 <input
                   type="checkbox"
                   checked={settings[provider].enabled}
-                  disabled={settings[provider].enabled && Object.values(settings).filter((value) => typeof value === "object" && value.enabled).length <= 1 || isLoading}
+                  disabled={!modelIds.length || (settings[provider].enabled && Object.values(settings).filter((value) => typeof value === "object" && value.enabled).length <= 1) || isLoading}
                   onChange={(event) => setSettings((current) => ({
                     ...current,
                     [provider]: { ...current[provider], enabled: event.target.checked },
@@ -2655,7 +2661,7 @@ export default function Home() {
                 <div className={styles.modelPickerRow}>
                 <label className={styles.providerCheck}>
                   <input type="checkbox" checked={settings[provider].enabled}
-                    disabled={settings[provider].enabled &&
+                    disabled={!modelCatalog[provider].length || settings[provider].enabled &&
                       ((["GPT", "Gemini", "Claude"] as ProviderName[]).filter(p => settings[p].enabled).length === 1)}
                     onChange={event => setSettings(current => ({
                       ...current, [provider]: { ...current[provider], enabled: event.target.checked },

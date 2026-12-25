@@ -3,6 +3,8 @@ import { discoverModels } from "./model-discovery";
 import { selectRecentModels } from "./providers";
 import { resolveProviderCredential } from "./credentials";
 import { ECONOMY_MODELS } from "../model-defaults";
+import { modelPricing } from "./model-pricing";
+import { quote, serviceState } from "./spending";
 
 import type { AuthenticatedContext } from "./auth";
 import type { BillingMode } from "./credentials";
@@ -56,13 +58,25 @@ export async function getModelAllowlist(
 
   const fallback = resolveModelChoices(plan?.allowed_models);
   const configured = plan?.allowed_models as Partial<Record<ProviderName, string[]>> | undefined;
+  if (!context.adminClient) throw new Error("Model controls unavailable.");
+  const controls = await serviceState(context.adminClient);
+  const pricing = modelPricing();
   const entries = await Promise.all((["GPT", "Gemini", "Claude"] as ProviderName[]).map(async provider => {
+    const eligible = (models: string[]) => models.filter(model => {
+      const price = controls.rates[provider + ":" + model] ?? pricing[provider]?.[model];
+      if (controls.disabled.includes(provider) || controls.disabled.includes("model:" + model) ||
+          (controls.low_cost && !price?.economy)) return false;
+      try {
+        quote({ provider, model, prompt: "", apiKey: "" }, price);
+        return true;
+      } catch { return false; }
+    }).slice(0, 3);
     // Explicit operator/plan restrictions always take precedence over discovery.
-    if (configured?.[provider]?.length || process.env[MODEL_LIST_ENV[provider]]?.trim()) return [provider, fallback[provider]];
+    if (configured?.[provider]?.length || process.env[MODEL_LIST_ENV[provider]]?.trim()) return [provider, eligible(fallback[provider])];
     try {
       const { apiKey } = await resolveProviderCredential(context, provider, billingMode);
-      return [provider, await discoverModels(provider, apiKey, forceRefresh)];
-    } catch { return [provider, fallback[provider]]; }
+      return [provider, eligible(await discoverModels(provider, apiKey, forceRefresh))];
+    } catch { return [provider, eligible([ECONOMY_MODELS[provider], ...fallback[provider]])]; }
   }));
   return Object.fromEntries(entries);
 }

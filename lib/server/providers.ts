@@ -29,6 +29,7 @@ export type ProviderInvocation = {
   prompt: string;
   images?: ImageAttachment[];
   maxOutputTokens?: number;
+  adaptiveTokenFloor?: number;
   claudeConversation?: ClaudeConversationMessage[];
   claudeSystemPrompt?: string;
 };
@@ -63,7 +64,7 @@ export function buildClaudeRequest(input: Omit<ProviderInvocation, "provider" | 
     model: input.model,
     // Claude 5 models use adaptive thinking by default. Thinking counts against
     // max_tokens and can otherwise consume a small budget before any text is emitted.
-    max_tokens: usesAdaptiveThinking ? Math.max(input.maxOutputTokens ?? 0, 16_000) : input.maxOutputTokens ?? 1024,
+    max_tokens: usesAdaptiveThinking ? Math.max(input.maxOutputTokens ?? 0, input.adaptiveTokenFloor ?? 16_000) : input.maxOutputTokens ?? 1024,
     stream: false as const,
     ...(usesAdaptiveThinking ? { output_config: { effort: "low" as const } } : {}),
     ...(input.claudeConversation?.length ? {
@@ -236,5 +237,5 @@ export async function listTextModels(provider: ProviderName, apiKey: string): Pr
       if (model.id.startsWith("claude-") && !NON_TEXT_MODEL_TERMS.some((term) => model.id.toLowerCase().includes(term))) models.push({ id: model.id, createdAt: Date.parse(model.created_at) });
     }
   }
-  return selectRecentModels(models);
+  return selectRecentModels(models, models.length);
 }

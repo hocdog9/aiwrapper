@@ -16,7 +16,7 @@ import { authenticateRequest } from "./auth";
 import { getBillingMode, resolveProviderCredential, type BillingMode } from "./credentials";
 import { estimateProviderCostMicros, type ProviderName, type TokenUsage } from "./model-pricing";
 import { safeProviderError, type ImageAttachment } from "./providers";
-import { guardedProvider, serviceState } from "./spending";
+import { guardedProvider, serviceState, SpendingError } from "./spending";
 import { getModelAllowlist } from "./model-policy";
 import { applyModelPerspective, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, perspectiveItemId, type ModelPerspective } from "../model-perspective";
 import { normalizeCustomMode } from "../custom-mode";
@@ -238,7 +238,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
         ? requestSettings[provider]!.model!
         : defaults[provider]);
       if (modelAllowlist && !modelAllowlist[provider]?.includes(selectedModel)) {
-        return safeErrorResponse(`${selectedModel} is not included in your plan. Choose a model available in Settings.`, 403);
+        return safeErrorResponse(`${selectedModel} is unavailable. Open Models and choose an available version for ${provider}.`, 403);
       }
       if (controls.disabled.includes(provider) || controls.disabled.includes("model:" + selectedModel)) {
         return safeErrorResponse(controls.message, 503);
@@ -323,7 +323,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
         return { provider, model, result };
       } catch (error) {
         logProviderError(error, { provider, model, requestId, callKind: "response" });
-        const message = error instanceof Error && error.name === "CredentialResolutionError"
+        const message = error instanceof SpendingError || error instanceof Error && error.name === "CredentialResolutionError"
           ? error.message
           : error instanceof Error && error.message.startsWith("Provider returned an incomplete question batch")
             ? "The provider did not answer every question in the list. No partial batch was accepted."
@@ -341,7 +341,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
       if (finishError) throw new Error("Could not finalize failed request.");
       reservedRequestId = null;
       return NextResponse.json({
-        error: "No providers could answer. No credit was used. Please try again.",
+        error: "No models could answer. No credit was used.",
         errors,
         requestId,
         retryable: true,

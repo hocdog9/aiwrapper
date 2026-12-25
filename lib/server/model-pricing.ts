@@ -23,12 +23,58 @@ export type TokenUsage = {
   cacheCreationInputTokens?: number | null;
 };
 
+// Standard direct API text rates. Use the higher tier for long-context models.
+// Images require a separate operator-verified ceiling.
+const standardRates: ModelPricing = {
+  GPT: {
+    "gpt-5-nano": {
+      inputMicrosPerMillion: 50000, outputMicrosPerMillion: 400000, cachedInputMicrosPerMillion: 5000,
+      source: "https://developers.openai.com/api/docs/models/gpt-5-nano",
+      verifiedAt: "2026-12-25", economy: true, maxExtraMicros: 0,
+    },
+    "gpt-6-luna": {
+      inputMicrosPerMillion: 400000, outputMicrosPerMillion: 1500000, cachedInputMicrosPerMillion: 40000,
+      source: "https://developers.openai.com/api/docs/pricing",
+      verifiedAt: "2026-12-25", economy: true, maxExtraMicros: 0,
+    },
+  },
+  Gemini: {
+    "gemini-2.5-flash-lite": {
+      inputMicrosPerMillion: 100000, outputMicrosPerMillion: 400000, cachedInputMicrosPerMillion: 10000,
+      source: "https://ai.google.dev/gemini-api/docs/pricing#gemini-2.5-flash-lite",
+      verifiedAt: "2026-12-25", economy: true, maxExtraMicros: 0, maxReasoningTokens: 65536,
+    },
+    "gemini-3.5-flash-lite": {
+      inputMicrosPerMillion: 300000, outputMicrosPerMillion: 2500000, cachedInputMicrosPerMillion: 30000,
+      source: "https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite",
+      verifiedAt: "2026-12-25", economy: true, maxExtraMicros: 0, maxReasoningTokens: 65536,
+    },
+  },
+  Claude: {
+    "claude-haiku-5-5": {
+      inputMicrosPerMillion: 500000, outputMicrosPerMillion: 2500000, cachedInputMicrosPerMillion: 50000,
+      cacheWriteInputMicrosPerMillion: 625000, source: "https://platform.claude.com/docs/en/about-claude/pricing",
+      verifiedAt: "2026-12-25", economy: true, maxExtraMicros: 0,
+    },
+    "claude-haiku-4-5": {
+      inputMicrosPerMillion: 1000000, outputMicrosPerMillion: 5000000, cachedInputMicrosPerMillion: 100000,
+      cacheWriteInputMicrosPerMillion: 1250000, source: "https://platform.claude.com/docs/en/about-claude/pricing",
+      verifiedAt: "2026-12-25", economy: false, maxExtraMicros: 0,
+    },
+  },
+};
+
 export function modelPricing(): ModelPricing {
   const raw = process.env.MODEL_PRICING_JSON;
-  if (!raw) return {};
+  if (!raw) return standardRates;
   try {
     const parsed = JSON.parse(raw) as ModelPricing;
-    return parsed && typeof parsed === "object" ? parsed : {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return {
+      GPT: { ...standardRates.GPT, ...parsed.GPT },
+      Gemini: { ...standardRates.Gemini, ...parsed.Gemini },
+      Claude: { ...standardRates.Claude, ...parsed.Claude },
+    };
   } catch {
     return {};
   }

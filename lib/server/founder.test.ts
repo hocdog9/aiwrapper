@@ -6,7 +6,9 @@ import { NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GET, POST } from "../../app/api/admin/route";
 import { POST as session } from "../../app/api/admin/session/route";
-import { guardedProvider, quote } from "./spending";
+import { budgetedInput, guardedProvider, quote } from "./spending";
+import { modelPricing } from "./model-pricing";
+import { ECONOMY_MODELS } from "../model-defaults";
 import { paymentRecord } from "./founder-payments";
 import type Stripe from "stripe";
 
@@ -87,6 +89,20 @@ test("admin routes deny missing credentials, non-admin accounts and guests", asy
       else process.env[key] = previous[key];
     }
   }
+});
+
+test("economy text calls have verified rates and fit the initial comparison budget", () => {
+  const prices = modelPricing();
+  let total = 0;
+  for (const provider of ["GPT", "Gemini", "Claude"] as const) {
+    const model = ECONOMY_MODELS[provider];
+    const amount = quote(budgetedInput({ ...input, provider, model, prompt: "hello" }), prices[provider]?.[model]);
+    total += Math.ceil(Number(amount.max) * 1.15);
+  }
+  assert.ok(total < 50000);
+  const model = ECONOMY_MODELS.Claude;
+  const batch = budgetedInput({ ...input, provider: "Claude", model, maxOutputTokens: 12000 });
+  assert.equal(quote(batch, prices.Claude?.[model]).pricing.outputBound, 16000);
 });
 
 test("quote accounts for model-specific reasoning, image and cache bounds", () => {

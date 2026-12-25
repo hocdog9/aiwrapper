@@ -4,8 +4,16 @@ import { modelPricing, type ProviderPrice, type TokenUsage } from "./model-prici
 import { buildClaudeRequest, invokeProvider, type ProviderInvocation } from "./providers";
 
 export const unavailable = "Merune cannot verify the cost of this model right now. Please choose another model.";
+export class SpendingError extends Error {}
 const valid = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
 const ceilMicros = (value: bigint) => (value + BigInt(999999)) / BigInt(1000000);
+
+export function budgetedInput(input: ProviderInvocation): ProviderInvocation {
+  if (input.provider === "Claude" && input.model === "claude-haiku-5-5" && !input.maxOutputTokens) {
+    return { ...input, adaptiveTokenFloor: 4096 };
+  }
+  return input;
+}
 
 export function quote(input: ProviderInvocation, price: ProviderPrice | undefined) {
   if (!price || !valid(price.inputMicrosPerMillion) || !valid(price.outputMicrosPerMillion) ||
@@ -15,11 +23,13 @@ export function quote(input: ProviderInvocation, price: ProviderPrice | undefine
       !Number.isFinite(Date.parse(price.verifiedAt)) || Date.parse(price.verifiedAt) > Date.now() ||
       !valid(price.cachedInputMicrosPerMillion) ||
       (input.provider === "Claude" && !valid(price.cacheWriteInputMicrosPerMillion)) ||
-      (input.provider === "Gemini" && !valid(price.maxReasoningTokens))) throw new Error(unavailable);
+      (input.provider === "Gemini" && !valid(price.maxReasoningTokens))) throw new SpendingError(unavailable);
   const claude = input.provider === "Claude" ? buildClaudeRequest(input) : null;
   const images = claude && input.claudeConversation?.length
     ? input.claudeConversation.flatMap(m => m.images ?? []) : input.images ?? [];
-  if (images.length && (!valid(price.maxImageTokens) || !price.maxImageTokens)) throw new Error(unavailable);
+  if (images.length && (!valid(price.maxImageTokens) || !price.maxImageTokens)) {
+    throw new SpendingError("Image pricing is unavailable for this model. Try a text-only message or choose another model.");
+  }
   const text = claude ? JSON.stringify(claude, (key, value) => key === "data" ? "" : value) : input.prompt;
   // Byte bound for text, plus envelope overhead and configured worst-case image and thinking limits.
   const inputBound = Buffer.byteLength(text) + 512 + 64 * (input.claudeConversation?.length ?? 1)
@@ -56,17 +66,19 @@ export function guardedProvider(db: SupabaseClient, user: string, request: strin
     const { provider, model } = input;
     const state = await serviceState(db);
     const price = state.rates?.[provider + ":" + model] ?? modelPricing()[provider]?.[model];
-    if (state.paused) throw new Error(state.message);
-    const { max, pricing } = quote(input, price);
+    if (state.paused) throw new SpendingError(state.message);
+    const invocation = budgetedInput(input);
+    const { max, pricing } = quote(invocation, price);
     const scopes = [...new Set([attempt === "answer" ? "response" : "consensus", ...features])];
     const { data: id, error } = await db.rpc("founder_reserve", {
       p_request: request, p_user: user, p_provider: provider, p_model: model,
       p_attempt: attempt, p_features: scopes, p_max: max, p_pricing: pricing,
     });
     if (error || !id) {
-      if (error?.message.includes("SERVICE_DISABLED")) throw new Error(state.message);
-      if (error?.message.includes("DAILY_LIMIT")) throw new Error("Daily request limit reached. Try again after midnight UTC.");
-      throw new Error(error?.message.includes("SPENDING_LIMIT") ? "Merune's spending limit has been reached." : unavailable);
+      if (error?.message.includes("SERVICE_DISABLED")) throw new SpendingError(state.message);
+      if (error?.message.includes("DAILY_LIMIT")) throw new SpendingError("Daily request limit reached. Try again after midnight UTC.");
+      if (error?.message.includes("SPENDING_LIMIT")) throw new SpendingError("This request exceeds a Merune spending limit. Try fewer models or a lower-cost model.");
+      throw new SpendingError("Merune could not reserve usage for this request. Try again later.");
     }
     const abort = new AbortController();
     let polling = false;
@@ -90,7 +102,7 @@ export function guardedProvider(db: SupabaseClient, user: string, request: strin
       await check();
       combined.throwIfAborted();
       dispatched = true;
-      const result = await run({ ...input, signal: combined });
+      const result = await run({ ...invocation, signal: combined });
       usage = result.usage;
       combined.throwIfAborted();
       return result;
