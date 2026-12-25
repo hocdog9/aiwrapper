@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { paidTopup } from "@/lib/billing-topup";
 import { createAdminClient } from "@/lib/server/auth";
 import { confirmPurchase } from "@/lib/server/purchase-confirmation";
+import { paymentRecord } from "@/lib/server/founder-payments";
 import { subscriptionRewardCredits, type SubscriptionRewardInterval } from "@/lib/subscription-rewards";
 
 export const runtime = "nodejs";
@@ -73,6 +74,9 @@ export async function POST(request: NextRequest) {
   }
   if (!event) return NextResponse.json({ error: "Invalid webhook signature." }, { status: 400 });
   const verifiedEvent = event;
+  if (typeof event.livemode === "boolean" && event.livemode !== /^(sk|rk)_live_/.test(secretKey)) {
+    return NextResponse.json({ error: "Billing mode mismatch." }, { status: 400 });
+  }
 
   const { data: claim, error: claimError } = await admin.rpc("claim_billing_webhook", {
     p_event_id: verifiedEvent.id,
@@ -123,6 +127,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const payment = paymentRecord(verifiedEvent);
+    if (payment) {
+      const recorded = await admin.from("founder_payments").upsert(payment, {
+        onConflict: "live,kind,reference", ignoreDuplicates: true,
+      });
+      if (recorded.error) throw new Error("Payment reporting failed.");
+    }
     const { error } = await admin.rpc("finish_billing_webhook", { p_event_id: verifiedEvent.id, p_processed: true });
     if (error) throw new Error("Could not finish billing event.");
     return NextResponse.json({ received: true });

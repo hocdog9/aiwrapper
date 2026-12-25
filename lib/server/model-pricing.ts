@@ -2,6 +2,12 @@ import "server-only";
 
 export type ProviderName = "GPT" | "Gemini" | "Claude";
 export type ProviderPrice = {
+  economy?: boolean;
+  source?: string;
+  verifiedAt?: string;
+  maxImageTokens?: number;
+  maxReasoningTokens?: number;
+  maxExtraMicros?: number;
   inputMicrosPerMillion: number;
   outputMicrosPerMillion: number;
   cachedInputMicrosPerMillion?: number;
@@ -10,13 +16,14 @@ export type ProviderPrice = {
 export type ModelPricing = Partial<Record<ProviderName, Record<string, ProviderPrice>>>;
 
 export type TokenUsage = {
+  reasoningTokens?: number | null;
   inputTokens: number | null;
   outputTokens: number | null;
   cachedInputTokens: number | null;
   cacheCreationInputTokens?: number | null;
 };
 
-function modelPricing(): ModelPricing {
+export function modelPricing(): ModelPricing {
   const raw = process.env.MODEL_PRICING_JSON;
   if (!raw) return {};
   try {

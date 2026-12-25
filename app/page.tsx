@@ -625,6 +625,14 @@ export default function Home() {
   const [browserDataNotice, setBrowserDataNotice] = useState("");
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
+  const [founderId, setFounderId] = useState("");
+  useEffect(() => {
+    if (!userId || isGuest || !showSettings || settingsTab !== 1) return;
+    const controller = new AbortController();
+    void authenticatedFetch("/api/admin/session", { method: "POST", signal: controller.signal })
+      .then(result => setFounderId(result.ok ? userId : "")).catch(() => {});
+    return () => controller.abort();
+  }, [userId, isGuest, showSettings, settingsTab]);
   const [reviewOwner, setReviewOwner] = useState("");
   if (review && (reviewOwner !== userId || !showSettings || settingsTab !== 1)) setReview(null);
   const [modelRefresh, setModelRefresh] = useState(0);
@@ -2093,6 +2101,7 @@ export default function Home() {
                   {userEmail ? (
                     <div className={styles.accountRow}>
                       <span>{userEmail}</span>
+                      {founderId === userId && userId && <Link href="/admin" prefetch={false} className={styles.profileButton}>Founder dashboard</Link>}
                       <button type="button" className={`${styles.profileButton} ${styles.logoutButton}`} onClick={signOut}>Sign out</button>
                     </div>
                   ) : showAccountForm ? (

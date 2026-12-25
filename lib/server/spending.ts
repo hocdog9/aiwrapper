@@ -1,0 +1,113 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { modelPricing, type ProviderPrice, type TokenUsage } from "./model-pricing";
+import { buildClaudeRequest, invokeProvider, type ProviderInvocation } from "./providers";
+
+export const unavailable = "Merune cannot verify the cost of this model right now. Please choose another model.";
+const valid = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+const ceilMicros = (value: bigint) => (value + BigInt(999999)) / BigInt(1000000);
+
+export function quote(input: ProviderInvocation, price: ProviderPrice | undefined) {
+  if (!price || !valid(price.inputMicrosPerMillion) || !valid(price.outputMicrosPerMillion) ||
+      !price.inputMicrosPerMillion || !price.outputMicrosPerMillion ||
+      !valid(price.maxExtraMicros) || !price.source || !price.verifiedAt ||
+      (price.cacheWriteInputMicrosPerMillion !== undefined && !valid(price.cacheWriteInputMicrosPerMillion)) ||
+      !Number.isFinite(Date.parse(price.verifiedAt)) || Date.parse(price.verifiedAt) > Date.now() ||
+      !valid(price.cachedInputMicrosPerMillion) ||
+      (input.provider === "Claude" && !valid(price.cacheWriteInputMicrosPerMillion)) ||
+      (input.provider === "Gemini" && !valid(price.maxReasoningTokens))) throw new Error(unavailable);
+  const claude = input.provider === "Claude" ? buildClaudeRequest(input) : null;
+  const images = claude && input.claudeConversation?.length
+    ? input.claudeConversation.flatMap(m => m.images ?? []) : input.images ?? [];
+  if (images.length && (!valid(price.maxImageTokens) || !price.maxImageTokens)) throw new Error(unavailable);
+  const text = claude ? JSON.stringify(claude, (key, value) => key === "data" ? "" : value) : input.prompt;
+  // Byte bound for text, plus envelope overhead and configured worst-case image and thinking limits.
+  const inputBound = Buffer.byteLength(text) + 512 + 64 * (input.claudeConversation?.length ?? 1)
+    + images.length * (price.maxImageTokens ?? 0);
+  const outputBound = claude?.max_tokens ?? (input.provider === "Gemini"
+    ? Math.max(4096, input.maxOutputTokens ?? 0) + price.maxReasoningTokens! : input.maxOutputTokens ?? 1024);
+  const inputRate = Math.max(price.inputMicrosPerMillion, price.cachedInputMicrosPerMillion, price.cacheWriteInputMicrosPerMillion ?? 0);
+  const max = ceilMicros(BigInt(inputBound) * BigInt(inputRate) + BigInt(outputBound) * BigInt(price.outputMicrosPerMillion))
+    + BigInt(price.maxExtraMicros);
+  return { max: max.toString(), pricing: { ...price, inputBound, outputBound } };
+}
+
+export function usageCost(price: ProviderPrice, usage: TokenUsage) {
+  const { inputTokens, outputTokens, cachedInputTokens, cacheCreationInputTokens = 0 } = usage;
+  if (!valid(inputTokens) || !valid(outputTokens) || !valid(cachedInputTokens) ||
+      !valid(cacheCreationInputTokens) || cachedInputTokens + cacheCreationInputTokens > inputTokens) return null;
+  const regular = inputTokens - cachedInputTokens - cacheCreationInputTokens;
+  return (ceilMicros(BigInt(regular) * BigInt(price.inputMicrosPerMillion)
+    + BigInt(cachedInputTokens) * BigInt(price.cachedInputMicrosPerMillion!)
+    + BigInt(cacheCreationInputTokens) * BigInt(price.cacheWriteInputMicrosPerMillion ?? 0)
+    + BigInt(outputTokens) * BigInt(price.outputMicrosPerMillion)) + BigInt(price.maxExtraMicros!)).toString();
+}
+
+export async function serviceState(db: SupabaseClient) {
+  const { data, error } = await db.from("founder_settings").select("paused,message,disabled,rates,low_cost").single();
+  if (error || !data) throw new Error("Service controls unavailable");
+  return data as { paused: boolean; message: string; disabled: string[]; rates: Record<string, ProviderPrice>; low_cost: boolean };
+}
+
+export function guardedProvider(db: SupabaseClient, user: string, request: string, signal: AbortSignal,
+  features: string[], run = invokeProvider) {
+  return async (input: ProviderInvocation, attempt: string) => {
+    signal.throwIfAborted();
+    const { provider, model } = input;
+    const state = await serviceState(db);
+    const price = state.rates?.[provider + ":" + model] ?? modelPricing()[provider]?.[model];
+    if (state.paused) throw new Error(state.message);
+    const { max, pricing } = quote(input, price);
+    const scopes = [...new Set([attempt === "answer" ? "response" : "consensus", ...features])];
+    const { data: id, error } = await db.rpc("founder_reserve", {
+      p_request: request, p_user: user, p_provider: provider, p_model: model,
+      p_attempt: attempt, p_features: scopes, p_max: max, p_pricing: pricing,
+    });
+    if (error || !id) {
+      if (error?.message.includes("SERVICE_DISABLED")) throw new Error(state.message);
+      if (error?.message.includes("DAILY_LIMIT")) throw new Error("Daily request limit reached. Try again after midnight UTC.");
+      throw new Error(error?.message.includes("SPENDING_LIMIT") ? "Merune's spending limit has been reached." : unavailable);
+    }
+    const abort = new AbortController();
+    let polling = false;
+    const check = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const state = await serviceState(db);
+        if (state.paused || (state.low_cost && !price?.economy) ||
+            state.disabled.some(key => [provider, "model:" + model, ...scopes].includes(key))) abort.abort();
+      } catch { abort.abort(); }
+      finally { polling = false; }
+    };
+    const timer = setInterval(check, 2000);
+    const combined = AbortSignal.any([signal, abort.signal]);
+    const started = Date.now();
+    let usage: TokenUsage | undefined;
+    let category: string | null = null;
+    let dispatched = false;
+    try {
+      await check();
+      combined.throwIfAborted();
+      dispatched = true;
+      const result = await run({ ...input, signal: combined });
+      usage = result.usage;
+      combined.throwIfAborted();
+      return result;
+    } catch (error) {
+      category = combined.aborted ? "cancelled" : error instanceof Error && /timeout|timed out/i.test(error.message)
+        ? "timeout" : error instanceof Error && "status" in error && error.status === 429 ? "rate_limit" : "provider";
+      throw error;
+    } finally {
+      clearInterval(timer);
+      const { error: failed } = await db.rpc("founder_finish", {
+        p_id: id, p_status: category === "cancelled" ? "cancelled" : category ? "failed" : "success",
+        p_cost: usage ? usageCost(pricing, usage) : dispatched ? null : 0,
+        p_input: usage?.inputTokens ?? null, p_output: usage?.outputTokens ?? null,
+        p_cached: usage?.cachedInputTokens ?? null, p_reasoning: usage?.reasoningTokens ?? null,
+        p_latency: Date.now() - started, p_category: category,
+      });
+      if (failed) throw new Error("Cost reconciliation pending.");
+    }
+  };
+}

@@ -21,7 +21,8 @@ const TIMEOUT_MS = 45_000;
 const NON_TEXT_MODEL_TERMS = ["embedding", "moderation", "whisper", "tts", "transcribe", "realtime", "image", "audio", "live", "robotics", "computer-use", "deep-research", "codex", "search", "instruct", "customtools"];
 const MODEL_MENU_LIMIT = 3;
 
-type ProviderInvocation = {
+export type ProviderInvocation = {
+  signal?: AbortSignal;
   provider: ProviderName;
   apiKey: string;
   model: string;
@@ -167,10 +168,10 @@ export async function invokeProvider(input: ProviderInvocation): Promise<Provide
         ? [{ role: "user", content: [{ type: "input_text", text: input.prompt }, ...images.map((image) => ({ type: "input_image" as const, image_url: image.dataUrl, detail: "low" as const }))] }]
         : input.prompt,
       ...(/^(gpt-5|gpt-6|o[1-9])/.test(input.model) ? {} : { temperature: 0.4 }),
-    });
+    }, { signal: input.signal });
     return {
       provider: input.provider, model: input.model, text: response.output_text || "",
-      usage: { inputTokens: response.usage?.input_tokens ?? null, outputTokens: response.usage?.output_tokens ?? null, cachedInputTokens: response.usage?.input_tokens_details?.cached_tokens ?? null },
+      usage: { inputTokens: response.usage?.input_tokens ?? null, outputTokens: response.usage?.output_tokens ?? null, cachedInputTokens: response.usage?.input_tokens_details?.cached_tokens ?? null, reasoningTokens: response.usage?.output_tokens_details?.reasoning_tokens ?? null },
       latencyMs: Date.now() - start, providerRequestId: response.id ?? null,
     };
   }
@@ -181,6 +182,7 @@ export async function invokeProvider(input: ProviderInvocation): Promise<Provide
       model: input.model,
       contents: [{ role: "user", parts: [{ text: input.prompt }, ...images.map((image) => ({ inlineData: { mimeType: image.mimeType, data: image.dataUrl.split(",")[1] } }))] }],
       config: {
+        abortSignal: input.signal,
         maxOutputTokens: Math.max(input.maxOutputTokens ?? 0, 4096),
         temperature: 0.4,
         ...(geminiThinkingConfig(input.model) ? { thinkingConfig: geminiThinkingConfig(input.model) } : {}),
@@ -190,13 +192,13 @@ export async function invokeProvider(input: ProviderInvocation): Promise<Provide
     if (!text.trim()) throw describeGeminiEmptyResponse(response);
     return {
       provider: input.provider, model: input.model, text,
-      usage: { inputTokens: response.usageMetadata?.promptTokenCount ?? null, outputTokens: response.usageMetadata?.candidatesTokenCount ?? null, cachedInputTokens: response.usageMetadata?.cachedContentTokenCount ?? null },
+      usage: { inputTokens: response.usageMetadata?.promptTokenCount ?? null, outputTokens: response.usageMetadata?.candidatesTokenCount == null ? null : response.usageMetadata.candidatesTokenCount + (response.usageMetadata.thoughtsTokenCount ?? 0), cachedInputTokens: response.usageMetadata?.cachedContentTokenCount ?? null, reasoningTokens: response.usageMetadata?.thoughtsTokenCount ?? null },
       latencyMs: Date.now() - start, providerRequestId: response.responseId ?? null,
     };
   }
 
   const client = new Anthropic({ apiKey: input.apiKey, timeout: TIMEOUT_MS, maxRetries: 0 });
-  const response = await client.messages.create(buildClaudeRequest(input));
+  const response = await client.messages.create(buildClaudeRequest(input), { signal: input.signal });
   const cacheReadTokens = response.usage.cache_read_input_tokens ?? 0;
   const cacheCreationTokens = response.usage.cache_creation_input_tokens ?? 0;
   const text = extractClaudeText(response.content);

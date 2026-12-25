@@ -1,0 +1,66 @@
+.shell {
+  --panel: #111827;
+  --surface: #192236;
+  --border: #344158;
+  --muted: #a9b5cc;
+  --ink: #edf1fa;
+  --accent: #a5b4fc;
+  background: #0b1120;
+  color: var(--ink);
+  font: 14px/1.5 var(--font-geist), sans-serif;
+  display: flex;
+  min-height: 100dvh;
+  color-scheme: dark;
+}
+.shell[data-theme="light"] {
+  --panel: white;
+  --surface: #eff3fb;
+  --border: #cbd5e1;
+  --muted: #536379;
+  --ink: #162039;
+  --accent: #364fc7;
+  color-scheme: light;
+  background: #f6f8fc;
+}
+.shell aside { background: var(--panel); padding: 20px; border-right: 1px solid var(--border); }
+.shell aside a { font-weight: 700; font-size: 22px; display: block; margin-bottom: 18px; }
+.shell nav { display: grid; gap: 6px; margin-top: 18px; }
+.shell nav button { text-align: left; border-color: transparent; background: transparent; }
+.shell nav button[aria-current] { background: var(--surface); color: var(--accent); }
+.shell section { flex: 1; min-width: 0; padding: clamp(14px,3vw,40px); display: grid; align-content: start; gap: 16px; grid-template-columns: minmax(0,1fr); }
+.shell header, .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.toolbar { justify-content: flex-start; }
+.shell article, .confirm { padding: 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; display: grid; gap: 12px; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.shell h2 { font-size: 17px; }
+.shell h3 { font-size: 13px; color: var(--muted); font-weight: 500; text-transform: capitalize; }
+.shell strong { font-size: 20px; }
+.shell p { color: var(--muted); overflow-wrap: anywhere; }
+.shell input, .shell button, .shell select { background: var(--surface); color: inherit; border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; font: inherit; max-width: 100%; }
+.shell button, .shell summary { cursor: pointer; }
+.shell button:hover { border-color: var(--accent); }
+.shell button:disabled { opacity: .5; cursor: default; }
+.shell :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.shell .stop { background: #b91c1c; color: white; font-weight: 600; }
+.shell .resume { background: #08784a; color: white; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 12px; }
+.grid > div { background: var(--surface); padding: 14px; border-radius: 12px; }
+.shell progress { display: block; width: 100%; margin-block: 10px; accent-color: var(--accent); }
+.chart { display: flex; height: 140px; align-items: end; gap: 3px; overflow-x: auto; }
+.chart button { flex: 1 0 6px; padding: 0; border: none; border-radius: 4px 4px 0 0; background: var(--accent); }
+.chart button:hover { opacity: .7; }
+.shell form { display: grid; gap: 10px; }
+.shell label { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.grid label { display: flex; align-items: center; }
+.shell pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.shell output { overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+.shell table { border-collapse: collapse; width: 100%; text-align: left; font-size: 12px; }
+.shell td, .shell th { padding: 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.confirm { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: 90dvh; max-width: min(520px,92vw); width: 100%; overflow-y: auto; color: inherit; box-shadow: 0 0 0 100vmax #0008; }
+@media(max-width: 740px) {
+  .shell { display: block; }
+  .shell aside { padding: 12px; }
+  .shell aside a { display: inline-block; margin: 0 20px 0 0; }
+  .shell nav { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .shell article { padding: 14px; }
+}

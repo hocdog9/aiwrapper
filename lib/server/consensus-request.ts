@@ -15,7 +15,8 @@ import { enforceGuestLimits } from "./guest-limits";
 import { authenticateRequest } from "./auth";
 import { getBillingMode, resolveProviderCredential, type BillingMode } from "./credentials";
 import { estimateProviderCostMicros, type ProviderName, type TokenUsage } from "./model-pricing";
-import { invokeProvider, safeProviderError, type ImageAttachment } from "./providers";
+import { safeProviderError, type ImageAttachment } from "./providers";
+import { guardedProvider, serviceState } from "./spending";
 import { getModelAllowlist } from "./model-policy";
 import { applyModelPerspective, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, perspectiveItemId, type ModelPerspective } from "../model-perspective";
 import { normalizeCustomMode } from "../custom-mode";
@@ -199,6 +200,9 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     const requestSettings = body.settings && typeof body.settings === "object" ? body.settings as RequestSettings : {};
     const selectedProviders = PROVIDERS.filter((provider) => requestSettings[provider]?.enabled !== false);
     if (selectedProviders.length === 0) return safeErrorResponse("Choose at least one provider in Settings.", 400);
+    const controls = await serviceState(context.adminClient);
+    if (controls.paused || controls.disabled.includes("user:" + context.user.id) ||
+        (context.user.is_anonymous && controls.disabled.includes("guest"))) return safeErrorResponse(controls.message, 503);
 
     const billingMode = await getBillingMode(context);
     const modelAllowlist = await getModelAllowlist(context, billingMode);
@@ -236,8 +240,19 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
       if (modelAllowlist && !modelAllowlist[provider]?.includes(selectedModel)) {
         return safeErrorResponse(`${selectedModel} is not included in your plan. Choose a model available in Settings.`, 403);
       }
+      if (controls.disabled.includes(provider) || controls.disabled.includes("model:" + selectedModel)) {
+        return safeErrorResponse(controls.message, 503);
+      }
     }
     const selectedPerspectives = selectedProviders.map(provider => normalizeModelPerspective(requestSettings[provider]?.perspective));
+    const features = [
+      ...(selectedProviders.length > 1 ? ["consensus"] : []),
+      ...(selectedPerspectives.some(mode => mode !== "standard") ? ["perspective"] : []),
+      ...(cleaned.messages.some(message => message.images?.length || message.content.includes("Attached file:")) ? ["uploads"] : []),
+      ...(retryOf ? ["retry"] : []),
+    ];
+    if (features.some(feature => controls.disabled.includes(feature))) return safeErrorResponse(controls.message, 503);
+    const invokeProvider = guardedProvider(context.adminClient, context.user.id, requestId, signal, features);
     const requiredModeItems = [...new Set(selectedPerspectives.map(perspectiveItemId).filter((item): item is string => Boolean(item)))];
     if (requiredModeItems.length) {
       const ownership = await context.adminClient.from("shop_purchases").select("item_id").eq("user_id", context.user.id).in("item_id", requiredModeItems);
@@ -299,7 +314,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
               images: message.images,
             })),
           } : {}),
-        });
+        }, "answer");
         if (!result.text.trim()) throw new Error("Provider returned no response text.");
         if (expectedQuestionCount && !hasCompleteNumberedAnswers(result.text, expectedQuestionCount)) {
           throw new Error(`Provider returned an incomplete question batch (${expectedQuestionCount} answers required).`);
@@ -362,7 +377,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
           prompt: comparisonPrompt(conversation, providerResponses, expectedQuestionCount ?? undefined),
           images: latestImages,
           maxOutputTokens: expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 4096,
-        });
+        }, "comparison");
         const comparison = readSynthesis(synthesis.text, providerResponses, expectedQuestionCount ?? undefined);
         if (comparison.error?.message.includes("selectively attributes")) throw comparison.error;
         if (comparison.answer) {
@@ -403,7 +418,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
             prompt: consolidationPrompt(conversation, providerResponses),
             images: latestImages,
             maxOutputTokens: expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 1024,
-          });
+          }, "fallback");
           if (!synthesis.text.trim()) throw new Error("Empty consolidated answer");
           if (expectedQuestionCount && !hasCompleteNumberedAnswers(synthesis.text, expectedQuestionCount)) {
             throw new Error(`Consolidation returned an incomplete question batch (${expectedQuestionCount} answers required).`);
@@ -425,7 +440,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
         try {
           const review = await invokeProvider({ provider: reviewer.provider, model: reviewer.model,
             apiKey: (await resolveProviderCredential(context, reviewer.provider, billingMode)).apiKey,
-            prompt, maxOutputTokens: 4096 });
+            prompt, maxOutputTokens: 4096 }, "review");
           await recordUsage({ context, requestId, conversationId, billingMode, provider: reviewer.provider,
             model: reviewer.model, callKind: "synthesis", status: "success", usage: review.usage,
             latencyMs: review.latencyMs, providerRequestId: review.providerRequestId });
