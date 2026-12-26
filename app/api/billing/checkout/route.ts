@@ -23,6 +23,10 @@ export async function POST(request: NextRequest) {
   if (!context || context.user.is_anonymous) return fail(401, "SIGN_IN", "Sign in before choosing a plan.");
   diagnostic.userId = context.user.id;
   const body = await request.json().catch(() => ({}));
+  if (body?.consent?.kind === "year") {
+    diagnostic.plan = "year";
+    return fail(400, "PLAN_UNAVAILABLE", "Choose monthly Premium to start a new subscription.");
+  }
   const purchase = acceptedPurchase(body);
   if (!purchase) return fail(400, "CONSENT", "Reopen Account and accept the current purchase terms.");
   diagnostic.plan = purchase.kind;
@@ -42,8 +46,8 @@ export async function POST(request: NextRequest) {
   const isTopup = purchase.kind === "topup";
   const credits = TOPUP_CREDITS;
   const planId = "premium";
-  const interval = purchase.kind === "year" ? "year" : "month";
-  const priceId = premiumPriceId(interval);
+  const interval = "month";
+  const priceId = premiumPriceId();
   stage = "configuration";
   if (!valid || !baseUrl || !secretKey) {
     return fail(503, "BILLING_CONFIG", "Checkout is unavailable on this site. Please contact support.");
@@ -58,7 +62,7 @@ export async function POST(request: NextRequest) {
     if (!isTopup) {
       stage = "price";
       const price = await stripe.prices.retrieve(priceId!);
-      if (price.livemode !== (mode === "live") || !validPremiumPrice(price, interval)) {
+      if (price.livemode !== (mode === "live") || !validPremiumPrice(price)) {
         return fail(503, "PRICE_MISMATCH", priceError);
       }
       console.info("checkout_price_validated", diagnostic);

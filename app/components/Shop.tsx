@@ -319,7 +319,7 @@ export default function Shop({ userId, premium, isGuest, customModeOwned, ownedI
       </div>
       <div className={styles.inviteReward}>
         <div className={styles.rewardHeading}><strong>Premium subscription</strong><span>+<CreditIcon />65 credits / month</span></div>
-        <p className={styles.settingsNote}>Monthly Premium earns 65 credits after each successful payment. Annual Premium earns the equivalent 780 credits after its annual payment.</p>
+        <p className={styles.settingsNote}>Earn 65 credits after each successful monthly Premium payment.</p>
       </div>
       <div className={styles.inviteReward}>
         <div className={styles.rewardHeading}><strong>Invite a friend</strong><span>+<CreditIcon />{SHOP_REWARDS[0].credits} credits</span></div>

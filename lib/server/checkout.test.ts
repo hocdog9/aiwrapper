@@ -16,7 +16,6 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
     BILLING_SECRET_KEY: "sk_test_local",
     BILLING_WEBHOOK_SECRET: "whsec_local",
     BILLING_PREMIUM_MONTHLY_PRICE_ID: "price_month",
-    BILLING_PREMIUM_ANNUAL_PRICE_ID: "price_year",
     APP_URL: "http://localhost:3000",
     VERCEL_ENV: "preview",
     RESEND_API_KEY: "",
@@ -63,7 +62,7 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
     if (path.endsWith("/purchase_acceptances")) {
       if (missingStorage) return Response.json({ code: "PGRST205" }, { status: 404 });
       if (init.method === "POST") receipts.set(body.session_id, body);
-      if (init.method === "GET" && new URL(input).searchParams.has("session_id")) return Response.json(receipts.get("cs_test_1"));
+      if (init.method === "GET" && new URL(input).searchParams.has("session_id")) return Response.json(receipts.get("cs_test_0"));
       return Response.json([]);
     }
     if (path.endsWith("/claim_billing_webhook")) return Response.json("claimed");
@@ -75,10 +74,10 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
     const path = new URL(String(input)).pathname;
     const form = new URLSearchParams(String(init?.body));
     if (path.includes("/prices/")) {
-      const annual = path.endsWith("price_year");
+      assert.ok(path.endsWith("price_month"));
       return Response.json({ active: true, livemode: false, currency: "cad",
-        unit_amount: wrongPrice ? 999 : annual ? 6900 : 690,
-        recurring: { interval: annual ? "year" : "month", interval_count: 1 } });
+        unit_amount: wrongPrice ? 999 : 690,
+        recurring: { interval: "month", interval_count: 1 } });
     }
     if (path.endsWith("/customers/cus_missing")) {
       return Response.json({ error: { type: "invalid_request_error", code: lookupUnavailable ? "api_key_expired" : "resource_missing" } }, { status: 400 });
@@ -103,14 +102,14 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
     }
     if (path.endsWith("/subscriptions/sub_test")) return Response.json({
       id: "sub_test", status: "active", customer, metadata: { userId: user, planId: "premium" },
-      items: { data: [{ price: { recurring: { interval: "year", interval_count: 1 } },
+      items: { data: [{ price: { recurring: { interval: "month", interval_count: 1 } },
         current_period_start: 1700000000, current_period_end: 1731536000 }] },
     });
     throw new Error("Unexpected Stripe call");
   }));
-  const request = (kind: Purchase, authenticated = true) => new NextRequest("http://localhost:3000/api/billing/checkout", {
+  const request = (kind: Purchase | "year", authenticated = true) => new NextRequest("http://localhost:3000/api/billing/checkout", {
     method: "POST", headers: authenticated ? { authorization: "Bearer test-token" } : {},
-    body: JSON.stringify({ consent: { ...purchaseDetails(kind), accepted: true }, attemptId: user }),
+    body: JSON.stringify({ consent: { ...purchaseDetails(kind === "year" ? "month" : kind), kind, accepted: true }, attemptId: user }),
   });
   assert.equal((await checkout(request("month", false))).status, 401);
   process.env.VERCEL_ENV = "production";
@@ -145,11 +144,11 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
   const results = await Promise.all([checkout(request("month")), checkout(request("month"))]);
   for (const result of results) assert.equal((await result.json()).url, "https://checkout.stripe.com/cs_test_0");
   assert.equal(sessions.size, 1);
-  assert.equal((await (await checkout(request("year"))).json()).url, "https://checkout.stripe.com/cs_test_1");
-  assert.equal(sessions.size, 2);
+  assert.equal((await checkout(request("year"))).status, 400);
+  assert.equal(sessions.size, 1);
   assert.equal(customerCreations, 1);
-  for (const [index, form] of [...sessions.values()].entries()) {
-    assert.equal(form.get("line_items[0][price]"), index === 0 ? "price_month" : "price_year");
+  for (const form of sessions.values()) {
+    assert.equal(form.get("line_items[0][price]"), "price_month");
     assert.equal(form.get("customer"), customer);
     assert.match(form.get("custom_text[submit][message]")!, /Seller: Carter Wong/);
     assert.equal(form.get("client_reference_id"), user);
@@ -158,9 +157,9 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
   }
   assert.equal(grants.length, 0);
   const body = JSON.stringify({ id: "evt_test", type: "checkout.session.completed", created: 1700000000,
-    data: { object: { id: "cs_test_1", mode: "subscription", payment_status: "paid", customer,
-      subscription: "sub_test", client_reference_id: user, currency: "cad", amount_subtotal: 6900, amount_total: 6900,
-      metadata: { userId: user, planId: "premium", agreement: purchaseDetails("year").termsVersion } } } });
+    data: { object: { id: "cs_test_0", mode: "subscription", payment_status: "paid", customer,
+      subscription: "sub_test", client_reference_id: user, currency: "cad", amount_subtotal: 690, amount_total: 690,
+      metadata: { userId: user, planId: "premium", agreement: purchaseDetails("month").termsVersion } } } });
   const signature = stripe.webhooks.generateTestHeaderString({ payload: body, secret: env.BILLING_WEBHOOK_SECRET });
   assert.equal((await webhook(new NextRequest("http://localhost/api/billing/webhook", {
     method: "POST", headers: { "stripe-signature": signature }, body,
@@ -168,8 +167,8 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
   assert.equal(grants.length, 1);
   assert.match(JSON.stringify(grants), /"p_plan_id":"premium"/);
   subscribed = true;
-  assert.equal((await checkout(request("year"))).status, 409);
-  assert.equal((await (await portal(request("year"))).json()).url, "https://billing.stripe.com/test");
+  assert.equal((await checkout(request("month"))).status, 409);
+  assert.equal((await (await portal(request("month"))).json()).url, "https://billing.stripe.com/test");
   assert.equal(portalReturn, env.APP_URL + "/?settings=account");
   assert.doesNotMatch(JSON.stringify(logs), /customer@example|sk_test|private Stripe error|test-token/);
 });

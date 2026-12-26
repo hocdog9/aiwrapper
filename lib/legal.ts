@@ -12,9 +12,9 @@ export const LEGAL_DRAFT_UPDATED = "December 26, 2026";
 export const PURCHASE_POLICY_DATE = "December 26, 2026";
 
 export const POLICY_VERSIONS = {
-  terms: "2026-12-26",
+  terms: "2026-12-26.2",
   privacy: "draft-2026-12-26",
-  refunds: "2026-12-26",
+  refunds: "2026-12-26.2",
   cookies: "draft-2026-12-26",
 } as const;
 

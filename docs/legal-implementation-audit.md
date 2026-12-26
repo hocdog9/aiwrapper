@@ -23,7 +23,7 @@ Audit date: 2026-12-20. This document records repository evidence. Dashboard and
 
 ## Billing and entitlements
 
-- `lib/billing-plans.ts` is the subscription price expectation: C$6.90 monthly and C$69 annually. Checkout verifies the configured Stripe Price is active, CAD, exact amount, and correct interval.
+- `lib/billing-plans.ts` is the subscription price expectation: C$6.90 monthly. Checkout verifies the configured Stripe Price is active, CAD, exact amount, and correct interval.
 - Stripe hosted Checkout and Billing Portal handle payment and cancellation. Signed webhooks update subscription and top-up entitlements.
 - Premium includes 500 requests per usage month. Free includes 10. One complete application response uses one request regardless of provider count.
 - A provider or synthesis error marks the attempt incomplete and refunds its application request. An eligible retry of an incomplete attempt is zero-cost; a rerun of a successful answer is a new request.

@@ -63,11 +63,11 @@ test("authenticated API rejects direct checkout bypass and signed webhook ignore
 test("checkout rejects missing, stale, unchecked or mismatched purchase consent", () => {
   const consent = { ...purchaseDetails("month"), accepted: true };
   assert.equal(acceptedPurchase({ planId: "premium" }), null);
-  for (const changes of [{ accepted: false }, { accepted: "true" }, { kind: "topup" },
+  for (const changes of [{ accepted: false }, { accepted: "true" }, { kind: "topup" }, { kind: "year" },
     { termsVersion: "old" }, { refundVersion: "old" }, { amount: 1 }, { wording: "" }]) {
     assert.equal(acceptedPurchase({ consent: { ...consent, ...changes } }), null);
   }
-  for (const kind of ["month", "year", "topup"] as const) {
+  for (const kind of ["month", "topup"] as const) {
     const details = purchaseDetails(kind);
     assert.deepEqual(acceptedPurchase({ consent: { ...details, accepted: true } }), details);
   }
@@ -79,8 +79,8 @@ test("purchase confirmations include the seller, both policies and the original 
   const text = confirmationText({ session_id: "cs_test", paid_at: "2026-12-26", paid_total: 420,
     tax: 0, accepted_at: "2026-12-26", agreement: purchaseAgreement("topup") });
   assert.match(text, /C\$4.20 CAD/);
-  assert.match(text, /Terms of Service · 2026-12-26/);
-  assert.match(text, /Refund and Cancellation Policy · 2026-12-26/);
+  assert.match(text, /Terms of Service · 2026-12-26\.2/);
+  assert.match(text, /Refund and Cancellation Policy · 2026-12-26\.2/);
   assert.match(text, /Seller and contracting party: Carter Wong · Ontario, Canada · support@askmerune.com/);
   assert.match(text, /Merune — created and operated by Carter Wong · support@askmerune.com$/);
   assert.doesNotMatch(text, /\[OWNER|hello@|contact@|Mailing address|Telephone:/);
@@ -93,7 +93,7 @@ test("confirmations preserve the policy text saved at purchase", () => {
   const text = confirmationText({ session_id: "cs_test", paid_at: "2026-12-25", paid_total: 690,
     tax: 0, accepted_at: "2026-12-25", agreement });
   assert.ok(text.includes(agreement));
-  assert.doesNotMatch(text, /Terms of Service · 2026-12-26/);
+  assert.doesNotMatch(text, /Terms of Service · 2026-12-26\.2/);
 });
 
 test("purchase records are private, immutable and unique per Checkout Session", async () => {

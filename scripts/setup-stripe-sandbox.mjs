@@ -10,7 +10,6 @@ const stripe = new Stripe(key);
 try {
   const prices = [
     ['BILLING_PREMIUM_MONTHLY_PRICE_ID', 'price_1UeEL8GZBGrNJ51pysmDxGoi', 690, 'month'],
-    ['BILLING_PREMIUM_ANNUAL_PRICE_ID', 'price_1UeEL8GZBGrNJ51pe8qa8Lga', 6900, 'year'],
   ];
   let env = readFileSync('.env.local', 'utf8');
   for (const [name, fallback, amount, interval] of prices) {
@@ -20,7 +19,7 @@ try {
     env = pattern.test(env) ? env.replace(pattern, `${name}=${price.id}`) : `${env.trimEnd()}\n${name}=${price.id}\n`;
   }
   writeFileSync('.env.local', env, { mode: 0o600 });
-  console.log(JSON.stringify({ mode: 'sandbox', monthly: 'CA$6.90/month', annual: 'CA$69/year', savedTo: '.env.local' }));
+  console.log(JSON.stringify({ mode: 'sandbox', monthly: 'CA$6.90/month', savedTo: '.env.local' }));
 } catch (error) {
   console.error(JSON.stringify({ error: 'Stripe sandbox setup failed', type: error.type, code: error.code, status: error.statusCode }));
   process.exitCode = 1;

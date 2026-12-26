@@ -33,7 +33,7 @@ export function PurchaseReview({ kind, busy, submit, cancel }: {
 
 type Records = {
   subscription: { amount: number | null; currency: string; interval: string; end: string; cancelled: boolean } | null;
-  receipts: { id: string; date: string; kind: Purchase; text: string }[];
+  receipts: { id: string; date: string; kind: Purchase | "year"; text: string }[];
 };
 
 export function BillingRecords({ request, premium }: { request: (url: string) => Promise<Response>; premium: boolean }) {
@@ -62,7 +62,7 @@ export function BillingRecords({ request, premium }: { request: (url: string) =>
       <summary>Purchase confirmations</summary>
       {records.receipts.map(receipt => <p key={receipt.id}>
         <a download="Merune-confirmation.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(receipt.text)}`}>
-          Download {purchaseDetails(receipt.kind).name} · {new Date(receipt.date).toLocaleDateString()}
+          Download {receipt.kind === "year" ? "Merune Premium · annual" : purchaseDetails(receipt.kind).name} · {new Date(receipt.date).toLocaleDateString()}
         </a>
       </p>)}
     </details>}

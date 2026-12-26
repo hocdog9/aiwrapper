@@ -1,13 +1,9 @@
 export type BillingInterval = "month" | "year";
-export const PREMIUM_PRICES = {
-  month: { amount: 690, label: "C$6.90 / month" },
-  year: { amount: 6900, label: "C$69 / year" },
-} as const;
-export function premiumPriceId(interval: BillingInterval): string | undefined {
-  return interval === "year" ? process.env.BILLING_PREMIUM_ANNUAL_PRICE_ID
-    : process.env.BILLING_PREMIUM_MONTHLY_PRICE_ID || process.env.BILLING_PREMIUM_PRICE_ID;
+export const MONTHLY_PREMIUM = { amount: 690, label: "C$6.90 / month" } as const;
+export function premiumPriceId(): string | undefined {
+  return process.env.BILLING_PREMIUM_MONTHLY_PRICE_ID || process.env.BILLING_PREMIUM_PRICE_ID;
 }
-export function validPremiumPrice(price: { active: boolean; currency: string; unit_amount: number | null; recurring: { interval: string; interval_count: number } | null }, interval: BillingInterval): boolean {
-  return price.active && price.currency === "cad" && price.unit_amount === PREMIUM_PRICES[interval].amount &&
-    price.recurring?.interval === interval && price.recurring.interval_count === 1;
+export function validPremiumPrice(price: { active: boolean; currency: string; unit_amount: number | null; recurring: { interval: string; interval_count: number } | null }): boolean {
+  return price.active && price.currency === "cad" && price.unit_amount === MONTHLY_PREMIUM.amount &&
+    price.recurring?.interval === "month" && price.recurring.interval_count === 1;
 }

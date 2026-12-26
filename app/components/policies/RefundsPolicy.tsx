@@ -19,7 +19,7 @@ export default function RefundsPolicy() {
       <li>Accidental purchases</li>
     </ul>
     <h2>3. Credit Purchases</h2>
-    <p>Purchased credits are non-refundable and have no cash redemption value, except where required by applicable law. When you exhaust your monthly allowance, you can purchase {TOPUP_CREDITS} extra requests. They expire at the end of the usage month in which we apply the payment, including on annual Premium. Unused requests do not roll over. Reward credits are separate.</p>
+    <p>Purchased credits are non-refundable and have no cash redemption value, except where required by applicable law. When you exhaust your monthly allowance, you can purchase {TOPUP_CREDITS} extra requests. They expire at the end of the usage month in which we apply the payment. Unused requests do not roll over. Reward credits are separate.</p>
     <h2>4. Subscription Cancellation</h2>
     <p>Go to Account → Manage subscription to cancel. Cancellation prevents future automatic renewals. You retain paid access until the end of your current billing period unless the law requires otherwise or you explicitly agree to a different date. Cancellation does not automatically result in a refund for the current period. If the portal fails, contact {support}.</p>
     <h2>5. AI-Generated Content</h2>

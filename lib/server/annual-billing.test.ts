@@ -6,16 +6,16 @@ import { validPremiumPrice, premiumPriceId } from "../billing-plans";
 
 test("checkout validates CAD amount and recurring interval", () => {
   const price = { active: true, currency: "cad", unit_amount: 690, recurring: { interval: "month", interval_count: 1 } };
-  assert.equal(validPremiumPrice(price, "month"), true);
-  assert.equal(validPremiumPrice(price, "year"), false);
-  assert.equal(validPremiumPrice({ ...price, unit_amount: 6900, recurring: { interval: "year", interval_count: 1 } }, "year"), true);
-  assert.equal(validPremiumPrice({ ...price, unit_amount: 999 }, "month"), false);
-  assert.equal(validPremiumPrice({ ...price, currency: "usd" }, "month"), false);
-  assert.equal(validPremiumPrice({ ...price, active: false }, "month"), false);
-  const before = process.env.BILLING_PREMIUM_ANNUAL_PRICE_ID;
-  process.env.BILLING_PREMIUM_ANNUAL_PRICE_ID = "price_annual";
-  assert.equal(premiumPriceId("year"), "price_annual");
-  if (before === undefined) delete process.env.BILLING_PREMIUM_ANNUAL_PRICE_ID; else process.env.BILLING_PREMIUM_ANNUAL_PRICE_ID = before;
+  assert.equal(validPremiumPrice(price), true);
+  assert.equal(validPremiumPrice({ ...price, recurring: { interval: "year", interval_count: 1 } }), false);
+  assert.equal(validPremiumPrice({ ...price, unit_amount: 6900, recurring: { interval: "year", interval_count: 1 } }), false);
+  assert.equal(validPremiumPrice({ ...price, unit_amount: 999 }), false);
+  assert.equal(validPremiumPrice({ ...price, currency: "usd" }), false);
+  assert.equal(validPremiumPrice({ ...price, active: false }), false);
+  const before = process.env.BILLING_PREMIUM_MONTHLY_PRICE_ID;
+  process.env.BILLING_PREMIUM_MONTHLY_PRICE_ID = "price_month";
+  assert.equal(premiumPriceId(), "price_month");
+  if (before === undefined) delete process.env.BILLING_PREMIUM_MONTHLY_PRICE_ID; else process.env.BILLING_PREMIUM_MONTHLY_PRICE_ID = before;
 });
 
 test("annual billing SQL renews monthly, preserves retries/top-ups, and limits access", async () => {
