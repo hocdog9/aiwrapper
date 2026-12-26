@@ -635,12 +635,16 @@ export default function Home() {
   const [browserDataNotice, setBrowserDataNotice] = useState("");
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
-  const [founderId, setFounderId] = useState("");
+  const [founderAccess, setFounderAccess] = useState<{ userId: string; status: "allowed" | "denied" | "unavailable" }>();
   useEffect(() => {
     if (!userId || isGuest || !showSettings || settingsTab !== 1) return;
     const controller = new AbortController();
     void authenticatedFetch("/api/admin/session", { method: "POST", signal: controller.signal })
-      .then(result => setFounderId(result.ok ? userId : "")).catch(() => {});
+      .then(result => {
+        if (!controller.signal.aborted) setFounderAccess({ userId, status: result.ok ? "allowed" : result.status === 403 ? "denied" : "unavailable" });
+      }).catch(() => {
+        if (!controller.signal.aborted) setFounderAccess({ userId, status: "unavailable" });
+      });
     return () => controller.abort();
   }, [userId, isGuest, showSettings, settingsTab]);
   const [reviewOwner, setReviewOwner] = useState("");
@@ -2115,11 +2119,19 @@ export default function Home() {
                   <p className={styles.settingsNote}>{userEmail ? "Your preferences and chats sync across browsers." : "Start chatting for free. No signup needed."}</p>
                   {profileSyncError && <p className={styles.authError}>{profileSyncError}</p>}
                   {userEmail ? (
-                    <div className={styles.accountRow}>
+                    <><div className={styles.accountRow}>
                       <span>{userEmail}</span>
-                      {founderId === userId && userId && <Link href="/admin" prefetch={false} className={styles.profileButton}>Founder dashboard</Link>}
+                      {founderAccess?.userId === userId && founderAccess.status === "allowed" && <Link href="/admin" prefetch={false} className={styles.profileButton}>Founder dashboard</Link>}
                       <button type="button" className={`${styles.profileButton} ${styles.logoutButton}`} onClick={signOut}>Sign out</button>
                     </div>
+                    {!isGuest && <details className={styles.settingsNote}>
+                      <summary>Account details</summary>
+                      <label>Account ID<input className={styles.settingsInput} readOnly value={userId} onFocus={event => event.target.select()} /></label>
+                      <p role="status">{founderAccess?.userId !== userId ? "Checking dashboard access…" :
+                        founderAccess.status === "allowed" ? "Founder dashboard access confirmed." :
+                        founderAccess.status === "denied" ? "This account does not have founder access on this deployment." :
+                        "Could not check dashboard access. Reopen Account to retry."}</p>
+                    </details>}</>
                   ) : showAccountForm ? (
                     <form className={styles.authForm} onSubmit={handleAuth}>
                       <p className={styles.settingsNote}>An account is only needed for Premium or to access your chats on another device.</p>

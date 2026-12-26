@@ -73,6 +73,12 @@ test("admin routes deny missing credentials, non-admin accounts and guests", asy
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "public-test", SUPABASE_SERVICE_ROLE_KEY: "service-test" };
   try {
     Object.assign(process.env, env);
+    globalThis.fetch = async () => Response.json({ id: user, is_anonymous: false });
+    const allowed = await session(new NextRequest("http://localhost/api/admin/session", {
+      method: "POST", headers: { authorization: "Bearer token" },
+    }));
+    assert.equal(allowed.status, 200);
+    assert.match(allowed.headers.get("set-cookie") ?? "", /Path=\/admin;.*HttpOnly/i);
     for (const identity of [null, { id: requestId }, { id: user, is_anonymous: true }]) {
       globalThis.fetch = async () => Response.json(identity);
       for (const handler of [GET, POST, session]) {
