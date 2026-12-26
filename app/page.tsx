@@ -606,6 +606,11 @@ export default function Home() {
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [usageSummary, setUsageSummary] = useState<UsageSummary | null>(null);
   const [billingBusy, setBillingBusy] = useState(false);
+  const billingPending = useRef(false);
+  const checkoutAttempt = useRef("");
+  const [billingError, setBillingError] = useState("");
+  const billingAlert = useRef<HTMLParagraphElement>(null);
+  const signupEmail = useRef<HTMLInputElement>(null);
   const [review, setReview] = useState<Purchase | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState("");
@@ -648,7 +653,23 @@ export default function Home() {
     return () => controller.abort();
   }, [userId, isGuest, showSettings, settingsTab]);
   const [reviewOwner, setReviewOwner] = useState("");
+  useEffect(() => {
+    if (billingError) billingAlert.current?.focus();
+  }, [billingError]);
+  useEffect(() => {
+    function restoreBilling(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      billingPending.current = false;
+      setBillingBusy(false);
+    }
+    window.addEventListener("pageshow", restoreBilling);
+    return () => window.removeEventListener("pageshow", restoreBilling);
+  }, []);
+  useEffect(() => {
+    if (showAccountForm && showSettings && settingsTab === 1) signupEmail.current?.focus();
+  }, [showAccountForm, showSettings, settingsTab]);
   if (review && (reviewOwner !== userId || !showSettings || settingsTab !== 1)) setReview(null);
+  if (billingError && (!showSettings || settingsTab !== 1)) setBillingError("");
   const [modelRefresh, setModelRefresh] = useState(0);
   const [customMode, setCustomMode] = useState<CustomMode | null>(null);
   const [customModeNameDraft, setCustomModeNameDraft] = useState("");
@@ -1750,43 +1771,49 @@ export default function Home() {
   }
 
   function reviewPurchase(kind: Purchase) {
-    if (isGuest) { setShowAccountForm(true); setAuthMode("signup"); setShowSettings(true); return; }
+    if (billingPending.current) return;
+    setBillingError("");
+    if (isGuest || !userId) {
+      setShowAccountForm(true);
+      setAuthMode("signup");
+      signupEmail.current?.focus();
+      return;
+    }
+    checkoutAttempt.current = crypto.randomUUID();
     setReviewOwner(userId);
     setReview(kind);
   }
 
-  async function startCheckout() {
-    if (billingBusy || !review) return;
+  async function openBillingPage(purchase?: Purchase) {
+    if (billingPending.current) return;
+    billingPending.current = true;
     setBillingBusy(true);
-    setProfileSyncError("");
+    setBillingError("");
+    let redirecting = false;
+    const fallback = purchase ? "Could not open Stripe Checkout. Please try again." : "Could not open the billing portal. Please try again.";
     try {
-      const response = await authenticatedFetch("/api/billing/checkout", {
+      const response = await authenticatedFetch(purchase ? "/api/billing/checkout" : "/api/billing/portal", {
         method: "POST",
-        body: JSON.stringify({ consent: { ...purchaseDetails(review), accepted: true } }),
+        body: JSON.stringify(purchase ? {
+          consent: { ...purchaseDetails(purchase), accepted: true },
+          attemptId: checkoutAttempt.current,
+        } : {}),
       });
-      const payload = await response.json() as { url?: string; error?: string };
-      if (!response.ok || !payload.url) throw new Error(payload.error ?? "Checkout is unavailable.");
+      const payload = await response.json().catch(() => null) as { url?: string; error?: string; restart?: boolean } | null;
+      if (!response.ok || !payload?.url) {
+        if (payload?.restart) checkoutAttempt.current = crypto.randomUUID();
+        setBillingError(payload?.error || fallback);
+        return;
+      }
       window.location.assign(payload.url);
-    } catch (checkoutError) {
-      setProfileSyncError(checkoutError instanceof Error ? checkoutError.message : "Checkout is unavailable.");
+      redirecting = true;
+    } catch (error) {
+      setBillingError(error instanceof Error && error.message === "Sign in to continue." ? error.message : fallback);
     } finally {
-      setBillingBusy(false);
-    }
-  }
-
-  async function openBillingPortal() {
-    if (billingBusy) return;
-    setBillingBusy(true);
-    setProfileSyncError("");
-    try {
-      const response = await authenticatedFetch("/api/billing/portal", { method: "POST", body: "{}" });
-      const payload = await response.json() as { url?: string; error?: string };
-      if (!response.ok || !payload.url) throw new Error(payload.error ?? "Billing portal is unavailable.");
-      window.location.assign(payload.url);
-    } catch (portalError) {
-      setProfileSyncError(portalError instanceof Error ? portalError.message : "Billing portal is unavailable.");
-    } finally {
-      setBillingBusy(false);
+      if (!redirecting) {
+        billingPending.current = false;
+        setBillingBusy(false);
+      }
     }
   }
 
@@ -2135,7 +2162,7 @@ export default function Home() {
                   ) : showAccountForm ? (
                     <form className={styles.authForm} onSubmit={handleAuth}>
                       <p className={styles.settingsNote}>An account is only needed for Premium or to access your chats on another device.</p>
-                      <input className={styles.settingsInput} type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="Email" required />
+                      <input ref={signupEmail} className={styles.settingsInput} type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="Email" required />
                       <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
                       {authMode === "signup" && <label className={styles.legalConsent}>
                         <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required />
@@ -2167,17 +2194,15 @@ export default function Home() {
                 />}
 
                 {!isGuest && userId && <BillingRecords key={userId} request={authenticatedFetch} premium={usageSummary?.plan === "premium"} />}
-                {review ? <PurchaseReview key={review} kind={review} busy={billingBusy} submit={() => void startCheckout()} cancel={() => setReview(null)} /> : <Pricing
+                {billingError && <p ref={billingAlert} tabIndex={-1} role="alert" className={styles.authError}>{billingError}</p>}
+                {review ? <PurchaseReview key={review} kind={review} busy={billingBusy} submit={() => void openBillingPage(review)} cancel={() => { setBillingError(""); setReview(null); }} /> : <Pricing
                   plan={usageSummary?.plan === "premium" ? "premium" : "free"}
                   billingInterval={usageSummary?.billingInterval}
                   subscriptionActive={Boolean(usageSummary && ["active", "trialing"].includes(usageSummary.subscriptionStatus))}
                   billingBusy={billingBusy}
                   hasBillingAccount={Boolean(usageSummary?.hasBillingAccount)}
-                  onCheckout={(interval) => {
-                    if (isGuest) setSettingsTab(1);
-                    reviewPurchase(interval);
-                  }}
-                  onManageSubscription={() => void openBillingPortal()}
+                  onCheckout={reviewPurchase}
+                  onManageSubscription={() => void openBillingPage()}
                 />}
 
                 {!review && usageSummary?.topupAvailable && <section className={styles.usageCard} aria-label="Additional usage">

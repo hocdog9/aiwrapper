@@ -9,7 +9,10 @@ export function PurchaseReview({ kind, busy, submit, cancel }: {
 }) {
   const [checked, setChecked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => {
+    heading.current?.focus();
+    heading.current?.scrollIntoView({ block: "start" });
+  }, []);
   const details = purchaseDetails(kind);
   return <section className={styles.usageCard} aria-label="Review purchase">
     <h3 tabIndex={-1} ref={heading}>{details.name}</h3>
@@ -24,7 +27,7 @@ export function PurchaseReview({ kind, busy, submit, cancel }: {
     <p>Terms version {details.termsVersion} · Refund policy version {details.refundVersion}</p>
     <p>To decline, choose Change selection. You can review the final amount before paying.</p>
     <button className={styles.profileButton} type="button" disabled={busy} onClick={cancel}>Change selection</button>
-    <button className={styles.profileButton} type="button" disabled={!checked || busy} onClick={submit}>{busy ? "Opening…" : "Continue to Stripe"}</button>
+    <button className={styles.profileButton} type="button" disabled={!checked || busy} onClick={submit}>{busy ? "Opening Stripe…" : "Continue to Stripe"}</button>
   </section>;
 }
 

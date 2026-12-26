@@ -6,80 +6,123 @@ import { authenticateRequest } from "@/lib/server/auth";
 import { hasCurrentLegalAcceptance } from "@/lib/server/legal-acceptance";
 import { acceptedPurchase } from "@/lib/purchase";
 import { purchaseAgreement } from "@/lib/server/purchase-agreement";
-
-function appUrl(): string | null {
-  const value = process.env.APP_URL;
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
+import { billingConfig } from "@/lib/server/billing-config";
 
 export async function POST(request: NextRequest) {
+  const requestId = crypto.randomUUID();
+  const { secretKey, mode, baseUrl, valid } = billingConfig();
+  const diagnostic = { requestId, mode, userId: "", plan: "" };
+  let stage = "authentication";
+  function fail(status: number, code: string, error: string, restart = false) {
+    console.error("checkout_failed", { ...diagnostic, stage, code, status, message: error });
+    return NextResponse.json({ error, restart }, { status });
+  }
+  console.info("checkout_received", { requestId, mode });
   const context = await authenticateRequest(request);
-  if (!context || context.user.is_anonymous) return NextResponse.json({ error: "Sign in before choosing a plan." }, { status: 401 });
-  if (!context.adminClient) return NextResponse.json({ error: "Billing storage is not configured on the server." }, { status: 503 });
+  if (!context || context.user.is_anonymous) return fail(401, "SIGN_IN", "Sign in before choosing a plan.");
+  diagnostic.userId = context.user.id;
   const body = await request.json().catch(() => ({}));
   const purchase = acceptedPurchase(body);
-  if (!purchase) return NextResponse.json({ error: "Review and accept the current purchase terms." }, { status: 400 });
+  if (!purchase) return fail(400, "CONSENT", "Reopen Account and accept the current purchase terms.");
+  diagnostic.plan = purchase.kind;
+  const attemptId = body.attemptId ?? crypto.randomUUID();
+  if (typeof attemptId !== "string" || !/^[0-9a-f-]{36}$/i.test(attemptId)) {
+    return fail(400, "ATTEMPT", "Choose your plan again to restart checkout.");
+  }
+  if (!context.adminClient) return fail(503, "BILLING_STORAGE", "Billing is temporarily unavailable. Contact support if this continues.");
+  stage = "terms";
   try {
     if (!await hasCurrentLegalAcceptance(context.adminClient, context.user.id)) {
-      return NextResponse.json({ error: "Accept the current Terms of Service before checkout." }, { status: 403 });
+      return fail(403, "TERMS", "Close Settings and accept the current Terms of Service above the message box before checkout.");
     }
-  } catch (error) {
-    console.error("legal_acceptance_lookup_failed", error instanceof Error ? error.message : "unknown");
-    return NextResponse.json({ error: "Terms acceptance is temporarily unavailable. Please try again shortly." }, { status: 503 });
+  } catch {
+    return fail(503, "TERMS_STORAGE", "Terms acceptance is temporarily unavailable. Please try again shortly.");
   }
   const isTopup = purchase.kind === "topup";
   const credits = TOPUP_CREDITS;
   const planId = "premium";
   const interval = purchase.kind === "year" ? "year" : "month";
   const priceId = premiumPriceId(interval);
-  const baseUrl = appUrl();
-  const secretKey = process.env.BILLING_SECRET_KEY;
-  if ((!isTopup && !priceId) || !baseUrl || !secretKey) {
-    return NextResponse.json({ error: "Premium upgrades are not available yet. You can continue using Free." }, { status: 503 });
+  stage = "configuration";
+  if (!valid || !baseUrl || !secretKey) {
+    return fail(503, "BILLING_CONFIG", "Checkout is unavailable on this site. Please contact support.");
+  }
+  const priceError = "This plan’s price is unavailable. Please contact support or choose another plan.";
+  if (!isTopup && !/^price_[a-zA-Z0-9_]+$/.test(priceId ?? "")) {
+    return fail(503, "PRICE_ID", priceError);
   }
 
   try {
     const stripe = new Stripe(secretKey);
-    if (!isTopup && !validPremiumPrice(await stripe.prices.retrieve(priceId!), interval)) {
-      return NextResponse.json({ error: "This plan's billing price is not configured correctly." }, { status: 503 });
+    if (!isTopup) {
+      stage = "price";
+      const price = await stripe.prices.retrieve(priceId!);
+      if (price.livemode !== (mode === "live") || !validPremiumPrice(price, interval)) {
+        return fail(503, "PRICE_MISMATCH", priceError);
+      }
+      console.info("checkout_price_validated", diagnostic);
     }
+    stage = "billing";
     const { error: refreshError } = await context.adminClient.rpc("refresh_billing_allowance", { p_user_id: context.user.id });
-    if (refreshError) return NextResponse.json({ error: "Billing storage needs the annual billing migration." }, { status: 503 });
+    if (refreshError) return fail(503, "ALLOWANCE", "Could not verify your billing allowance. Please try again or contact support.");
     const { data: billing, error: lookupError } = await context.adminClient.from("user_billing")
       .select("stripe_customer_id, stripe_subscription_id, included_credits, credits_used, current_period_end, plan_id, subscription_status").eq("user_id", context.user.id).maybeSingle();
-    if (lookupError || !billing) return NextResponse.json({ error: "Billing profile not found." }, { status: 503 });
+    if (lookupError || !billing) return fail(503, "PROFILE", "Could not load your billing profile. Please contact support.");
 
     if (isTopup) {
       const { data: extras, error: extraError } = await context.adminClient.from("billing_topups").select("credits").eq("user_id", context.user.id).gt("expires_at", new Date().toISOString());
-      if (extraError) return NextResponse.json({ error: "Top-up storage is not ready." }, { status: 503 });
+      if (extraError) return fail(503, "TOPUP_STORAGE", "Additional usage is temporarily unavailable.");
       const available = billing.included_credits + (extras ?? []).reduce((sum, row) => sum + row.credits, 0) - billing.credits_used;
-      if (available > 0) return NextResponse.json({ error: "You can still chat with your current allowance." }, { status: 409 });
+      if (available > 0) return fail(409, "ALLOWANCE_REMAINING", "You can still chat with your current allowance.");
       if (new Date(billing.current_period_end).getTime() <= Date.now() || (billing.plan_id !== "free" && !["active", "trialing"].includes(billing.subscription_status))) {
-        return NextResponse.json({ error: "Your allowance is renewing or your subscription needs attention. Please refresh or manage your subscription." }, { status: 409 });
+        return fail(409, "RENEWAL", "Your allowance is renewing or your subscription needs attention. Please refresh or manage your subscription.");
       }
     }
-    if (!isTopup && billing.stripe_subscription_id) return NextResponse.json({ error: "You already have a subscription. Use Manage subscription to change it." }, { status: 409 });
+    if (!isTopup && (billing.stripe_subscription_id || billing.plan_id === "premium")) {
+      return fail(409, "SUBSCRIBED", "You already have a subscription. Use Manage subscription to change it.");
+    }
 
-    let customerId = billing.stripe_customer_id;
+    stage = "agreement_storage";
+    const { error: storageError } = await context.adminClient.from("purchase_acceptances").select("session_id").limit(0);
+    if (storageError) return fail(503, "AGREEMENT_STORAGE", "Could not access purchase records. Please try again or contact support.");
+    stage = "customer";
+    const savedCustomerId = billing.stripe_customer_id;
+    let customerId = savedCustomerId;
+    if (savedCustomerId) {
+      try {
+        const customer = await stripe.customers.retrieve(savedCustomerId);
+        if (customer.deleted) customerId = null;
+        else if (customer.metadata.userId && customer.metadata.userId !== context.user.id) {
+          return fail(409, "CUSTOMER_MISMATCH", "Please contact support to verify your billing account.");
+        }
+      } catch (error) {
+        if (!(error instanceof Stripe.errors.StripeInvalidRequestError) || error.code !== "resource_missing") throw error;
+        customerId = null;
+      }
+    }
     if (!customerId) {
+      if (billing.stripe_subscription_id || billing.plan_id !== "free") {
+        return fail(409, "CUSTOMER_LINK", "Please contact support to restore your subscription’s billing account.");
+      }
+      if (savedCustomerId) console.info("checkout_customer_missing", diagnostic);
       const customer = await stripe.customers.create({
         email: context.user.email,
         metadata: { userId: context.user.id },
-      });
+      }, { idempotencyKey: `customer-${context.user.id}-${savedCustomerId ?? "new"}` });
       customerId = customer.id;
-      const { error: saveError } = await context.adminClient.from("user_billing")
+      // A subscription webhook or another checkout may have changed the row since the lookup.
+      const update = context.adminClient.from("user_billing")
         .update({ stripe_customer_id: customerId, updated_at: new Date().toISOString() })
-        .eq("user_id", context.user.id);
-      if (saveError) return NextResponse.json({ error: "Could not initialize billing profile." }, { status: 500 });
+        .eq("user_id", context.user.id).eq("plan_id", "free").is("stripe_subscription_id", null);
+      const { data: saved, error: saveError } = await (savedCustomerId
+        ? update.eq("stripe_customer_id", savedCustomerId)
+        : update.is("stripe_customer_id", null)).select("stripe_customer_id").maybeSingle();
+      if (saveError) return fail(500, "CUSTOMER_SAVE", "Could not save your billing profile. Please try again.");
+      if (!saved) return fail(409, "BILLING_CHANGED", "Your billing account changed. Please try again.");
     }
 
     const acceptedAt = new Date().toISOString();
+    stage = "session";
     const session = await stripe.checkout.sessions.create({
       mode: isTopup ? "payment" : "subscription",
       customer: customerId,
@@ -93,20 +136,28 @@ export async function POST(request: NextRequest) {
       ...(!isTopup ? { subscription_data: { metadata: { userId: context.user.id, planId, interval } } } : {}),
       success_url: `${baseUrl}/?billing=return&settings=account`,
       cancel_url: `${baseUrl}/?billing=cancelled&settings=account`,
-    }, { idempotencyKey: `checkout-${context.user.id}-${isTopup ? "topup" : `${planId}-${interval}`}-${Date.now()}` });
-    const { error } = await context.adminClient.from("purchase_acceptances").insert({
+    }, { idempotencyKey: `checkout-${context.user.id}-${purchase.kind}-${attemptId}-${customerId}` });
+    stage = "agreement_save";
+    const { error } = await context.adminClient.from("purchase_acceptances").upsert({
       session_id: session.id, user_id: context.user.id, customer_id: customerId,
       price_id: isTopup ? null : priceId, purchase_type: purchase.kind,
       amount: purchase.amount, currency: "cad", terms_version: purchase.termsVersion,
       refund_version: purchase.refundVersion, wording: purchase.wording,
       agreement: purchaseAgreement(purchase.kind), accepted_at: acceptedAt,
-    });
+    }, { onConflict: "session_id", ignoreDuplicates: true });
     if (error || !session.url) {
       await stripe.checkout.sessions.expire(session.id);
-      return NextResponse.json({ error: "Could not save your agreement. Please try again." }, { status: 503 });
+      return fail(503, "AGREEMENT_SAVE", "Could not prepare checkout. Please try again.", true);
     }
+    console.info("checkout_session_created", diagnostic);
     return NextResponse.json({ url: session.url });
-  } catch {
-    return NextResponse.json({ error: "Could not start secure checkout. Try again later." }, { status: 502 });
+  } catch (error) {
+    if (error instanceof Stripe.errors.StripeError) {
+      const code = error.code ?? error.type;
+      if (stage === "price" && error.type === "StripeInvalidRequestError") return fail(503, code, priceError);
+      if (code === "resource_missing") return fail(503, code, "Could not find your Stripe billing account. Please contact support.");
+      return fail(502, code, "Stripe could not start checkout. Please try again or contact support.");
+    }
+    return fail(502, "CHECKOUT_ERROR", "Could not start checkout. Please try again.");
   }
 }

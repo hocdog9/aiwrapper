@@ -57,6 +57,8 @@ Run `supabase/legal_acceptance_migration.sql` before deploying the legal-policy 
 
 Create monthly (CA$6.90) and annual (CA$69) recurring Premium prices in Stripe. Set `BILLING_PREMIUM_MONTHLY_PRICE_ID`, `BILLING_PREMIUM_ANNUAL_PRICE_ID`, `BILLING_SECRET_KEY`, `BILLING_WEBHOOK_SECRET`, and `APP_URL`. Configure the Stripe customer portal and a webhook to `/api/billing/webhook` for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, `invoice.paid`, and `checkout.session.async_payment_succeeded`.
 
+Vercel Production requires live Stripe credentials and prices with `APP_URL=https://www.askmerune.com`. Use test credentials, test prices and the local or preview origin elsewhere. Check that Supabase has the legal acceptance, annual billing and purchase acceptance migrations. Look for `checkout_received`, `checkout_price_validated`, `checkout_session_created` and `checkout_failed` in the function logs. The request ID connects each step.
+
 Stripe checkout displays the configured price before payment. Webhooks grant Premium access; a checkout redirect alone does not. Paid allowances reset through subscription events, while Free allowances reset on the next request after the period ends. Cancellation returns the account to Free. Premium upgrades are unavailable until Stripe is configured; Free chat works independently.
 
 ### Models and usage
