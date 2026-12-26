@@ -1252,6 +1252,28 @@ select.settingsInput {
   font-weight: 600;
 }
 
+.generatedArtwork {
+  margin: 14px 0;
+  max-width: 100%;
+}
+
+.generatedArtwork img {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  max-height: 360px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.generatedArtwork figcaption {
+  margin-top: 6px;
+  font-size: .8rem;
+}
+
 .providerContent {
   margin-top: 12px;
   color: #374151;

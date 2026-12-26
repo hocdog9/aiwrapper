@@ -6,6 +6,26 @@ import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { normalizeMarkdown } from "./markdown-format";
+import { generatedArtwork, svgPreview } from "./generated-artwork";
+
+test("a logo in an individual answer appears below the summary and is deduplicated", () => {
+  const svg = '<svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="15" fill="#123456"/></svg>';
+  const answer = "Here is the logo.\n```svg\n" + svg + "\n```";
+  const previews = generatedArtwork("GPT supplied a logo.", [{ provider: "GPT", content: answer }]);
+  assert.equal(previews.length, 1);
+  assert.equal(previews[0].provider, "GPT");
+  assert.match(decodeURIComponent(previews[0].url), /xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+  assert.equal(generatedArtwork(answer, [{ provider: "GPT", content: answer }]).length, 1);
+  assert.deepEqual(generatedArtwork("A logo concept", []), []);
+});
+
+test("preview rejects incomplete SVG, executable markup and remote content", () => {
+  for (const raw of ["<svg><path></svg>", "<svg><script>alert(1)</script></svg>",
+    '<svg onload="alert(1)"></svg>', '<svg><image href="https://example.org/a.png"/></svg>',
+    '<svg><foreignObject>text</foreignObject></svg>', "<svg><style>@import 'remote';</style></svg>"]) {
+    assert.equal(svgPreview(raw), null);
+  }
+});
 
 // Render with the same plugins as the message UI, rather than only checking the regex.
 function render(text: string) {
