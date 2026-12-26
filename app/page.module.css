@@ -2147,7 +2147,6 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .cleanMode .advancedSettings,
 .cleanMode .rewardsSettingsHeading,
 .cleanMode .rewardsTabs,
-.cleanMode .spendComparison { border-color: transparent; }
 .cleanMode .messageContent hr,
 .cleanMode .providerContent hr,
 .cleanMode .resultBody hr { display: none; }
@@ -2408,23 +2407,13 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .streakMetrics strong small { font-size: .66rem; font-weight: 500; opacity: .75; }
 .streakMetrics p { margin: 0; color: #64748b; font-size: .68rem; }
 .dark .streakMetrics p { color: #94a3b8; }
-.spendComparison { display: grid; gap: 9px; padding-top: 12px; border-top: 1px solid #94a3b840; }
-.comparisonHeadline, .meruneComparison { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.comparisonHeadline span, .meruneComparison span { font-size: .78rem; }
-.comparisonHeadline strong, .meruneComparison strong { font-size: .86rem; white-space: nowrap; }
-.spendComparison ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.spendComparison li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; color: #64748b; font-size: .72rem; }
-.dark .spendComparison li { color: #94a3b8; }
-.spendComparison a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.meruneComparison { padding: 9px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent-color) 10%, transparent); }
-.meruneComparison strong { color: var(--accent-color); }
 @media (max-width: 400px) {
   .shopGrid { grid-template-columns: minmax(0, 1fr); }
   .pricingGrid { grid-template-columns: minmax(0, 1fr); }
   .shopEarn li { flex-wrap: wrap; gap: 4px; }
   .inviteLinkRow { grid-template-columns: minmax(0, 1fr) auto; }
   .inviteLinkRow .profileButton:last-child { grid-column: 1 / -1; }
-  .accountAnalyticsHeading, .comparisonHeadline, .meruneComparison { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .accountAnalyticsHeading { align-items: flex-start; flex-direction: column; gap: 4px; }
   .streakMetrics { grid-template-columns: minmax(0, 1fr); }
   .policyLinks, .browserDataRow { grid-template-columns: minmax(0, 1fr); }
 }

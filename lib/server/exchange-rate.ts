@@ -1,5 +1,3 @@
-import { PROVIDER_EXCHANGE_RATE_AS_OF, USD_TO_CAD_COMPARISON_RATE } from "../subscription-comparison";
-
 export const EXCHANGE_RATE_REVALIDATE_SECONDS = 7 * 24 * 60 * 60;
 const BANK_OF_CANADA_USD_CAD_URL = "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=1";
 
@@ -29,6 +27,6 @@ export async function getWeeklyUsdCadRate(): Promise<ExchangeRate> {
     if (!parsed) throw new Error("Exchange-rate response was invalid.");
     return { ...parsed, fallback: false };
   } catch {
-    return { rate: USD_TO_CAD_COMPARISON_RATE, date: PROVIDER_EXCHANGE_RATE_AS_OF, fallback: true };
+    return { rate: 1.4378, date: "2026-12-10", fallback: true };
   }
 }
