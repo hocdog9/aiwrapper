@@ -16,13 +16,13 @@ export function PurchaseReview({ kind, busy, submit, cancel }: {
   const details = purchaseDetails(kind);
   return <section className={styles.usageCard} aria-label="Review purchase">
     <h3 tabIndex={-1} ref={heading}>{details.name}</h3>
-    <p>{formatCad(details.amount)} plus applicable tax. Merune adds no fees. Stripe shows the final total before payment.</p>
+    <p>{formatCad(details.amount)} plus applicable tax. We add no fees. Stripe shows the final total before payment.</p>
     <p>{details.conditions} Access begins after payment confirmation. A browser and internet connection are required.</p>
-    <p>Merune · {BUSINESS_DETAILS.legalOperator} · {BUSINESS_DETAILS.mailingAddress} · {BUSINESS_DETAILS.telephone}</p>
+    <p>Seller and contracting party: {BUSINESS_DETAILS.legalOperator} · {BUSINESS_DETAILS.jurisdiction}</p>
     <p>Billing help <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a></p>
     <label className={styles.legalConsent}>
       <input type="checkbox" checked={checked} disabled={busy} onChange={event => setChecked(event.target.checked)} />
-      <span>I agree to the <Link target="_blank" href="/terms">Terms of Service</Link> and <Link target="_blank" href="/terms#refunds">Refund Policy</Link>. {details.wording.split(". ")[1]}</span>
+      <span>I agree to the <Link target="_blank" href="/terms">Terms of Service</Link> and <Link target="_blank" href="/terms#refunds">Refund Policy</Link> with {BUSINESS_DETAILS.legalOperator}. {details.wording.split(". ")[1]}</span>
     </label>
     <p>Terms version {details.termsVersion} · Refund policy version {details.refundVersion}</p>
     <p>To decline, choose Change selection. You can review the final amount before paying.</p>

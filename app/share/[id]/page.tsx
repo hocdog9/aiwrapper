@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OperatorFooter } from "@/app/components/OperatorFooter";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
@@ -49,5 +50,6 @@ export default async function SharedAnswerPage({ params }: { params: Promise<{ i
       {row.comparison ? <><a className={styles.compare} href="#reasoning">Compare the reasoning</a><div id="reasoning"><Reasoning comparison={row.comparison} /></div></> : null}
     </article>
     <p className={styles.footer}>Shared by a Merune user. Model agreement does not establish correctness. <Link href="/terms#privacy">Privacy</Link></p>
+    <OperatorFooter className={styles.footer} />
   </div></main>;
 }

@@ -34,7 +34,7 @@ export async function confirmPurchase(admin: SupabaseClient, session: Stripe.Che
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json",
       "Idempotency-Key": `purchase/${session.id}` },
-    body: JSON.stringify({ from: `Merune <${BUSINESS_DETAILS.supportContact}>`, to: email,
+    body: JSON.stringify({ from: `${BUSINESS_DETAILS.legalOperator} <${BUSINESS_DETAILS.supportContact}>`, to: email,
       subject: "Your Merune purchase confirmation", text: confirmationText(paid) }),
     signal: AbortSignal.timeout(10000),
   });
@@ -49,5 +49,6 @@ export function confirmationText(record: { session_id: string; paid_at: string; 
     "Merune purchase confirmation", record.session_id, `Paid ${record.paid_at}`,
     `Total ${formatCad(record.paid_total)} including ${formatCad(record.tax)} tax`,
     `Accepted ${record.accepted_at}`, record.agreement,
+    "", `Merune — created and operated by ${BUSINESS_DETAILS.legalOperator} · ${BUSINESS_DETAILS.supportContact}`,
   ].join("\n");
 }

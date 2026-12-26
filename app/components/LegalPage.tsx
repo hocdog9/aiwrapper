@@ -6,7 +6,7 @@ export function LegalPage({ title, policy, children, review }: { title: string; 
   return <article className={styles.article} id={policy} aria-labelledby={`${policy}-title`} tabIndex={-1}>
     <h1 id={`${policy}-title`}>{title}</h1>
     <p className={styles.meta}>Version {POLICY_VERSIONS[policy]} · {policy === "terms" || policy === "refunds"
-      ? `Effective ${PURCHASE_POLICY_DATE}` : `Draft updated ${LEGAL_DRAFT_UPDATED} · Not yet effective`}</p>
+      ? `Updated ${PURCHASE_POLICY_DATE}` : `Draft updated ${LEGAL_DRAFT_UPDATED} · Not yet effective`}</p>
     <aside className={styles.review}><strong>Owner and counsel review required before publication</strong>{review}</aside>
     {children}
   </article>;

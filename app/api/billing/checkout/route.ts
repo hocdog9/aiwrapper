@@ -5,6 +5,7 @@ import { TOPUP_AMOUNT, TOPUP_CURRENCY, TOPUP_CREDITS } from "@/lib/billing-topup
 import { authenticateRequest } from "@/lib/server/auth";
 import { hasCurrentLegalAcceptance } from "@/lib/server/legal-acceptance";
 import { acceptedPurchase } from "@/lib/purchase";
+import { BUSINESS_DETAILS } from "@/lib/legal";
 import { purchaseAgreement } from "@/lib/server/purchase-agreement";
 import { billingConfig } from "@/lib/server/billing-config";
 
@@ -132,7 +133,7 @@ export async function POST(request: NextRequest) {
       client_reference_id: context.user.id,
       metadata: { userId: context.user.id, agreement: purchase.termsVersion,
         ...(isTopup ? { purchase: "topup", credits: String(credits) } : { planId, interval }) },
-      custom_text: { submit: { message: `${purchase.conditions} All sales are final except where required by law. [Refund policy](${baseUrl}/refunds)` } },
+      custom_text: { submit: { message: `Seller: ${BUSINESS_DETAILS.legalOperator}. ${purchase.conditions} All sales are final except where required by law. [Refund policy](${baseUrl}/refunds)` } },
       ...(!isTopup ? { subscription_data: { metadata: { userId: context.user.id, planId, interval } } } : {}),
       success_url: `${baseUrl}/?billing=return&settings=account`,
       cancel_url: `${baseUrl}/?billing=cancelled&settings=account`,

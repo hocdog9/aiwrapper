@@ -350,7 +350,7 @@ export default function Shop({ userId, premium, isGuest, customModeOwned, ownedI
             onChange={event => setFeedbackMessage(event.target.value)} placeholder="What happened, or what would you like to see?" /></label>
           <div className={styles.feedbackCount}>{feedbackMessage.length.toLocaleString()} / 4,000</div>
           <label className={styles.legalConsent}><input type="checkbox" checked={feedbackMayContact} onChange={event => setFeedbackMayContact(event.target.checked)} />
-            <span>Merune may contact me at my account email about this feedback. This is optional and is not marketing consent.</span></label>
+            <span>I agree to be contacted at my account email about this feedback. This is optional and is not marketing consent.</span></label>
           {feedbackError && <p className={styles.authError} role="alert">{feedbackError}</p>}
           {feedbackStatus && <p className={styles.settingsNote} role="status">{feedbackStatus}</p>}
           <button type={isGuest ? "button" : "submit"} onClick={isGuest ? onRequireAccount : undefined}

@@ -1,6 +1,6 @@
 import { PREMIUM_PRICES } from "./billing-plans";
 import { TOPUP_AMOUNT, TOPUP_CREDITS } from "./billing-topup";
-import { POLICY_VERSIONS } from "./legal";
+import { BUSINESS_DETAILS, POLICY_VERSIONS } from "./legal";
 
 export type Purchase = "month" | "year" | "topup";
 
@@ -11,7 +11,7 @@ export function purchaseDetails(kind: Purchase) {
   const conditions = oneTime
     ? "One-time payment. Extra requests expire at the end of the usage month in which payment is applied. No rollover."
     : `500 requests per usage month. Renews every ${kind} until cancelled. Cancel in Account → Manage subscription before renewal. Paid access continues through the paid period.`;
-  const wording = "I agree to the Terms of Service and Refund Policy. I understand that " + (oneTime
+  const wording = `I agree to the Terms of Service and Refund Policy with ${BUSINESS_DETAILS.legalOperator}. I understand that ` + (oneTime
     ? "this is a one-time purchase and is non-refundable except where required by law."
     : "my subscription automatically renews until cancelled and that purchases are non-refundable except where required by law.");
   return { kind, name, amount, conditions, wording, termsVersion: POLICY_VERSIONS.terms, refundVersion: POLICY_VERSIONS.refunds };

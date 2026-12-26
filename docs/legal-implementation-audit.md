@@ -40,7 +40,7 @@ Audit date: 2026-12-20. This document records repository evidence. Dashboard and
 
 ## Production confirmations required
 
-1. Legal operator name, mailing address, telephone, registration completion, and policy effective date. The owner confirmed `hello@askmerune.com`, `support@askmerune.com`, and `contact@askmerune.com` on 2026-12-21.
+1. The owner identified Carter Wong as the sole proprietor in Ontario, Canada and designated `support@askmerune.com` for all inquiries. Confirm business name registration requirements, supplier disclosures at checkout and policy effective dates with counsel.
 2. Supabase region, plan, backup/PITR settings, anonymous-user cleanup, auth token settings, and access controls.
 3. Vercel plan, runtime/build log retention, tracing, log drains, and production collaborators.
 4. OpenAI retention-control/opt-in state; Gemini paid or unpaid service status; Anthropic API retention/ZDR settings; provider agreements and processing regions.

@@ -151,6 +151,7 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
   for (const [index, form] of [...sessions.values()].entries()) {
     assert.equal(form.get("line_items[0][price]"), index === 0 ? "price_month" : "price_year");
     assert.equal(form.get("customer"), customer);
+    assert.match(form.get("custom_text[submit][message]")!, /Seller: Carter Wong/);
     assert.equal(form.get("client_reference_id"), user);
     assert.equal(form.get("success_url"), env.APP_URL + "/?billing=return&settings=account");
     assert.equal(form.get("cancel_url"), env.APP_URL + "/?billing=cancelled&settings=account");

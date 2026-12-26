@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
+import { BUSINESS_DETAILS } from "@/lib/legal";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Merune",
-    short_name: "Merune",
-    description: "Three-model consensus assistant with transparent agreement and disagreement",
+    name: BUSINESS_DETAILS.brand,
+    short_name: BUSINESS_DETAILS.brand,
+    description: `An AI answer comparison tool created and operated by ${BUSINESS_DETAILS.legalOperator}.`,
     start_url: "/",
     display: "standalone",
     background_color: "#2b001f",

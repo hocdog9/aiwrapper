@@ -1,4 +1,5 @@
-import Link from "next/link";
+import PolicyNavigation from "./PolicyNavigation";
+import { OperatorFooter } from "../components/OperatorFooter";
 import TermsPolicy from "../components/policies/TermsPolicy";
 import PrivacyPolicy from "../components/policies/PrivacyPolicy";
 import RefundsPolicy from "../components/policies/RefundsPolicy";
@@ -8,18 +9,13 @@ import styles from "../legal.module.css";
 export default function PoliciesPage() {
   return <main className={styles.page}>
     <div className={styles.layout}>
-      <nav className={styles.nav} aria-label="Legal policies">
-        <Link href="/?settings=account">Back to Merune</Link>
-        <a href="#terms">Terms of Service</a>
-        <a href="#privacy">Privacy Policy</a>
-        <a href="#refunds">Refunds and cancellation</a>
-        <a href="#cookies">Cookies &amp; storage</a>
-      </nav>
+      <PolicyNavigation />
       <div className={styles.policies}>
         <TermsPolicy />
         <PrivacyPolicy />
         <RefundsPolicy />
         <CookiesPolicy />
+        <OperatorFooter className={styles.article} />
       </div>
     </div>
   </main>;

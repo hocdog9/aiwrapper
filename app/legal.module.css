@@ -5,6 +5,11 @@
 .nav a { padding: 10px 12px; border-radius: 8px; }
 .nav a:first-child { margin-bottom: 12px; }
 .nav a:hover, .nav a:focus-visible { background: #94a3b824; }
+.nav a[aria-current="location"] {
+  background: #3b82f622;
+  box-shadow: inset 3px 0 currentColor;
+  font-weight: 600;
+}
 .nav a:focus-visible, .article a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .article { scroll-margin-top: 32px; overflow-wrap: anywhere; }
 .article + .article { margin-top: 56px; padding-top: 32px; border-top: 1px solid #94a3b84d; }

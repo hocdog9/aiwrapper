@@ -75,14 +75,25 @@ test("checkout rejects missing, stale, unchecked or mismatched purchase consent"
   assert.doesNotMatch(purchaseDetails("topup").wording, /renew/);
 });
 
-test("historical confirmations include both policies and the original transaction", () => {
-  const text = confirmationText({ session_id: "cs_test", paid_at: "2026-12-25", paid_total: 420,
-    tax: 0, accepted_at: "2026-12-25", agreement: purchaseAgreement("topup") });
+test("purchase confirmations include the seller, both policies and the original transaction", () => {
+  const text = confirmationText({ session_id: "cs_test", paid_at: "2026-12-26", paid_total: 420,
+    tax: 0, accepted_at: "2026-12-26", agreement: purchaseAgreement("topup") });
   assert.match(text, /C\$4.20 CAD/);
-  assert.match(text, /Terms of Service · 2026-12-25/);
-  assert.match(text, /Refund and Cancellation Policy · 2026-12-25/);
+  assert.match(text, /Terms of Service · 2026-12-26/);
+  assert.match(text, /Refund and Cancellation Policy · 2026-12-26/);
+  assert.match(text, /Seller and contracting party: Carter Wong · Ontario, Canada · support@askmerune.com/);
+  assert.match(text, /Merune — created and operated by Carter Wong · support@askmerune.com$/);
+  assert.doesNotMatch(text, /\[OWNER|hello@|contact@|Mailing address|Telephone:/);
   assert.match(text, /100 extra requests/);
   assert.match(text, /Statutory Consumer Rights/);
+});
+
+test("confirmations preserve the policy text saved at purchase", () => {
+  const agreement = "Previous agreement · 2026-12-25";
+  const text = confirmationText({ session_id: "cs_test", paid_at: "2026-12-25", paid_total: 690,
+    tax: 0, accepted_at: "2026-12-25", agreement });
+  assert.ok(text.includes(agreement));
+  assert.doesNotMatch(text, /Terms of Service · 2026-12-26/);
 });
 
 test("purchase records are private, immutable and unique per Checkout Session", async () => {

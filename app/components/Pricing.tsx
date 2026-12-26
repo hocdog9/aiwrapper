@@ -46,7 +46,7 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
   return <section className={styles.pricing} aria-labelledby="plans-title">
     <div className={styles.pricingHeading}>
       <h3 id="plans-title" className={styles.settingsSectionLabel}>Plans</h3>
-      <p className={styles.settingsNote}>Choose monthly flexibility or save with annual billing.</p>
+      <p className={styles.settingsNote}>Subscriptions are billed by {BUSINESS_DETAILS.legalOperator} through Stripe.</p>
     </div>
     <div className={styles.pricingGrid}>
       {TIERS.map(tier => {
@@ -62,7 +62,7 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
             {tier.id === "month"
               ? "C$6.90 CAD billed every month until cancelled."
               : "C$69.00 CAD billed every year until cancelled."}
-            {" "}Merune adds no separate fee; applicable tax is shown at checkout. Renews automatically. Cancel future renewals through Manage subscription. <Link href="/terms#refunds">Refund policy</Link>.
+            {" "}No separate fee. Applicable tax is shown at checkout. Renews automatically. Cancel future renewals through Manage subscription. <Link href="/terms#refunds">Refund policy</Link>.
           </p>}
           <ul className={styles.pricingFeatures}>
             {tier.features.map(feature => <li key={feature}>{feature}</li>)}

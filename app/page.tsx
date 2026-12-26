@@ -37,7 +37,8 @@ import { getWorkspaceLimits } from "@/lib/workspace-limits";
 import { answerVotes } from "@/lib/share-card";
 import { GuestInitializationError, guestFailureCode, guestFailureMessage, type GuestInitializationPhase } from "@/lib/guest-session";
 import { COMPOSER_EXAMPLE_PROMPTS, nextComposerPromptIndex } from "@/lib/composer-prompts";
-import { BUSINESS_DETAILS, CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal";
+import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal";
+import { OperatorFooter } from "./components/OperatorFooter";
 
 const THEME_KEY = "consensus-ai-theme";
 const SIDEBAR_COLLAPSED_KEY = "merune-sidebar-collapsed";
@@ -2079,6 +2080,7 @@ export default function Home() {
           {sessionsByRecentActivity.filter(session => !session.project_id).map(renderChat)}
         </nav>
         <div className={styles.sidebarFooter}>
+          <OperatorFooter className={styles.operatorFooter} />
           <button type="button" className={styles.sidebarToggle} onClick={() => {
             if (!showSettings) setSettingsTab(0);
             setShowSettings((current) => !current);
@@ -2166,7 +2168,7 @@ export default function Home() {
                       <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
                       {authMode === "signup" && <label className={styles.legalConsent}>
                         <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required />
-                        <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/terms#privacy">Privacy Policy</Link> ({CURRENT_PRIVACY_VERSION}). I am at least 13 and, if I am below the age of majority where I live, my parent or legal guardian has authorized my use of Merune. Email is required for account access and billing. Merune does not request marketing consent because it does not send marketing messages.</span>
+                        <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/terms#privacy">Privacy Policy</Link> ({CURRENT_PRIVACY_VERSION}). I am at least 13 and, if I am below the age of majority where I live, my parent or legal guardian has authorized my use of Merune. Email is required for account access and billing. We do not send marketing messages.</span>
                       </label>}
                       {authError && <p className={styles.authError}>{authError}</p>}
                       {authNotice && <p role="status">{authNotice}</p>}
@@ -2209,7 +2211,7 @@ export default function Home() {
                   <p>You’ve reached your monthly limit. Add extra usage for a one-time C${(TOPUP_AMOUNT / 100).toFixed(2)}, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
                   <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => reviewPurchase("topup")}>{billingBusy ? "Opening…" : `Add usage · C$${(TOPUP_AMOUNT / 100).toFixed(2)}`}</button>
                   <p className={styles.billingDisclosure}>One-time purchase. All sales are final, except where required by law. <Link href="/terms#refunds">View refund policy</Link>.</p>
-                  <p className={styles.settingsNote}>C${(TOPUP_AMOUNT / 100).toFixed(2)} CAD, charged once for {TOPUP_CREDITS} requests. Merune adds no separate fee; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/terms#refunds">Refund policy</Link>.</p>
+                  <p className={styles.settingsNote}>C${(TOPUP_AMOUNT / 100).toFixed(2)} CAD, charged once for {TOPUP_CREDITS} requests. No separate fee applies; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/terms#refunds">Refund policy</Link>.</p>
                 </section>}
 
                 <section className={styles.accountSection} aria-labelledby="policies-title">
@@ -2219,7 +2221,7 @@ export default function Home() {
                     <Link href="/terms">Terms of Service</Link><Link href="/terms#privacy">Privacy Policy</Link>
                     <Link href="/terms#refunds">Refund Policy</Link><Link href="/terms#cookies">Cookie &amp; storage policy</Link>
                   </nav>
-                  <p className={styles.settingsNote}>General <a href={`mailto:${BUSINESS_DETAILS.generalContact}`}>{BUSINESS_DETAILS.generalContact}</a> · Support and billing <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a> · Legal and privacy <a href={`mailto:${BUSINESS_DETAILS.privacyContact}`}>{BUSINESS_DETAILS.privacyContact}</a></p>
+                  <OperatorFooter className={styles.settingsNote} />
                   <div className={styles.browserDataRow}>
                     <div><strong>Browser data</strong><p className={styles.settingsNote}>No optional analytics or advertising tracking is active. Clear Merune&apos;s theme, sidebar layout, local chat cache, and pending referral data here.</p></div>
                     <button type="button" className={styles.profileButton} onClick={clearBrowserData}>Clear local data</button>

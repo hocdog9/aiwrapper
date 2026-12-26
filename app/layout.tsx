@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BUSINESS_DETAILS } from "@/lib/legal";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "katex/dist/katex.min.css";
@@ -14,7 +15,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Merune",
+  title: BUSINESS_DETAILS.brand,
+  authors: [{ name: BUSINESS_DETAILS.legalOperator }],
+  creator: BUSINESS_DETAILS.legalOperator,
+  publisher: BUSINESS_DETAILS.legalOperator,
   description: "Three-model consensus assistant with transparent agreement and disagreement",
   manifest: "/manifest.webmanifest",
 };
