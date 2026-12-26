@@ -2146,7 +2146,8 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .cleanMode .composer,
 .cleanMode .advancedSettings,
 .cleanMode .rewardsSettingsHeading,
-.cleanMode .rewardsTabs,
+.cleanMode .rewardsTabs { border-color: transparent; }
+
 .cleanMode .messageContent hr,
 .cleanMode .providerContent hr,
 .cleanMode .resultBody hr { display: none; }
