@@ -62,7 +62,7 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
             {tier.id === "month"
               ? "C$6.90 CAD billed every month until cancelled."
               : "C$69.00 CAD billed every year until cancelled."}
-            {" "}Merune adds no separate fee; applicable tax is shown at checkout. Renews automatically. Cancel future renewals through Manage subscription. <Link href="/refunds">Refund policy</Link>.
+            {" "}Merune adds no separate fee; applicable tax is shown at checkout. Renews automatically. Cancel future renewals through Manage subscription. <Link href="/terms#refunds">Refund policy</Link>.
           </p>}
           <ul className={styles.pricingFeatures}>
             {tier.features.map(feature => <li key={feature}>{feature}</li>)}
@@ -74,10 +74,10 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
                 onClick={onManageSubscription}>{billingBusy ? "Opening…" : "Manage subscription"}</button> :
               <button type="button" className={styles.profileButton} disabled={billingBusy}
                 onClick={() => onCheckout(tier.id)}>{billingBusy ? "Opening…" : `Choose ${tier.id === "month" ? "monthly" : "annual"}`}</button>}
-          {tier.id !== "free" && <p className={styles.billingDisclosure}>Renews automatically until cancelled. All sales are final, except where required by law. <Link href="/refunds">View refund policy</Link>.</p>}
+          {tier.id !== "free" && <p className={styles.billingDisclosure}>Renews automatically until cancelled. All sales are final, except where required by law. <Link href="/terms#refunds">View refund policy</Link>.</p>}
         </article>;
       })}
     </div>
-    <p className={styles.billingDisclosure}>Before purchase, review the <Link href="/terms">Terms of Service</Link>, <Link href="/privacy">Privacy Policy</Link>, and <Link href="/refunds">Refund Policy</Link>. Checkout shows the final price, currency, interval, taxes, and renewal terms. If the billing portal fails, contact <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a>.</p>
+    <p className={styles.billingDisclosure}>Before purchase, review the <Link href="/terms">Terms of Service</Link>, <Link href="/terms#privacy">Privacy Policy</Link>, and <Link href="/terms#refunds">Refund Policy</Link>. Checkout shows the final price, currency, interval, taxes, and renewal terms. If the billing portal fails, contact <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a>.</p>
   </section>;
 }

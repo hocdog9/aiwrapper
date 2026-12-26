@@ -2166,7 +2166,7 @@ export default function Home() {
                       <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
                       {authMode === "signup" && <label className={styles.legalConsent}>
                         <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required />
-                        <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/privacy">Privacy Policy</Link> ({CURRENT_PRIVACY_VERSION}). I am at least 13 and, if I am below the age of majority where I live, my parent or legal guardian has authorized my use of Merune. Email is required for account access and billing. Merune does not request marketing consent because it does not send marketing messages.</span>
+                        <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/terms#privacy">Privacy Policy</Link> ({CURRENT_PRIVACY_VERSION}). I am at least 13 and, if I am below the age of majority where I live, my parent or legal guardian has authorized my use of Merune. Email is required for account access and billing. Merune does not request marketing consent because it does not send marketing messages.</span>
                       </label>}
                       {authError && <p className={styles.authError}>{authError}</p>}
                       {authNotice && <p role="status">{authNotice}</p>}
@@ -2208,16 +2208,16 @@ export default function Home() {
                 {!review && usageSummary?.topupAvailable && <section className={styles.usageCard} aria-label="Additional usage">
                   <p>You’ve reached your monthly limit. Add extra usage for a one-time C${(TOPUP_AMOUNT / 100).toFixed(2)}, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
                   <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => reviewPurchase("topup")}>{billingBusy ? "Opening…" : `Add usage · C$${(TOPUP_AMOUNT / 100).toFixed(2)}`}</button>
-                  <p className={styles.billingDisclosure}>One-time purchase. All sales are final, except where required by law. <Link href="/refunds">View refund policy</Link>.</p>
-                  <p className={styles.settingsNote}>C${(TOPUP_AMOUNT / 100).toFixed(2)} CAD, charged once for {TOPUP_CREDITS} requests. Merune adds no separate fee; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/refunds">Refund policy</Link>.</p>
+                  <p className={styles.billingDisclosure}>One-time purchase. All sales are final, except where required by law. <Link href="/terms#refunds">View refund policy</Link>.</p>
+                  <p className={styles.settingsNote}>C${(TOPUP_AMOUNT / 100).toFixed(2)} CAD, charged once for {TOPUP_CREDITS} requests. Merune adds no separate fee; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/terms#refunds">Refund policy</Link>.</p>
                 </section>}
 
                 <section className={styles.accountSection} aria-labelledby="policies-title">
                   <h3 id="policies-title" className={styles.settingsSectionLabel}>Terms &amp; privacy</h3>
                   <p className={styles.settingsNote}>Review the terms that govern your account, payments, data, and browser storage.</p>
                   <nav className={styles.policyLinks} aria-label="Policies">
-                    <Link href="/terms">Terms of Service</Link><Link href="/privacy">Privacy Policy</Link>
-                    <Link href="/refunds">Refund Policy</Link><Link href="/cookies">Cookie &amp; storage policy</Link>
+                    <Link href="/terms">Terms of Service</Link><Link href="/terms#privacy">Privacy Policy</Link>
+                    <Link href="/terms#refunds">Refund Policy</Link><Link href="/terms#cookies">Cookie &amp; storage policy</Link>
                   </nav>
                   <p className={styles.settingsNote}>General <a href={`mailto:${BUSINESS_DETAILS.generalContact}`}>{BUSINESS_DETAILS.generalContact}</a> · Support and billing <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a> · Legal and privacy <a href={`mailto:${BUSINESS_DETAILS.privacyContact}`}>{BUSINESS_DETAILS.privacyContact}</a></p>
                   <div className={styles.browserDataRow}>
@@ -2621,7 +2621,7 @@ export default function Home() {
           </div>}
           {userId && legalAcceptanceChecked && !legalAccepted && <div className={styles.legalAcceptance} role={legalAcceptanceError ? "alert" : "group"} aria-label="Legal acceptance">
             <label><input type="checkbox" checked={pendingLegalAcceptance} onChange={(event) => setPendingLegalAcceptance(event.target.checked)} />
-              <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/privacy">Privacy Policy</Link>. I am at least 13 and, if I am below the age of majority where I live, my parent or legal guardian has authorized my use of Merune.</span>
+              <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/terms#privacy">Privacy Policy</Link>. I am at least 13 and, if I am below the age of majority where I live, my parent or legal guardian has authorized my use of Merune.</span>
             </label>
             <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={!pendingLegalAcceptance || legalAcceptanceBusy}
               onClick={() => void acceptCurrentLegalTerms(isGuest ? "guest" : "account")}>{legalAcceptanceBusy ? "Saving…" : "Accept and continue"}</button>
