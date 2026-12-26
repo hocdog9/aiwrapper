@@ -18,7 +18,7 @@ export function PurchaseReview({ kind, busy, submit, cancel }: {
     <h3 tabIndex={-1} ref={heading}>{details.name}</h3>
     <p>{formatCad(details.amount)} plus applicable tax. We add no fees. Stripe shows the final total before payment.</p>
     <p>{details.conditions} Access begins after payment confirmation. A browser and internet connection are required.</p>
-    <p>Seller and contracting party: {BUSINESS_DETAILS.legalOperator} · {BUSINESS_DETAILS.jurisdiction}</p>
+    <p>Sold by {BUSINESS_DETAILS.legalOperator} · {BUSINESS_DETAILS.jurisdiction}</p>
     <p>Billing help <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a></p>
     <label className={styles.legalConsent}>
       <input type="checkbox" checked={checked} disabled={busy} onChange={event => setChecked(event.target.checked)} />

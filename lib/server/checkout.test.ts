@@ -74,6 +74,10 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
     const path = new URL(String(input)).pathname;
     const form = new URLSearchParams(String(init?.body));
     if (path.includes("/prices/")) {
+      if (path.endsWith("price_year")) return Response.json({
+        active: true, livemode: false, currency: "cad", unit_amount: 6900,
+        recurring: { interval: "year", interval_count: 1 },
+      });
       assert.ok(path.endsWith("price_month"));
       return Response.json({ active: true, livemode: false, currency: "cad",
         unit_amount: wrongPrice ? 999 : 690,
@@ -124,6 +128,9 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
   process.env.APP_URL = env.APP_URL;
   process.env.BILLING_PREMIUM_MONTHLY_PRICE_ID = "invalid";
   assert.match((await (await checkout(request("month"))).json()).error, /price/);
+  process.env.BILLING_PREMIUM_MONTHLY_PRICE_ID = "price_year";
+  assert.equal((await checkout(request("month"))).status, 503);
+  assert.equal(sessions.size, 0);
   process.env.BILLING_PREMIUM_MONTHLY_PRICE_ID = env.BILLING_PREMIUM_MONTHLY_PRICE_ID;
   wrongPrice = true;
   assert.match((await (await checkout(request("month"))).json()).error, /price/);
@@ -150,7 +157,7 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
   for (const form of sessions.values()) {
     assert.equal(form.get("line_items[0][price]"), "price_month");
     assert.equal(form.get("customer"), customer);
-    assert.match(form.get("custom_text[submit][message]")!, /Seller: Carter Wong/);
+    assert.match(form.get("custom_text[submit][message]")!, /Sold by Carter Wong/);
     assert.equal(form.get("client_reference_id"), user);
     assert.equal(form.get("success_url"), env.APP_URL + "/?billing=return&settings=account");
     assert.equal(form.get("cancel_url"), env.APP_URL + "/?billing=cancelled&settings=account");

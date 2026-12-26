@@ -15,5 +15,6 @@
 .reasoning section { display: grid; gap: 8px; padding: 14px; border: 1px solid #94a3b830; border-radius: 12px; }
 .reasoning ul { margin: 0; padding-left: 20px; }
 .footer { margin-top: 16px; color: #94a3b8; font-size: .78rem; }
+@media (prefers-color-scheme: light) { .footer { color: #475569; } }
 @media (prefers-color-scheme: light) { .page { background: #f8fafc; color: #111827; }.brand { color: #111827; }.card { background: #fff; }.status { color: #475569; }.compare { color: #2563eb; } }
 

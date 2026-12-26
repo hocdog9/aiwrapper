@@ -1910,8 +1910,11 @@ select.settingsInput {
   justify-content: flex-start;
   flex-shrink: 0;
 }
-.operatorFooter { order: 1; font-size: .7rem; line-height: 1.45; }
-.operatorFooter a, .settingsNote a { text-decoration: underline; text-underline-offset: 2px; }
+.operatorFooter, .accountContacts { color: #475569; }
+.dark .operatorFooter, .dark .accountContacts { color: #cbd5e1; }
+.accountContacts { font-size: .8rem; line-height: 1.6; overflow-wrap: anywhere; }
+.accountContacts a { text-decoration: underline; text-underline-offset: 2px; }
+.accountContacts a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 .folderTree { min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 5px; }
 .folderTree::-webkit-scrollbar { display: none; }

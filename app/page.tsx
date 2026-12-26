@@ -37,7 +37,7 @@ import { getWorkspaceLimits } from "@/lib/workspace-limits";
 import { answerVotes } from "@/lib/share-card";
 import { GuestInitializationError, guestFailureCode, guestFailureMessage, type GuestInitializationPhase } from "@/lib/guest-session";
 import { COMPOSER_EXAMPLE_PROMPTS, nextComposerPromptIndex } from "@/lib/composer-prompts";
-import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal";
+import { BUSINESS_DETAILS, CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal";
 import { OperatorFooter } from "./components/OperatorFooter";
 
 const THEME_KEY = "consensus-ai-theme";
@@ -2080,7 +2080,6 @@ export default function Home() {
           {sessionsByRecentActivity.filter(session => !session.project_id).map(renderChat)}
         </nav>
         <div className={styles.sidebarFooter}>
-          <OperatorFooter className={styles.operatorFooter} />
           <button type="button" className={styles.sidebarToggle} onClick={() => {
             if (!showSettings) setSettingsTab(0);
             setShowSettings((current) => !current);
@@ -2089,6 +2088,7 @@ export default function Home() {
               <path d="m9 3-.5 2-2 1L4.5 5.5l-2 3.5L4 10.5v3L2.5 15l2 3.5 2-.5 2 1 .5 2h6l.5-2 2-1 2 .5 2-3.5-1.5-1.5v-3L21.5 9l-2-3.5-2 .5-2-1-.5-2Z" /><circle cx="12" cy="12" r="3" />
             </svg>
           </button>
+          <OperatorFooter className={styles.operatorFooter} />
         </div>
         </>}
       </aside>
@@ -2221,7 +2221,11 @@ export default function Home() {
                     <Link href="/terms">Terms of Service</Link><Link href="/terms#privacy">Privacy Policy</Link>
                     <Link href="/terms#refunds">Refund Policy</Link><Link href="/terms#cookies">Cookie &amp; storage policy</Link>
                   </nav>
-                  <OperatorFooter className={styles.settingsNote} />
+                  <div className={styles.accountContacts}>
+                    <p>General inquiries <a href={`mailto:${BUSINESS_DETAILS.generalContact}`}>{BUSINESS_DETAILS.generalContact}</a></p>
+                    <p>Support, billing and refunds <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a></p>
+                    <p>Privacy and legal requests <a href={`mailto:${BUSINESS_DETAILS.privacyContact}`}>{BUSINESS_DETAILS.privacyContact}</a></p>
+                  </div>
                   <div className={styles.browserDataRow}>
                     <div><strong>Browser data</strong><p className={styles.settingsNote}>No optional analytics or advertising tracking is active. Clear Merune&apos;s theme, sidebar layout, local chat cache, and pending referral data here.</p></div>
                     <button type="button" className={styles.profileButton} onClick={clearBrowserData}>Clear local data</button>

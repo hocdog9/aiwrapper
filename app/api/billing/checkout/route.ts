@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
       client_reference_id: context.user.id,
       metadata: { userId: context.user.id, agreement: purchase.termsVersion,
         ...(isTopup ? { purchase: "topup", credits: String(credits) } : { planId, interval }) },
-      custom_text: { submit: { message: `Seller: ${BUSINESS_DETAILS.legalOperator}. ${purchase.conditions} All sales are final except where required by law. [Refund policy](${baseUrl}/refunds)` } },
+      custom_text: { submit: { message: `Sold by ${BUSINESS_DETAILS.legalOperator}. ${purchase.conditions} All sales are final except where required by law. [Refund policy](${baseUrl}/refunds)` } },
       ...(!isTopup ? { subscription_data: { metadata: { userId: context.user.id, planId, interval } } } : {}),
       success_url: `${baseUrl}/?billing=return&settings=account`,
       cancel_url: `${baseUrl}/?billing=cancelled&settings=account`,

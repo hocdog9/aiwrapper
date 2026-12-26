@@ -49,7 +49,7 @@ export default async function SharedAnswerPage({ params }: { params: Promise<{ i
       {votes.length ? <><h2>Model votes</h2><ul className={styles.votes}>{votes.map((vote, index) => <li key={`${vote.question}-${vote.provider}-${index}`}><span>{vote.question ? `${vote.question} · ` : ""}{vote.provider}</span><strong>{vote.choice}</strong></li>)}</ul></> : null}
       {row.comparison ? <><a className={styles.compare} href="#reasoning">Compare the reasoning</a><div id="reasoning"><Reasoning comparison={row.comparison} /></div></> : null}
     </article>
-    <p className={styles.footer}>Shared by a Merune user. Model agreement does not establish correctness. <Link href="/terms#privacy">Privacy</Link></p>
+    <p className={styles.footer}>Shared by a Merune user. Model agreement does not establish correctness.</p>
     <OperatorFooter className={styles.footer} />
   </div></main>;
 }

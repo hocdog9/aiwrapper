@@ -21,6 +21,6 @@ export default function CookiesPolicy() {
 
     <h2>Managing data</h2>
     <p>Account settings can clear Merune&apos;s theme, sidebar state, local chat cache, referral code, and legacy keys. Signing out separately clears the active authentication session. Browser controls can remove all site data. Clearing local data does not remove cloud chats, projects, files, provider records, public-card copies, backups, billing records, or a subscription.</p>
-    <p>Referral storage supports attribution and fraud prevention, not behavioral advertising. For privacy requests, contact <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a> and see the <a href="#privacy">Privacy Policy</a>.</p>
+    <p>Referral storage supports attribution and fraud prevention, not behavioral advertising. For privacy requests, contact <a href={`mailto:${BUSINESS_DETAILS.privacyContact}`}>{BUSINESS_DETAILS.privacyContact}</a> and see the <a href="#privacy">Privacy Policy</a>.</p>
   </LegalPage>;
 }
