@@ -7,11 +7,12 @@ import { BUSINESS_DETAILS } from "@/lib/legal";
 import styles from "../page.module.css";
 
 type PricingProps = {
-  plan: "free" | "premium";
+  plan?: "free" | "premium";
   billingInterval?: BillingInterval | null;
   subscriptionActive: boolean;
   billingBusy: boolean;
   hasBillingAccount: boolean;
+  hasSubscription?: boolean;
   onCheckout: (interval: "month") => void;
   onManageSubscription: () => void;
 };
@@ -34,7 +35,7 @@ const TIERS = [
 ] as const;
 
 export default function Pricing({ plan, billingInterval, subscriptionActive, billingBusy,
-  hasBillingAccount, onCheckout, onManageSubscription }: PricingProps) {
+  hasBillingAccount, hasSubscription, onCheckout, onManageSubscription }: PricingProps) {
   const premium = plan === "premium" && subscriptionActive;
   const existingAnnual = plan === "premium" && billingInterval === "year";
   return <section className={styles.pricing} aria-labelledby="plans-title">
@@ -44,7 +45,7 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
     </div>
     <div className={styles.pricingGrid}>
       {TIERS.map(tier => {
-        const current = tier.id === "free" ? !premium : premium;
+        const current = tier.id === "free" ? plan === "free" : premium;
         return <article key={tier.id} className={`${styles.pricingCard} ${current ? styles.currentPricingCard : ""}`}>
           <div className={styles.pricingCardHeader}>
             <h4>{tier.id === "month" && existingAnnual ? "Premium" : tier.name}</h4>
@@ -63,10 +64,10 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
           </ul>
           {tier.id === "free" ?
             <button type="button" className={styles.profileButton} disabled>Included</button> :
-            current || (plan === "premium" && hasBillingAccount) ?
+            current || hasSubscription || (plan === "premium" && hasBillingAccount) ?
               <button type="button" className={styles.profileButton} disabled={billingBusy}
                 onClick={onManageSubscription}>{billingBusy ? "Opening…" : "Manage subscription"}</button> :
-              <button type="button" className={styles.profileButton} disabled={billingBusy}
+              <button type="button" className={styles.profileButton} disabled={billingBusy || !plan}
                 onClick={() => onCheckout(tier.id)}>{billingBusy ? "Opening…" : "Choose monthly"}</button>}
           {tier.id !== "free" && <p className={styles.billingDisclosure}>Renews automatically until cancelled. All sales are final, except where required by law. <Link href="/terms#refunds">View refund policy</Link>.</p>}
         </article>;

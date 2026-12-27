@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { generationDots, generationLabel, readGenerationResponse, type GenerationPhase } from "@/lib/generation-progress";
@@ -101,11 +101,12 @@ type ChatSession = {
 type ProviderName = "GPT" | "Gemini" | "Claude";
 type ModelCatalog = Record<ProviderName, string[]>;
 type UsageSummary = {
-  plan: string;
+  plan: "free" | "premium";
   subscriptionStatus: string;
   billingInterval?: BillingInterval;
   subscriptionPeriodEnd?: string;
   hasBillingAccount: boolean;
+  hasSubscription?: boolean;
   periodStart: string;
   periodEnd: string;
   includedCredits: number;
@@ -606,6 +607,8 @@ export default function Home() {
   const [pastedImages, setPastedImages] = useState<NonNullable<ChatTurn["images"]>>([]);
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [usageSummary, setUsageSummary] = useState<UsageSummary | null>(null);
+  const [usageError, setUsageError] = useState(false);
+  const usageRequest = useRef<AbortController | null>(null);
   const [billingBusy, setBillingBusy] = useState(false);
   const billingPending = useRef(false);
   const checkoutAttempt = useRef("");
@@ -626,6 +629,12 @@ export default function Home() {
   const [guestRetryNonce, setGuestRetryNonce] = useState(0);
   const [userEmail, setUserEmail] = useState("");
   const [userId, setUserId] = useState("");
+  const [usageOwner, setUsageOwner] = useState("");
+  if (usageOwner !== userId) {
+    setUsageOwner(userId);
+    setUsageSummary(null);
+    setUsageError(false);
+  }
   const [authChecked, setAuthChecked] = useState(false);
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -641,9 +650,36 @@ export default function Home() {
   const [browserDataNotice, setBrowserDataNotice] = useState("");
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
+  const accountOpen = showSettings && settingsTab === 1;
+  const verifiedPlan = usageError ? undefined : usageSummary?.plan;
+  const refreshUsageSummary = useCallback(async () => {
+    usageRequest.current?.abort();
+    const controller = new AbortController();
+    usageRequest.current = controller;
+    try {
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const response = await authenticatedFetch(`/api/usage?timeZone=${encodeURIComponent(timeZone)}`, { signal: controller.signal });
+      if (!response.ok) throw new Error();
+      const usage = await response.json() as UsageSummary;
+      if (!controller.signal.aborted) {
+        setUsageSummary(usage);
+        setUsageError(false);
+      }
+    } catch {
+      if (!controller.signal.aborted) setUsageError(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (!userId) return;
+    const timer = window.setTimeout(refreshUsageSummary, 0);
+    return () => {
+      window.clearTimeout(timer);
+      usageRequest.current?.abort();
+    };
+  }, [accountOpen, userId, refreshUsageSummary]);
   const [founderAccess, setFounderAccess] = useState<{ userId: string; status: "allowed" | "denied" | "unavailable" }>();
   useEffect(() => {
-    if (!userId || isGuest || !showSettings || settingsTab !== 1) return;
+    if (!userId || isGuest || !accountOpen) return;
     const controller = new AbortController();
     void authenticatedFetch("/api/admin/session", { method: "POST", signal: controller.signal })
       .then(result => {
@@ -652,7 +688,7 @@ export default function Home() {
         if (!controller.signal.aborted) setFounderAccess({ userId, status: "unavailable" });
       });
     return () => controller.abort();
-  }, [userId, isGuest, showSettings, settingsTab]);
+  }, [userId, isGuest, accountOpen]);
   const [reviewOwner, setReviewOwner] = useState("");
   useEffect(() => {
     if (billingError) billingAlert.current?.focus();
@@ -1079,15 +1115,6 @@ export default function Home() {
       const settingsRecord = remoteSettings[0];
       setSettingsRecordId(settingsRecord?.id ?? crypto.randomUUID());
       setSettings(settingsRecord ? normalizeSettings(settingsRecord.settings) : defaultSettings);
-      const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      const usageResponse = await authenticatedFetch(`/api/usage?timeZone=${encodeURIComponent(browserTimeZone)}`);
-      if (usageResponse.ok) {
-        const usagePayload = await usageResponse.json() as UsageSummary;
-        setUsageSummary(usagePayload);
-      } else {
-        const usagePayload = await usageResponse.json() as { error?: string };
-        setProfileSyncError(usagePayload.error ?? "Billing account unavailable.");
-      }
       const { data: remoteProjects, error: projectsError } = await supabase.from("projects").select("id, name, files").order("created_at");
       if (!active) return;
       setProjects((remoteProjects ?? []) as Project[]);
@@ -1331,17 +1358,6 @@ export default function Home() {
     }, 2000);
     return () => { window.clearTimeout(openTimer); window.clearInterval(timer); };
   }, [userId]);
-
-  async function refreshUsageSummary() {
-    try {
-      const response = await authenticatedFetch("/api/usage");
-      if (!response.ok) return;
-      const usage = await response.json() as UsageSummary;
-      setUsageSummary(usage);
-    } catch {
-      setProfileSyncError("Could not refresh plan usage.");
-    }
-  }
 
   async function runRequest(requestMessages: ChatTurn[], sessionId: string, requestId: string, requestSettings: AppSettings = settings, retryOf?: string): Promise<ChatTurn[]> {
     const controller = new AbortController();
@@ -2016,7 +2032,7 @@ export default function Home() {
         <nav className={styles.folderTree} aria-label="Chats and project folders">
           <div className={styles.historyHeader}>
             <p className={styles.mutedLabel}>Projects</p>
-            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} title={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} data-tooltip={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} aria-label="New project folder"
+            <button type="button" className={`${styles.folderAction} ${styles.addAction} ${styles.newProjectButton}`} title={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} data-tooltip={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} aria-label="New project folder"
               disabled={!projectReady || projectBusy || isLoading || isReadingFiles || projectLimitReached} onClick={() => void createProject()}>
               {folderIcon}<span aria-hidden="true">+</span>
             </button>
@@ -2118,8 +2134,8 @@ export default function Home() {
           </div>
           <div className={styles.chatMenuSectionHeader}>
             <h2 className={styles.chatMenuTitle}>Move chat to</h2>
-            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={chatMutationBusy || !projectReady}
-              aria-label="Create a new project and move this chat" data-tooltip="New project" onClick={() => void createProject(chatMenu)}>
+            <button type="button" className={`${styles.folderAction} ${styles.addAction} ${styles.newProjectButton}`} disabled={chatMutationBusy || !projectReady}
+              aria-label="Create a new project and move this chat" data-tooltip="New project folder" onClick={() => void createProject(chatMenu)}>
               {folderIcon}<span aria-hidden="true">+</span>
             </button>
           </div>
@@ -2195,12 +2211,15 @@ export default function Home() {
                   longestStreak={usageSummary.longestStreak ?? null}
                 />}
 
-                {!isGuest && userId && <BillingRecords key={userId} request={authenticatedFetch} premium={usageSummary?.plan === "premium"} />}
+                {userId && usageError && <p role="alert">Could not verify your current plan. <button type="button" className={styles.profileButton} onClick={() => { setUsageError(false); void refreshUsageSummary(); }}>Retry</button></p>}
+                {userId && !usageSummary && !usageError && <p role="status">Checking your plan…</p>}
+                {!isGuest && userId && <BillingRecords key={userId} request={authenticatedFetch} premium={verifiedPlan ? workspaceLimits.premium : undefined} />}
                 {billingError && <p ref={billingAlert} tabIndex={-1} role="alert" className={styles.authError}>{billingError}</p>}
                 {review ? <PurchaseReview key={review} kind={review} busy={billingBusy} submit={() => void openBillingPage(review)} cancel={() => { setBillingError(""); setReview(null); }} /> : <Pricing
-                  plan={usageSummary?.plan === "premium" ? "premium" : "free"}
+                  plan={isGuest ? "free" : verifiedPlan}
                   billingInterval={usageSummary?.billingInterval}
-                  subscriptionActive={Boolean(usageSummary && ["active", "trialing"].includes(usageSummary.subscriptionStatus))}
+                  subscriptionActive={workspaceLimits.premium}
+                  hasSubscription={usageSummary?.hasSubscription}
                   billingBusy={billingBusy}
                   hasBillingAccount={Boolean(usageSummary?.hasBillingAccount)}
                   onCheckout={reviewPurchase}

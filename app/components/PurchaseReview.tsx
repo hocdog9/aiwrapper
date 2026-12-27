@@ -36,7 +36,7 @@ type Records = {
   receipts: { id: string; date: string; kind: Purchase | "year"; text: string }[];
 };
 
-export function BillingRecords({ request, premium }: { request: (url: string) => Promise<Response>; premium: boolean }) {
+export function BillingRecords({ request, premium }: { request: (url: string) => Promise<Response>; premium?: boolean }) {
   const [records, setRecords] = useState<Records>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -52,7 +52,8 @@ export function BillingRecords({ request, premium }: { request: (url: string) =>
   return <>
     {failed && <p role="alert">Billing records are temporarily unavailable. Reopen Account to retry.</p>}
     {sub && <section className={styles.usageCard}>
-      <strong>Premium {sub.amount !== null && `· ${(sub.amount / 100).toFixed(2)} ${sub.currency.toUpperCase()} / ${sub.interval}`}</strong>
+      <strong>{premium ? "Premium" : "Stripe subscription"} {sub.amount !== null && `· ${(sub.amount / 100).toFixed(2)} ${sub.currency.toUpperCase()} / ${sub.interval}`}</strong>
+      {premium === false && <p role="alert">Stripe shows an active subscription, but Merune hasn’t confirmed Premium access. Contact support before subscribing again.</p>}
       <p>{sub.cancelled
         ? `Your subscription has been cancelled. You will retain access until ${date}. You will not be charged again for this subscription.`
         : `Next billing date ${date}. Manage subscription to update your payment method or cancel at the end of this period.`}</p>
