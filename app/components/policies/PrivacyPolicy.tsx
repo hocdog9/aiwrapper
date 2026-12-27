@@ -24,6 +24,7 @@ export default function PrivacyPolicy() {
 
     <h2>Other processors</h2>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Processor</th><th>Purpose</th><th>Repository evidence and confirmation needed</th></tr></thead><tbody>
+      <tr><td>Cloudflare Turnstile, when configured</td><td>Checks browser and network signals to prevent automated sign-ins. Supabase verifies the challenge token.</td><td>Confirm widget settings and retention before publication.</td></tr>
       <tr><td>Supabase</td><td>Authentication and PostgreSQL storage for accounts, chats, projects, usage, billing state, shares, feedback, referrals, and rewards.</td><td>Configured in code. Production region, plan, backups, and auth settings require dashboard confirmation.</td></tr>
       <tr><td>Stripe</td><td>Hosted checkout, recurring subscriptions, customer portal, invoices, and payment webhooks.</td><td>Hosted integration verified. Stripe account settings, tax configuration, and record retention require dashboard confirmation.</td></tr>
       <tr><td>Resend, when configured</td><td>Delivers purchase confirmations containing the agreement, transaction details and customer email address.</td><td>Confirm delivery settings, processing locations and retention before launch.</td></tr>

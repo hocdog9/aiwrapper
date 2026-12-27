@@ -20,7 +20,7 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Edit the chat interface in `app/Merune.tsx`. The dynamic route entry point is `app/page.tsx`.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
@@ -69,13 +69,19 @@ Claude answer requests use Anthropic's five-minute automatic prompt cache over t
 
 Keep `.env.local` and server credentials out of Git. The historical encrypted-key helpers and tables are unused by the application; `BYOK_ENCRYPTION_KEY` is no longer required.
 
+### Row level security
+
+Run `supabase/row_level_security_migration.sql` after the guest access control, billing top-up and model retry migrations. It limits browser roles to their own workspace and eligible records, plus active plans. Raw request responses are server-only. Keep `private` out of the exposed schemas. Check the resulting grants and policies in the target project before launch. [Supabase RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security)
+
 ### Guest access (no signup)
 
 1. In Supabase Authentication settings, enable **Anonymous Sign-Ins**. Supabase creates an internal anonymous identity without asking the visitor for email or password. [Supabase guide](https://supabase.com/docs/guides/auth/auth-anonymous).
 2. Run `supabase/guest_access_migration.sql` after `free_premium_migration.sql`.
 3. Generate `GUEST_LIMIT_SECRET` with `openssl rand -hex 32` and set the same value locally and in Vercel. Keep it server-only and stable; changing it resets network identities.
 4. After the projects and shop migrations, run `supabase/guest_access_control_migration.sql`. Keep `private` outside the Data API exposed schemas. Guests can access their own chats and projects. Saved settings and reward records require a permanent account. See the [Supabase access-control guide](https://supabase.com/docs/guides/auth/auth-anonymous/access-control).
-5. Deploy. Guests can use the composer after accepting the current terms. Model and display settings reset on reload. Browser storage preserves the guest identity linked to the database-enforced 10-request allowance. Clearing browser data loses access to guest chats.
+5. Create a managed [Cloudflare Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/) for the exact production hostnames. Set its public site key as `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel and redeploy. Use a test widget for local development. The browser loads the challenge on new guest sessions and email sign-in or signup, then sends a fresh token to Supabase. Existing sessions bypass the challenge.
+6. After verifying the deployed widget, enable [CAPTCHA protection](https://supabase.com/docs/guides/auth/auth-captcha) in Supabase Auth, select Turnstile and enter the matching secret there only. Supabase validates the token. Without a site key the client skips the challenge, so enabling CAPTCHA first blocks new sign-ins.
+7. Verify a new guest in a private window, retry after a blocked challenge, and test email sign-in and signup. Guests can use the composer after accepting the current terms. Model and display settings reset on reload. Browser storage preserves the guest identity linked to the database-enforced 10-request allowance. Clearing browser data loses access to guest chats.
 
 The app verifies these dependencies through `/api/guest/status` before marking a guest session ready. In Vercel, `SUPABASE_SERVICE_ROLE_KEY` and `GUEST_LIMIT_SECRET` must be Production variables, while `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` must point to the same Supabase project where Anonymous Sign-Ins and `guest_access_migration.sql` are enabled.
 
@@ -83,7 +89,7 @@ Additional guest limits are atomic in Postgres: 5 attempts per network per minut
 
 Production network identification trusts Vercel's `x-vercel-forwarded-for` header. Local development uses one shared localhost bucket. Other production hosts fail closed until a trusted proxy integration is implemented. Missing limiter configuration or database errors also fail closed for guests. Signed-in permanent accounts retain their normal plan limits.
 
-This reduces casual cookie/storage resets, not determined abuse across networks or accounts. Supabase's anonymous signup rate limits still apply. For a public launch, enable CAPTCHA/Turnstile for anonymous sign-ins and integrate the challenge token before calling `signInAnonymously`; the current UI does not implement that challenge. Guest identities also consume Auth storage and need a retention/cleanup policy. These controls do not establish one allowance per real person.
+Supabase's anonymous signup rate limits still apply. Guest identities consume Auth storage and Supabase does not automatically delete them. Agree on a retention period and deletion notice before scheduling cleanup because deleting a guest can cascade to their chats and projects. These controls do not establish one allowance per real person.
 
 ### Choosing another model
 
