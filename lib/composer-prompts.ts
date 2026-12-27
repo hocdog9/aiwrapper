@@ -8,13 +8,13 @@ export const COMPOSER_EXAMPLE_PROMPTS = [
   "Should I choose the higher salary or the better growth opportunity?",
   "Explain this topic from an optimist, skeptic, and pragmatist perspective.",
   "Finish what needs to be finished.",
-  "Start where you are. Grow from where you are.",
-  "Write one line today. Just one line today.",
-  "Give it ten minutes. Just ten minutes.",
-  "On good days, show up. On hard days, show up.",
-  "If you stumble, try again. If you stall, try again.",
-  "Start before you’re ready. Learn as you go.",
-  "Make time for what matters. Make room for what matters.",
+  "Ask for a plan. Ask for a simpler plan.",
+  "Compare the answers. Pick a next step.",
+  "Find the sticking point. Ask about that point.",
+  "Turn your notes into a draft. Turn your draft into a decision.",
+  "What can you finish today? What can you send today?",
+  "Check the risks. Make the call.",
+  "Get a second opinion. Then get it done.",
 ] as const;
 
 export function nextComposerPromptIndex(current: number, random = Math.random): number {
