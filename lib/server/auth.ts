@@ -44,6 +44,11 @@ export async function authenticateRequest(request: NextRequest): Promise<Authent
   return { user: data.user, userClient, adminClient };
 }
 
+export async function authenticatePermanentAccount(request: NextRequest): Promise<AuthenticatedContext | null> {
+  const context = await authenticateRequest(request);
+  return context?.user.is_anonymous === false ? context : null;
+}
+
 export function bearerToken(request: NextRequest): string | null {
   return request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null;
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CUSTOM_LOADER_ITEM_ID } from "@/lib/shop";
-import { authenticateRequest } from "@/lib/server/auth";
+import { authenticatePermanentAccount } from "@/lib/server/auth";
 import { validateCustomLoaderPng } from "@/lib/server/custom-loader";
 
 function unavailable() {
@@ -8,7 +8,7 @@ function unavailable() {
 }
 
 export async function GET(request: NextRequest) {
-  const context = await authenticateRequest(request);
+  const context = await authenticatePermanentAccount(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   if (!context.adminClient) return unavailable();
   const [cosmetic, accent, textColor, background, customMode, preference, purchases] = await Promise.all([
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const context = await authenticateRequest(request);
+  const context = await authenticatePermanentAccount(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   if (!context.adminClient) return unavailable();
 
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const context = await authenticateRequest(request);
+  const context = await authenticatePermanentAccount(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   if (!context.adminClient) return unavailable();
   const body = await request.json().catch(() => ({}));

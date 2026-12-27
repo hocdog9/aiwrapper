@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateRequest } from "@/lib/server/auth";
+import { authenticatePermanentAccount } from "@/lib/server/auth";
 import { validateCustomBackground } from "@/lib/server/custom-background";
 
 const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 const unavailable = () => NextResponse.json({ error: "Background settings are temporarily unavailable." }, { status: 503 });
 
 export async function POST(request: NextRequest) {
-  const context = await authenticateRequest(request);
+  const context = await authenticatePermanentAccount(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   if (!context.adminClient) return unavailable();
 
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const context = await authenticateRequest(request);
+  const context = await authenticatePermanentAccount(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   if (!context.adminClient) return unavailable();
   const body = await request.json().catch(() => ({}));

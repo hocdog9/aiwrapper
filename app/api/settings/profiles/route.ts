@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateRequest } from "@/lib/server/auth";
+import { authenticatePermanentAccount } from "@/lib/server/auth";
 import type { ProviderName } from "@/lib/server/model-pricing";
 import { normalizeModelPerspective } from "@/lib/model-perspective";
 
@@ -42,7 +42,7 @@ function uniqueNames<T extends { id: string; name: string }>(profiles: T[]): T[]
 }
 
 export async function GET(request: NextRequest) {
-  const context = await authenticateRequest(request);
+  const context = await authenticatePermanentAccount(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   const { data, error } = await context.userClient.from("api_profiles")
     .select("id, name, settings").order("created_at", { ascending: true });
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const context = await authenticateRequest(request);
+  const context = await authenticatePermanentAccount(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   const body = await request.json().catch(() => ({}));
   const id = typeof body.id === "string" ? body.id : "";
@@ -80,7 +80,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const context = await authenticateRequest(request);
+  const context = await authenticatePermanentAccount(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   const body = await request.json().catch(() => ({}));
   const id = typeof body.id === "string" ? body.id : "";

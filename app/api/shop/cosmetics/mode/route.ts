@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeCustomMode } from "@/lib/custom-mode";
 import { CUSTOM_MODE_ITEM_ID } from "@/lib/shop";
-import { authenticateRequest } from "@/lib/server/auth";
+import { authenticatePermanentAccount } from "@/lib/server/auth";
 
 function unavailable() {
   return NextResponse.json({ error: "Custom mode settings are temporarily unavailable." }, { status: 503 });
 }
 
 export async function POST(request: NextRequest) {
-  const context = await authenticateRequest(request);
+  const context = await authenticatePermanentAccount(request);
   if (!context) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
-  if (context.user.is_anonymous) return NextResponse.json({ error: "Create an account before configuring a custom mode." }, { status: 403 });
   if (!context.adminClient) return unavailable();
 
   const mode = normalizeCustomMode(await request.json().catch(() => null));

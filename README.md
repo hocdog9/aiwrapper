@@ -74,7 +74,8 @@ Keep `.env.local` and server credentials out of Git. The historical encrypted-ke
 1. In Supabase Authentication settings, enable **Anonymous Sign-Ins**. Supabase creates an internal anonymous identity without asking the visitor for email or password. [Supabase guide](https://supabase.com/docs/guides/auth/auth-anonymous).
 2. Run `supabase/guest_access_migration.sql` after `free_premium_migration.sql`.
 3. Generate `GUEST_LIMIT_SECRET` with `openssl rand -hex 32` and set the same value locally and in Vercel. Keep it server-only and stable; changing it resets network identities.
-4. Deploy. Free visitors can type and send directly. Browser storage preserves their session and database-enforced 10-request allowance. Clearing browser data loses access to guest chats.
+4. After the projects and shop migrations, run `supabase/guest_access_control_migration.sql`. Keep `private` outside the Data API exposed schemas. Guests can access their own chats and projects. Saved settings and reward records require a permanent account. See the [Supabase access-control guide](https://supabase.com/docs/guides/auth/auth-anonymous/access-control).
+5. Deploy. Guests can use the composer after accepting the current terms. Model and display settings reset on reload. Browser storage preserves the guest identity linked to the database-enforced 10-request allowance. Clearing browser data loses access to guest chats.
 
 The app verifies these dependencies through `/api/guest/status` before marking a guest session ready. In Vercel, `SUPABASE_SERVICE_ROLE_KEY` and `GUEST_LIMIT_SECRET` must be Production variables, while `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` must point to the same Supabase project where Anonymous Sign-Ins and `guest_access_migration.sql` are enabled.
 
