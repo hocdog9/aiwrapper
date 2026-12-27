@@ -500,7 +500,8 @@
   gap: 7px;
 }
 
-.legalConsent { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; font-size: .72rem; line-height: 1.45; }
+.legalConsent, .authForm > p[role="status"] { font-size: .72rem; line-height: 1.45; }
+.legalConsent { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; }
 .legalConsent input { margin-top: 3px; }
 .legalConsent a, .policyLinks a, .billingDisclosure a, .usageCard a { color: #2563eb; text-underline-offset: 2px; }
 .dark .legalConsent a, .dark .policyLinks a, .dark .billingDisclosure a, .dark .usageCard a { color: #93c5fd; }
