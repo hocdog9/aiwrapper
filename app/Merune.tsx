@@ -28,6 +28,7 @@ import { prepareProjectMessages, projectForChat, type Project, type ProjectFile 
 import { sortChatsByPinAndActivity } from "@/lib/chat-order";
 import { CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, SHOP_ITEMS, SMART_ROUTING_ITEM_ID } from "@/lib/shop";
 import { supabase } from "@/lib/supabase";
+import { inspectBackground, inspectLoaderPng } from "@/lib/appearance-images";
 import { requestCaptchaToken } from "@/lib/turnstile";
 import styles from "./page.module.css";
 import SettingsTabs from "./components/SettingsTabs";
@@ -147,6 +148,15 @@ const LEGACY_SETTINGS_KEY = "consensus-ai-settings";
 const LEGACY_PROFILES_KEY = "consensus-ai-profiles";
 const REFERRAL_CODE_KEY = "merune-referral-code";
 const EMPTY_CHAT: ChatTurn[] = [];
+
+function readImageDataUrl(file: File, mimeType: string) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+    reader.readAsDataURL(new Blob([file], { type: mimeType }));
+  });
+}
 
 function initialReferralCode() {
   if (typeof window === "undefined") return "";
@@ -779,8 +789,14 @@ export default function Home() {
   async function uploadCustomLoader(file: File) {
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
-    const form = new FormData(); form.set("file", file);
     try {
+      if (isGuest) {
+        await inspectLoaderPng(file);
+        setCustomLoaderUrl(await readImageDataUrl(file, "image/png"));
+        setEquippedLoadingItemId(CUSTOM_LOADER_ITEM_ID);
+        return;
+      }
+      const form = new FormData(); form.set("file", file);
       const response = await authenticatedFetch("/api/shop/cosmetics", { method: "POST", body: form });
       const payload = await response.json() as { imageDataUrl?: string; equippedLoadingItemId?: string | null; error?: string };
       if (!response.ok || !payload.imageDataUrl) throw new Error(payload.error ?? "Could not upload the loading icon.");
@@ -791,6 +807,7 @@ export default function Home() {
   }
 
   async function equipLoadingItem(itemId: string | null) {
+    if (isGuest) { setEquippedLoadingItemId(itemId); return; }
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
     try {
@@ -803,6 +820,12 @@ export default function Home() {
   }
 
   async function saveCustomAccent(color: string) {
+    if (isGuest) {
+      setCustomAccentColor(color);
+      setEquippedAccentColor(color);
+      setColorEditor(null);
+      return;
+    }
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
     try {
@@ -818,6 +841,7 @@ export default function Home() {
   }
 
   async function equipAccent(color: string | null) {
+    if (isGuest) { setEquippedAccentColor(color); return; }
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
     try {
@@ -830,6 +854,12 @@ export default function Home() {
   }
 
   async function saveCustomTextColor(color: string) {
+    if (isGuest) {
+      setCustomTextColor(color);
+      setEquippedBodyTextColor(color);
+      setColorEditor(null);
+      return;
+    }
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
     try {
@@ -845,6 +875,7 @@ export default function Home() {
   }
 
   async function equipBodyTextColor(color: string | null) {
+    if (isGuest) { setEquippedBodyTextColor(color); return; }
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
     try {
@@ -873,6 +904,12 @@ export default function Home() {
   }
 
   async function saveBackgroundColor(color: string) {
+    if (isGuest) {
+      setCustomBackground({ kind: "color", value: color, mimeType: null });
+      setBackgroundEnabled(true);
+      setColorEditor(null);
+      return;
+    }
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
     try {
@@ -888,8 +925,14 @@ export default function Home() {
   async function uploadCustomBackground(file: File) {
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
-    const form = new FormData(); form.set("file", file);
     try {
+      if (isGuest) {
+        const { mimeType } = await inspectBackground(file);
+        setCustomBackground({ kind: "image", value: await readImageDataUrl(file, mimeType), mimeType });
+        setBackgroundEnabled(true);
+        return;
+      }
+      const form = new FormData(); form.set("file", file);
       const response = await authenticatedFetch("/api/shop/cosmetics/background", { method: "POST", body: form });
       const payload = await response.json() as { background?: { kind: "image"; value: string; mimeType: string }; enabled?: boolean; error?: string };
       if (!response.ok || !payload.background) throw new Error(payload.error ?? "Could not upload the background.");
@@ -899,6 +942,7 @@ export default function Home() {
   }
 
   async function equipCustomBackground(enabled: boolean) {
+    if (isGuest) { setBackgroundEnabled(enabled); return; }
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
     try {
@@ -919,22 +963,18 @@ export default function Home() {
 
   async function resetDisplayDefaults() {
     if (cosmeticBusy) return;
-    if (isGuest) {
-      setCleanMode(true);
-      setIsDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
-      setSettings(current => ({ ...current, consensusDropdownDefaultOpen: false }));
-      return;
-    }
     setCosmeticBusy(true); setCosmeticError("");
     try {
-      const updates: Promise<Response>[] = [];
-      updates.push(authenticatedFetch("/api/shop/cosmetics", { method: "PUT", body: JSON.stringify({ loadingItemId: null }) }));
-      updates.push(authenticatedFetch("/api/shop/cosmetics/accent", { method: "PUT", body: JSON.stringify({ color: null }) }));
-      updates.push(authenticatedFetch("/api/shop/cosmetics/text", { method: "PUT", body: JSON.stringify({ color: null }) }));
-      updates.push(authenticatedFetch("/api/shop/cosmetics/clean", { method: "PUT", body: JSON.stringify({ enabled: true }) }));
-      updates.push(authenticatedFetch("/api/shop/cosmetics/background", { method: "PUT", body: JSON.stringify({ enabled: false }) }));
-      const responses = await Promise.all(updates);
-      if (responses.some(response => !response.ok)) throw new Error("Could not reset every display preference.");
+      if (!isGuest) {
+        const responses = await Promise.all([
+          authenticatedFetch("/api/shop/cosmetics", { method: "PUT", body: JSON.stringify({ loadingItemId: null }) }),
+          authenticatedFetch("/api/shop/cosmetics/accent", { method: "PUT", body: JSON.stringify({ color: null }) }),
+          authenticatedFetch("/api/shop/cosmetics/text", { method: "PUT", body: JSON.stringify({ color: null }) }),
+          authenticatedFetch("/api/shop/cosmetics/clean", { method: "PUT", body: JSON.stringify({ enabled: true }) }),
+          authenticatedFetch("/api/shop/cosmetics/background", { method: "PUT", body: JSON.stringify({ enabled: false }) }),
+        ]);
+        if (responses.some(response => !response.ok)) throw new Error("Could not reset every display preference.");
+      }
       setEquippedLoadingItemId(null);
       setEquippedAccentColor(null);
       setEquippedBodyTextColor(null);
@@ -1530,12 +1570,7 @@ export default function Home() {
           images.push(...pdf.images);
           if (pdf.reference) documents.push({ ...pdf.reference, text: "" });
         } else if (type.kind === "image") {
-          const dataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result));
-            reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-            reader.readAsDataURL(new Blob([file], { type: type.mimeType }));
-          });
+          const dataUrl = await readImageDataUrl(file, type.mimeType);
           images.push({ dataUrl, mimeType: type.mimeType, name: file.name });
         } else {
           const text = await file.text();
@@ -1894,6 +1929,13 @@ export default function Home() {
     setSettingsRecordId("");
     setOwnedCosmetics([]);
     setCustomMode(null);
+    setCustomLoaderUrl("");
+    setCustomAccentColor("");
+    setAccentDraft("#818CF8");
+    setCustomTextColor("");
+    setTextColorDraft("#D1D5DB");
+    setCustomBackground(null);
+    setBackgroundColorDraft("#0F172A");
     setEquippedLoadingItemId(null);
     setEquippedAccentColor(null);
     setEquippedBodyTextColor(null);
@@ -2348,7 +2390,6 @@ export default function Home() {
                 aria-pressed={cleanMode} onClick={() => void equipCleanMode(true)}>Clean</button>
             </div>
           </div>
-          {!isGuest && userId && <>
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Customization</h3>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Custom background</p>
@@ -2396,7 +2437,7 @@ export default function Home() {
           </div>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Custom accent color</p>
-              <p className={styles.settingsNote}>{equippedAccentColor === null ? customAccentColor ? "Standard accent is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom accent color." : "Custom accent is active. Edit and save it below, or return to Standard."}</p>
+              <p className={styles.settingsNote}>Choose a color for buttons and highlights.</p>
               <div className={styles.colorPreferenceRow} role="group" aria-label="Accent color">
                 <button type="button" className={`${styles.profileButton} ${equippedAccentColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
                   aria-pressed={equippedAccentColor === null} onClick={() => void equipAccent(null)}>Standard</button>
@@ -2410,7 +2451,7 @@ export default function Home() {
           </div>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Custom text color</p>
-              <p className={styles.settingsNote}>{equippedBodyTextColor === null ? customTextColor ? "Standard body text is active. Choose Custom color to use or edit your saved color." : "Choose and save your first custom body-text color." : "Custom body text is active. Edit and save it below, or return to Standard."}</p>
+              <p className={styles.settingsNote}>Choose a color for messages and chat names.</p>
               <div className={styles.colorPreferenceRow} role="group" aria-label="Body text color">
                 <button type="button" className={`${styles.profileButton} ${equippedBodyTextColor === null ? styles.selectedPreference : ""}`} disabled={cosmeticBusy}
                   aria-pressed={equippedBodyTextColor === null} onClick={() => void equipBodyTextColor(null)}>Standard</button>
@@ -2422,7 +2463,6 @@ export default function Home() {
                 </button>
               </div>
           </div>
-          </>}
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Performance upgrades</h3>
           <div className={styles.performanceSettingsGrid}>
           {SHOP_ITEMS.map(item => {
@@ -2490,7 +2530,7 @@ export default function Home() {
                   if (colorEditor === "accent") void saveCustomAccent(accentDraft);
                   else if (colorEditor === "text") void saveCustomTextColor(textColorDraft);
                   else void saveBackgroundColor(backgroundColorDraft);
-                }}>{cosmeticBusy ? "Saving…" : "Save color"}</button>
+                }}>{cosmeticBusy ? "Applying…" : isGuest ? "Apply color" : "Save color"}</button>
               </div>
             </div>}
           </div>
