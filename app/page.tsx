@@ -739,7 +739,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || isGuest) return;
     const controller = new AbortController();
     void authenticatedFetch("/api/shop/cosmetics", { signal: controller.signal }).then(async response => {
       const payload = await response.json() as { customLoader?: { imageDataUrl: string } | null; customAccent?: { color: string } | null; customTextColor?: { color: string } | null; equippedLoadingItemId?: string | null; equippedAccentColor?: string | null; equippedBodyTextColor?: string | null; cleanMode?: boolean; customBackground?: { kind: "color" | "image"; value: string; mimeType: string | null } | null; customMode?: CustomMode | null; backgroundEnabled?: boolean; ownedItemIds?: string[]; error?: string };
@@ -767,7 +767,7 @@ export default function Home() {
       if (!controller.signal.aborted) setCosmeticError(error instanceof Error ? error.message : "Could not load cosmetic settings.");
     });
     return () => controller.abort();
-  }, [userId]);
+  }, [userId, isGuest]);
 
   async function uploadCustomLoader(file: File) {
     if (cosmeticBusy) return;
@@ -850,6 +850,10 @@ export default function Home() {
   }
 
   async function equipCleanMode(enabled: boolean) {
+    if (isGuest) {
+      setCleanMode(enabled);
+      return;
+    }
     if (cosmeticBusy) return;
     setCosmeticBusy(true); setCosmeticError("");
     try {
@@ -908,6 +912,12 @@ export default function Home() {
 
   async function resetDisplayDefaults() {
     if (cosmeticBusy) return;
+    if (isGuest) {
+      setCleanMode(true);
+      setIsDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
+      setSettings(current => ({ ...current, consensusDropdownDefaultOpen: false }));
+      return;
+    }
     setCosmeticBusy(true); setCosmeticError("");
     try {
       const updates: Promise<Response>[] = [];
@@ -923,7 +933,7 @@ export default function Home() {
       setEquippedBodyTextColor(null);
       setCleanMode(true);
       setBackgroundEnabled(false);
-      setIsDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
+      changeTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
       setSettings(current => ({ ...current, consensusDropdownDefaultOpen: false }));
       closeColorEditor();
     } catch (resetError) { setCosmeticError(resetError instanceof Error ? resetError.message : "Could not reset display preferences."); }
@@ -1052,7 +1062,6 @@ export default function Home() {
         window.localStorage.removeItem(LEGACY_PROFILES_KEY);
         window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
         window.localStorage.removeItem(CHAT_HISTORY_KEY);
-        setSettings(defaultSettings);
         setSettingsRecordId("");
         setSettingsLoaded(true);
         const firstSession = createChatSession();
@@ -1100,21 +1109,23 @@ export default function Home() {
       } finally {
         setLegalAcceptanceChecked(true);
       }
-      let remoteSettings: Array<{ id: string; settings: Partial<AppSettings> }> = [];
-      try {
-        const profileResponse = await authenticatedFetch("/api/settings/profiles");
-        const profilePayload = await profileResponse.json() as { profiles?: Array<{ id: string; settings: Partial<AppSettings> }>; error?: string };
-        if (!profileResponse.ok) throw new Error(profilePayload.error ?? "Could not load settings.");
-        remoteSettings = profilePayload.profiles ?? [];
-      } catch (loadError) {
-        setProfileSyncError(loadError instanceof Error ? loadError.message : "Settings storage error.");
-        setSettingsLoaded(true);
-        setAuthChecked(true);
-        return;
+      if (!data.user.is_anonymous) {
+        try {
+          const profileResponse = await authenticatedFetch("/api/settings/profiles");
+          const profilePayload = await profileResponse.json() as { profiles?: Array<{ id: string; settings: Partial<AppSettings> }>; error?: string };
+          if (!active) return;
+          if (!profileResponse.ok) throw new Error(profilePayload.error ?? "Could not load settings.");
+          const settingsRecord = profilePayload.profiles?.[0];
+          setSettingsRecordId(settingsRecord?.id ?? crypto.randomUUID());
+          setSettings(settingsRecord ? normalizeSettings(settingsRecord.settings) : defaultSettings);
+        } catch (loadError) {
+          if (!active) return;
+          setProfileSyncError(loadError instanceof Error ? loadError.message : "Settings storage error.");
+          setSettingsLoaded(true);
+          setAuthChecked(true);
+          return;
+        }
       }
-      const settingsRecord = remoteSettings[0];
-      setSettingsRecordId(settingsRecord?.id ?? crypto.randomUUID());
-      setSettings(settingsRecord ? normalizeSettings(settingsRecord.settings) : defaultSettings);
       const { data: remoteProjects, error: projectsError } = await supabase.from("projects").select("id, name, files").order("created_at");
       if (!active) return;
       setProjects((remoteProjects ?? []) as Project[]);
@@ -1195,7 +1206,7 @@ export default function Home() {
   }
 
   useEffect(() => {
-    if (!settingsLoaded || !authChecked) return;
+    if (!settingsLoaded || !authChecked || isGuest) return;
     if (!userId) {
       window.localStorage.removeItem(LEGACY_PROFILES_KEY);
       window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
@@ -1215,7 +1226,7 @@ export default function Home() {
         }
       }).catch(() => setProfileSyncError("Settings save error. Check your connection."));
     }
-  }, [settings, settingsRecordId, settingsLoaded, userId, authChecked]);
+  }, [settings, settingsRecordId, settingsLoaded, userId, authChecked, isGuest]);
 
   useEffect(() => {
     if (authChecked && userId && sessions.length) {
@@ -1249,9 +1260,10 @@ export default function Home() {
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
-  useEffect(() => {
-    window.localStorage.setItem(THEME_KEY, isDark ? "dark" : "light");
-  }, [isDark]);
+  function changeTheme(dark: boolean) {
+    setIsDark(dark);
+    if (!isGuest) window.localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+  }
 
   useEffect(() => {
     const storedSidebarState = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
@@ -1551,7 +1563,7 @@ export default function Home() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!userId) { setError(guestError || "Preparing your free session. Please try again in a moment."); return; }
+    if (!userId || guestPhase !== "ready") return;
     if (!legalAccepted) { setLegalAcceptanceError("Accept the current Terms of Service before sending a message."); return; }
     const trimmed = input.trim();
     const replyContent = withReplyContext(trimmed, replyTo);
@@ -1878,6 +1890,15 @@ export default function Home() {
     window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
     setSettings(defaultSettings);
     setSettingsRecordId("");
+    setOwnedCosmetics([]);
+    setCustomMode(null);
+    setEquippedLoadingItemId(null);
+    setEquippedAccentColor(null);
+    setEquippedBodyTextColor(null);
+    setCleanMode(true);
+    setBackgroundEnabled(false);
+    setCosmeticError("");
+    setColorEditor(null);
     setUsageSummary(null);
     setProfileSyncError("");
     window.localStorage.removeItem(CHAT_HISTORY_KEY);
@@ -2254,7 +2275,8 @@ export default function Home() {
               </div>}
             >
             <div className={styles.settingsContent}>
-          {userId && <section className={styles.settingsContent} aria-labelledby="model-choices-title">
+          {isGuest && <p className={styles.settingsNote}>Guest settings last until you reload this page. Sign in to save your preferences.</p>}
+          <section className={styles.settingsContent} aria-labelledby="model-choices-title">
             <h3 id="model-choices-title" className={styles.settingsSectionLabel}>Models</h3>
           <p className={styles.settingsNote}>Choose a model and mode for each provider. Standard stays neutral. Premium modes can change answer depth or apply a specialized viewpoint while remaining factual and balanced. Changes apply to your next message.</p>
           {(["GPT", "Gemini", "Claude"] as ProviderName[]).map((provider) => {
@@ -2297,8 +2319,8 @@ export default function Home() {
             </div>
             );
           })}
-          </section>}
-          {userId && <section className={styles.advancedSettings} aria-labelledby="display-preferences-title">
+          </section>
+          <section className={styles.advancedSettings} aria-labelledby="display-preferences-title">
             <h3 id="display-preferences-title" className={styles.settingsSectionLabel}>Display preferences</h3>
             <div className={styles.settingsContent}>
           <label className={styles.providerCheck}>
@@ -2316,9 +2338,9 @@ export default function Home() {
             <p className={styles.mutedLabel}>Appearance</p>
             <div className={styles.profileActions} role="group" aria-label="Color theme">
               <button type="button" className={`${styles.profileButton} ${!isDark ? styles.selectedPreference : ""}`}
-                aria-pressed={!isDark} onClick={() => setIsDark(false)}>Light</button>
+                aria-pressed={!isDark} onClick={() => changeTheme(false)}>Light</button>
               <button type="button" className={`${styles.profileButton} ${isDark ? styles.selectedPreference : ""}`}
-                aria-pressed={isDark} onClick={() => setIsDark(true)}>Dark</button>
+                aria-pressed={isDark} onClick={() => changeTheme(true)}>Dark</button>
             </div>
           </div>
           <div className={styles.loadingCosmeticSetting}>
@@ -2331,6 +2353,7 @@ export default function Home() {
                 aria-pressed={cleanMode} onClick={() => void equipCleanMode(true)}>Clean</button>
             </div>
           </div>
+          {!isGuest && userId && <>
           <h3 className={`${styles.settingsSectionLabel} ${styles.rewardsSettingsHeading}`}>Customization</h3>
           <div className={styles.loadingCosmeticSetting}>
             <p className={styles.mutedLabel}>Custom background</p>
@@ -2440,6 +2463,7 @@ export default function Home() {
               </div>
             ))}
           </div>
+          </>}
           <button type="button" className={`${styles.profileButton} ${styles.resetDefaultsButton}`} disabled={cosmeticBusy} onClick={() => {
             if (window.confirm("Reset all appearance settings to their defaults? Your unlocked rewards will remain available.")) void resetDisplayDefaults();
           }}>
@@ -2447,7 +2471,7 @@ export default function Home() {
           </button>
           {cosmeticError && <p className={styles.authError} role="alert">{cosmeticError}</p>}
             </div>
-          </section>}
+          </section>
             </div>
             </SettingsTabs>
             {colorEditor && <div className={styles.colorEditorOverlay} onMouseDown={closeColorEditor}>
@@ -2490,7 +2514,7 @@ export default function Home() {
             <div className={styles.emptyState}>
               <h2>One question. Multiple perspectives.</h2>
               <p>Compare AI answers in one place.</p>
-              {isGuest && <><p className={styles.welcomeNote}>Start free · No signup needed</p><button type="button" className={styles.authSwitch} onClick={() => { setAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
+              {isGuest && guestPhase === "ready" && <><p className={styles.welcomeNote}>Start free · No signup needed</p><button type="button" className={styles.authSwitch} onClick={() => { setAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
             </div>
           )}
 
@@ -2784,7 +2808,7 @@ export default function Home() {
               setStatusText("Stopping current response…");
             }}>Stop</button>
           </> : <button type="submit" className={styles.submitButton} disabled={!authChecked || !legalAccepted || guestPhase === "failed" || !userId || isReadingFiles || (!input.trim() && !pastedImages.length && !attachedDocuments.length)}>
-            {!authChecked || guestPhase === "loading" ? "Getting ready…" : "Send"}
+            {guestPhase === "failed" ? "Unavailable" : !authChecked || guestPhase === "loading" ? "Getting ready…" : "Send"}
           </button>}
           </div>
           </div>

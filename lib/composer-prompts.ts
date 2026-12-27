@@ -7,6 +7,14 @@ export const COMPOSER_EXAMPLE_PROMPTS = [
   "Is a four-day workweek practical for most companies?",
   "Should I choose the higher salary or the better growth opportunity?",
   "Explain this topic from an optimist, skeptic, and pragmatist perspective.",
+  "Finish what needs to be finished.",
+  "Start where you are. Grow from where you are.",
+  "Write one line today. Just one line today.",
+  "Give it ten minutes. Just ten minutes.",
+  "On good days, show up. On hard days, show up.",
+  "If you stumble, try again. If you stall, try again.",
+  "Start before you’re ready. Learn as you go.",
+  "Make time for what matters. Make room for what matters.",
 ] as const;
 
 export function nextComposerPromptIndex(current: number, random = Math.random): number {

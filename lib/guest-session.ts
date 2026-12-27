@@ -19,7 +19,7 @@ export function guestFailureCode(error: unknown): GuestFailureCode {
 }
 
 export function guestFailureMessage(code: GuestFailureCode): string {
-  if (code === "anonymous_disabled") return "Guest access is not enabled for this deployment. Please retry after it is enabled, or sign in.";
+  if (code === "anonymous_disabled") return "Guest access is not enabled. Sign in to use the Free plan."
   if (code === "rate_limited") return "Guest access is temporarily busy. Please wait a moment and retry, or sign in.";
   if (code === "network") return "Guest access could not connect. Check your connection and retry.";
   return "Guest access is unavailable right now. Retry or sign in.";
