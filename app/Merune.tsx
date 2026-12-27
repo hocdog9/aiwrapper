@@ -655,6 +655,8 @@ export default function Home() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const confirmPassword = useRef<HTMLInputElement>(null);
+  const [passwordMismatch, setPasswordMismatch] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [legalAccepted, setLegalAccepted] = useState(false);
@@ -1885,6 +1887,13 @@ export default function Home() {
   async function handleAuth(event: FormEvent) {
     event.preventDefault();
     if (authBusy) return;
+    if (authMode === "signup" && authPassword !== confirmPassword.current?.value) {
+      setAuthError("");
+      setAuthNotice("");
+      setPasswordMismatch(true);
+      confirmPassword.current?.focus();
+      return;
+    }
     if (authMode === "signup" && !acceptedTerms) {
       setAuthError("Agree to the Terms of Service and acknowledge the Privacy Policy to create an account.");
       return;
@@ -1904,6 +1913,7 @@ export default function Home() {
       if (result.error) setAuthError(result.error.message);
       else {
         setAuthPassword("");
+        if (confirmPassword.current) confirmPassword.current.value = "";
         if (result.data.session && !result.data.session.user.is_anonymous) {
           setPendingLegalAcceptance(acceptedTerms);
           if (acceptedTerms) await acceptCurrentLegalTerms("signup", true);
@@ -2238,7 +2248,37 @@ export default function Home() {
                     <form className={styles.authForm} onSubmit={handleAuth}>
                       <p className={styles.settingsNote}>An account is only needed for Premium or to access your chats on another device.</p>
                       <input ref={signupEmail} className={styles.settingsInput} type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="Email" required />
-                      <input className={styles.settingsInput} type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Password" minLength={6} required />
+                      <input
+                        className={styles.settingsInput}
+                        type="password"
+                        autoComplete={authMode === "signup" ? "new-password" : "current-password"}
+                        aria-label="Password"
+                        value={authPassword}
+                        onChange={(event) => {
+                          setAuthPassword(event.target.value);
+                          setPasswordMismatch(false);
+                        }}
+                        placeholder="Password"
+                        minLength={6}
+                        required
+                      />
+                      {authMode === "signup" && <>
+                        <input
+                          ref={confirmPassword}
+                          className={styles.settingsInput}
+                          type="password"
+                          autoComplete="new-password"
+                          aria-label="Confirm password"
+                          aria-invalid={passwordMismatch}
+                          aria-describedby={passwordMismatch ? "password-mismatch" : undefined}
+                          onChange={() => setPasswordMismatch(false)}
+                          placeholder="Confirm password"
+                          required
+                        />
+                        {passwordMismatch && <p id="password-mismatch" className={styles.authError} role="alert">
+                          Passwords don’t match. Re-enter your password.
+                        </p>}
+                      </>}
                       {authMode === "signup" && <label className={styles.legalConsent}>
                         <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required />
                         <span>I agree to the <Link href="/terms">Terms of Service</Link> ({CURRENT_TERMS_VERSION}) and confirm that I have read the <Link href="/terms#privacy">Privacy Policy</Link> ({CURRENT_PRIVACY_VERSION}). I am at least 13 and, if I am below the age of majority where I live, my parent or legal guardian has authorized my use of Merune. Email is required for account access and billing. We do not send marketing messages.</span>
@@ -2247,7 +2287,10 @@ export default function Home() {
                       {authError && <p className={styles.authError}>{authError}</p>}
                       {authNotice && <p role="status">{authNotice}</p>}
                       <button type="submit" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create free account"}</button>
-                      <button type="button" className={styles.authSwitch} onClick={() => setAuthMode((current) => current === "login" ? "signup" : "login")}>
+                      <button type="button" className={styles.authSwitch} onClick={() => {
+                        setPasswordMismatch(false);
+                        setAuthMode((current) => current === "login" ? "signup" : "login");
+                      }}>
                         {authMode === "login" ? "Create an account" : "Already have an account? Sign in"}
                       </button>
                       <button type="button" className={styles.authSwitch} onClick={() => setShowAccountForm(false)}>Continue as guest</button>
