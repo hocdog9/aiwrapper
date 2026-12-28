@@ -1914,11 +1914,19 @@ export default function Home() {
       const captchaToken = await requestCaptchaToken("account-verification");
       const result = authMode === "login"
         ? await supabase.auth.signInWithPassword({ email: authEmail, password: authPassword, options: { captchaToken } })
-        : await supabase.auth.signUp({ email: authEmail, password: authPassword, options: { captchaToken, data: {
-          terms_version_presented: CURRENT_TERMS_VERSION,
-          privacy_version_presented: CURRENT_PRIVACY_VERSION,
-          legal_presented_at: new Date().toISOString(),
-        } } });
+        : await supabase.auth.signUp({
+          email: authEmail,
+          password: authPassword,
+          options: {
+            captchaToken,
+            emailRedirectTo: "https://www.askmerune.com/",
+            data: {
+              terms_version_presented: CURRENT_TERMS_VERSION,
+              privacy_version_presented: CURRENT_PRIVACY_VERSION,
+              legal_presented_at: new Date().toISOString(),
+            },
+          },
+        });
       if (result.error) {
         const code = result.error.code;
         if (authMode === "login" && (code === "invalid_credentials" || code === "user_not_found")) {
