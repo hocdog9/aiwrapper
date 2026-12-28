@@ -1884,6 +1884,15 @@ export default function Home() {
     }
   }
 
+  function switchAuthMode(mode: "login" | "signup") {
+    setAuthMode(mode);
+    setAuthPassword("");
+    setPasswordMismatch(false);
+    setAuthError("");
+    setAuthNotice("");
+    signupEmail.current?.focus();
+  }
+
   async function handleAuth(event: FormEvent) {
     event.preventDefault();
     if (authBusy) return;
@@ -1910,8 +1919,17 @@ export default function Home() {
           privacy_version_presented: CURRENT_PRIVACY_VERSION,
           legal_presented_at: new Date().toISOString(),
         } } });
-      if (result.error) setAuthError(result.error.message);
-      else {
+      if (result.error) {
+        const code = result.error.code;
+        if (authMode === "login" && (code === "invalid_credentials" || code === "user_not_found")) {
+          switchAuthMode("signup");
+          setAuthNotice("Sign-in failed. New to Merune? Create a free account below. Already registered? Sign in again and check your email and password.");
+        } else if (authMode === "login" && code === "email_not_confirmed") {
+          setAuthError("Check your email for the Merune confirmation link, then sign in again.");
+        } else {
+          setAuthError(result.error.message);
+        }
+      } else {
         setAuthPassword("");
         if (confirmPassword.current) confirmPassword.current.value = "";
         if (result.data.session && !result.data.session.user.is_anonymous) {
@@ -2247,13 +2265,14 @@ export default function Home() {
                   ) : showAccountForm ? (
                     <form className={styles.authForm} onSubmit={handleAuth}>
                       <p className={styles.settingsNote}>An account is only needed for Premium or to access your chats on another device.</p>
-                      <input ref={signupEmail} className={styles.settingsInput} type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="Email" required />
+                      <input ref={signupEmail} className={styles.settingsInput} type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="Email" readOnly={authBusy} required />
                       <input
                         className={styles.settingsInput}
                         type="password"
                         autoComplete={authMode === "signup" ? "new-password" : "current-password"}
                         aria-label="Password"
                         value={authPassword}
+                        readOnly={authBusy}
                         onChange={(event) => {
                           setAuthPassword(event.target.value);
                           setPasswordMismatch(false);
@@ -2287,10 +2306,7 @@ export default function Home() {
                       {authError && <p className={styles.authError}>{authError}</p>}
                       {authNotice && <p role="status">{authNotice}</p>}
                       <button type="submit" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create free account"}</button>
-                      <button type="button" className={styles.authSwitch} onClick={() => {
-                        setPasswordMismatch(false);
-                        setAuthMode((current) => current === "login" ? "signup" : "login");
-                      }}>
+                      <button type="button" className={styles.authSwitch} disabled={authBusy} onClick={() => switchAuthMode(authMode === "login" ? "signup" : "login")}>
                         {authMode === "login" ? "Create an account" : "Already have an account? Sign in"}
                       </button>
                       <button type="button" className={styles.authSwitch} onClick={() => setShowAccountForm(false)}>Continue as guest</button>
