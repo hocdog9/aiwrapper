@@ -1919,7 +1919,7 @@ export default function Home() {
           password: authPassword,
           options: {
             captchaToken,
-            emailRedirectTo: "https://www.askmerune.com/",
+            emailRedirectTo: "https://aiwrapper-git-stripe-sandbox-hocdog9.vercel.app/",
             data: {
               terms_version_presented: CURRENT_TERMS_VERSION,
               privacy_version_presented: CURRENT_PRIVACY_VERSION,
