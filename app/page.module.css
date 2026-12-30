@@ -498,7 +498,23 @@
 .authForm {
   display: grid;
   gap: 7px;
+  min-width: 0;
 }
+
+.verificationNotice {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid #22c55e66;
+  border-radius: 12px;
+  background: #22c55e0d;
+  overflow-wrap: anywhere;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+
+.verificationNotice > strong { font-size: 1rem; }
+.dark .authForm .authSwitch { color: #93c5fd; }
 
 .legalConsent, .authForm > p[role="status"] { font-size: .72rem; line-height: 1.45; }
 .legalConsent { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; }

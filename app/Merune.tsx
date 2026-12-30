@@ -147,6 +147,8 @@ const CHAT_HISTORY_KEY = "consensus-ai-chat-history";
 const LEGACY_SETTINGS_KEY = "consensus-ai-settings";
 const LEGACY_PROFILES_KEY = "consensus-ai-profiles";
 const REFERRAL_CODE_KEY = "merune-referral-code";
+const VERIFICATION_COOLDOWN_MS = 5 * 60 * 1000;
+const VERIFICATION_REDIRECT = "https://www.askmerune.com/";
 const EMPTY_CHAT: ChatTurn[] = [];
 
 function readImageDataUrl(file: File, mimeType: string) {
@@ -575,6 +577,31 @@ function ConsensusDetails({
   );
 }
 
+function ResendVerificationButton({ resendAt, busy, onResend }: {
+  resendAt: number;
+  busy: boolean;
+  onResend: () => void;
+}) {
+  const [seconds, setSeconds] = useState(VERIFICATION_COOLDOWN_MS / 1000);
+  useEffect(() => {
+    const update = () => {
+      const remaining = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+      setSeconds(remaining);
+      if (remaining === 0) window.clearInterval(timer);
+    };
+    const timer = window.setInterval(update, 1000);
+    update();
+    return () => window.clearInterval(timer);
+  }, [resendAt]);
+
+  const countdown = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return (
+    <button type="button" className={styles.profileButton} disabled={busy || seconds > 0} onClick={onResend}>
+      {busy ? "Sending…" : seconds > 0 ? `Resend verification email in ${countdown}` : "Resend verification email"}
+    </button>
+  );
+}
+
 export default function Home() {
   const [input, setInput] = useState("");
   const [composerPromptIndex, setComposerPromptIndex] = useState(0);
@@ -632,12 +659,14 @@ export default function Home() {
   const [billingError, setBillingError] = useState("");
   const billingAlert = useRef<HTMLParagraphElement>(null);
   const signupEmail = useRef<HTMLInputElement>(null);
+  const verificationNotice = useRef<HTMLDivElement>(null);
   const [review, setReview] = useState<Purchase | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState("");
+  const [resendAt, setResendAt] = useState(0);
   const [modelCatalog, setModelCatalog] = useState<ModelCatalog>(fallbackModels);
   const [modelDiscoveryErrors, setModelDiscoveryErrors] = useState<Partial<Record<ProviderName, string>>>({});
-  const [settingsRecordId, setSettingsRecordId] = useState("");
+  const [settingsRecord, setSettingsRecord] = useState<{ userId: string; id: string; loaded: AppSettings } | null>(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [isGuest, setIsGuest] = useState(true);
   const [showAccountForm, setShowAccountForm] = useState(false);
@@ -657,7 +686,7 @@ export default function Home() {
   const [authPassword, setAuthPassword] = useState("");
   const confirmPassword = useRef<HTMLInputElement>(null);
   const [passwordMismatch, setPasswordMismatch] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authMode, setAuthMode] = useState<"login" | "signup" | "verify">("login");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [legalAcceptanceChecked, setLegalAcceptanceChecked] = useState(false);
@@ -722,8 +751,11 @@ export default function Home() {
     return () => window.removeEventListener("pageshow", restoreBilling);
   }, []);
   useEffect(() => {
-    if (showAccountForm && showSettings && settingsTab === 1) signupEmail.current?.focus();
-  }, [showAccountForm, showSettings, settingsTab]);
+    if (showAccountForm && showSettings && settingsTab === 1) {
+      if (authMode === "verify") verificationNotice.current?.focus();
+      else signupEmail.current?.focus();
+    }
+  }, [showAccountForm, showSettings, settingsTab, authMode]);
   if (review && (reviewOwner !== userId || !showSettings || settingsTab !== 1)) setReview(null);
   if (billingError && (!showSettings || settingsTab !== 1)) setBillingError("");
   const [modelRefresh, setModelRefresh] = useState(0);
@@ -1089,14 +1121,17 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
+    let loadVersion = 0;
     async function loadAccount() {
+      const version = ++loadVersion;
+      const isCurrent = () => active && loadVersion === version;
       setGuestPhase("loading");
       setGuestError("");
       setProjectReady(false);
       setProjects([]);
       try { await ensureBrowserSession(); }
       catch (guestFailure) {
-        if (active) {
+        if (isCurrent()) {
           const code = guestFailure instanceof GuestInitializationError ? guestFailure.code : guestFailureCode(guestFailure);
           setGuestError(guestFailureMessage(code));
           setGuestPhase("failed");
@@ -1106,7 +1141,7 @@ export default function Home() {
         return;
       }
       const { data, error: authError } = await supabase.auth.getUser();
-      if (!active) return;
+      if (!isCurrent()) return;
       if (!data.user) {
         setUserEmail("");
         setUserId("");
@@ -1119,10 +1154,10 @@ export default function Home() {
         try {
           const statusResponse = await authenticatedFetch("/api/guest/status", { headers: { "Cache-Control": "no-store" } });
           const status = await statusResponse.json() as { ready?: boolean; code?: string };
-          if (!active) return;
+          if (!isCurrent()) return;
           if (!statusResponse.ok || !status.ready) throw new GuestInitializationError(guestFailureCode({ status: statusResponse.status, code: status.code }));
         } catch (guestFailure) {
-          if (active) {
+          if (isCurrent()) {
             const code = guestFailure instanceof GuestInitializationError ? guestFailure.code : guestFailureCode(guestFailure);
             setGuestError(guestFailureMessage(code));
             setGuestPhase("failed");
@@ -1142,25 +1177,30 @@ export default function Home() {
       try {
         const legalResponse = await authenticatedFetch("/api/legal/acceptance", { headers: { "Cache-Control": "no-store" } });
         const legalPayload = await legalResponse.json() as { accepted?: boolean; error?: string };
+        if (!isCurrent()) return;
         if (!legalResponse.ok) throw new Error(legalPayload.error ?? "Legal acceptance is unavailable.");
         setLegalAccepted(legalPayload.accepted === true);
       } catch (legalError) {
+        if (!isCurrent()) return;
         setLegalAccepted(false);
         setLegalAcceptanceError(legalError instanceof Error ? legalError.message : "Legal acceptance is unavailable.");
       } finally {
-        setLegalAcceptanceChecked(true);
+        if (isCurrent()) setLegalAcceptanceChecked(true);
       }
       if (!data.user.is_anonymous) {
         try {
           const profileResponse = await authenticatedFetch("/api/settings/profiles");
-          const profilePayload = await profileResponse.json() as { profiles?: Array<{ id: string; settings: Partial<AppSettings> }>; error?: string };
-          if (!active) return;
+          const profilePayload = await profileResponse.json() as { current?: { id: string; settings: Partial<AppSettings> }; error?: string };
+          if (!isCurrent()) return;
           if (!profileResponse.ok) throw new Error(profilePayload.error ?? "Could not load settings.");
-          const settingsRecord = profilePayload.profiles?.[0];
-          setSettingsRecordId(settingsRecord?.id ?? crypto.randomUUID());
-          setSettings(settingsRecord ? normalizeSettings(settingsRecord.settings) : defaultSettings);
+          const record = profilePayload.current;
+          const loaded = record ? normalizeSettings(record.settings) : defaultSettings;
+          setSettingsRecord({ userId: data.user.id, id: record?.id ?? crypto.randomUUID(), loaded });
+          setSettings(loaded);
+          setProfileSyncError("");
         } catch (loadError) {
-          if (!active) return;
+          if (!isCurrent()) return;
+          setSettingsRecord(null);
           setProfileSyncError(loadError instanceof Error ? loadError.message : "Settings storage error.");
           setSettingsLoaded(true);
           setAuthChecked(true);
@@ -1168,7 +1208,7 @@ export default function Home() {
         }
       }
       const { data: remoteProjects, error: projectsError } = await supabase.from("projects").select("id, name, files").order("created_at");
-      if (!active) return;
+      if (!isCurrent()) return;
       setProjects((remoteProjects ?? []) as Project[]);
       setProjectReady(!projectsError);
       setProjectError(projectsError ? "Projects need setup: run supabase/projects_migration.sql in your Supabase SQL Editor." : "");
@@ -1176,6 +1216,7 @@ export default function Home() {
         .from("chat_sessions")
         .select("*")
         .order("updated_at", { ascending: false });
+      if (!isCurrent()) return;
       if (chatError) {
         setProfileSyncError(`Chat history error: ${chatError.message}`);
       } else if (remoteChats?.length) {
@@ -1194,16 +1235,20 @@ export default function Home() {
       setAuthChecked(true);
     }
     loadAccount();
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      // The initial load already handles an empty session by starting guest sign-in.
+      if (event === "INITIAL_SESSION" && !session) return;
       if (session?.user) {
         setAuthChecked(false);
         setIsGuest(session.user.is_anonymous === true);
         setUserEmail(session.user.is_anonymous ? "" : session.user.email ?? "");
         setUserId(session.user.id);
         if (!session.user.is_anonymous || !guestSessionPromise) {
+          loadVersion++;
           window.setTimeout(() => { if (active) void loadAccount(); }, 0);
         }
       } else {
+        loadVersion++;
         setUserEmail("");
         setUserId("");
         setIsGuest(true);
@@ -1256,20 +1301,30 @@ export default function Home() {
       return;
     }
     window.localStorage.removeItem(LEGACY_PROFILES_KEY);
-    if (settingsRecordId) {
-      authenticatedFetch("/api/settings/profiles", {
-        method: "PUT",
-        body: JSON.stringify({ id: settingsRecordId, name: "Settings", settings }),
-      }).then(async (response) => {
-        if (!response.ok) {
-          const payload = await response.json() as { error?: string };
-          setProfileSyncError(payload.error ?? "Settings save error.");
-        } else {
-          setProfileSyncError("");
-        }
-      }).catch(() => setProfileSyncError("Settings save error. Check your connection."));
-    }
-  }, [settings, settingsRecordId, settingsLoaded, userId, authChecked, isGuest]);
+    if (settingsRecord?.userId !== userId || settings === settingsRecord.loaded) return;
+    const controller = new AbortController();
+    authenticatedFetch("/api/settings/profiles", {
+      method: "PUT",
+      signal: controller.signal,
+      body: JSON.stringify({ id: settingsRecord.id, name: "Settings", settings }),
+    }).then(async (response) => {
+      const payload = await response.json() as { current?: { id: string; settings: Partial<AppSettings> }; error?: string };
+      if (controller.signal.aborted) return;
+      if (response.status === 409 && payload.current) {
+        const loaded = normalizeSettings(payload.current.settings);
+        setSettingsRecord({ userId, id: payload.current.id, loaded });
+        setSettings(loaded);
+        setProfileSyncError("");
+      } else if (!response.ok) {
+        setProfileSyncError(payload.error ?? "Settings save error.");
+      } else {
+        setProfileSyncError("");
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setProfileSyncError("Settings save error. Check your connection.");
+    });
+    return () => controller.abort();
+  }, [settings, settingsRecord, settingsLoaded, userId, authChecked, isGuest]);
 
   useEffect(() => {
     if (authChecked && userId && sessions.length) {
@@ -1842,8 +1897,8 @@ export default function Home() {
     setBillingError("");
     if (isGuest || !userId) {
       setShowAccountForm(true);
-      setAuthMode("signup");
-      signupEmail.current?.focus();
+      if (authMode === "verify") verificationNotice.current?.focus();
+      else switchAuthMode("signup");
       return;
     }
     checkoutAttempt.current = crypto.randomUUID();
@@ -1890,12 +1945,38 @@ export default function Home() {
     setPasswordMismatch(false);
     setAuthError("");
     setAuthNotice("");
-    signupEmail.current?.focus();
+  }
+
+  async function resendVerification() {
+    if (authBusy || Date.now() < resendAt) return;
+    setAuthBusy(true);
+    setAuthError("");
+    setAuthNotice("");
+    try {
+      const captchaToken = await requestCaptchaToken("account-verification");
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: authEmail,
+        options: { captchaToken, emailRedirectTo: VERIFICATION_REDIRECT },
+      });
+      if (error) {
+        setAuthError(error.status === 429
+          ? "Too many email requests. Please wait a few minutes and try again."
+          : "Could not resend the verification email. Please try again.");
+        return;
+      }
+      setResendAt(Date.now() + VERIFICATION_COOLDOWN_MS);
+      setAuthNotice("Verification email resent. Check your inbox for the latest link.");
+    } catch {
+      setAuthError("Could not resend the verification email. Please try again.");
+    } finally {
+      setAuthBusy(false);
+    }
   }
 
   async function handleAuth(event: FormEvent) {
     event.preventDefault();
-    if (authBusy) return;
+    if (authBusy || authMode === "verify") return;
     if (authMode === "signup" && authPassword !== confirmPassword.current?.value) {
       setAuthError("");
       setAuthNotice("");
@@ -1919,7 +2000,7 @@ export default function Home() {
           password: authPassword,
           options: {
             captchaToken,
-            emailRedirectTo: "https://www.askmerune.com/",
+            emailRedirectTo: VERIFICATION_REDIRECT,
             data: {
               terms_version_presented: CURRENT_TERMS_VERSION,
               privacy_version_presented: CURRENT_PRIVACY_VERSION,
@@ -1929,7 +2010,10 @@ export default function Home() {
         });
       if (result.error) {
         const code = result.error.code;
-        if (authMode === "login" && (code === "invalid_credentials" || code === "user_not_found")) {
+        if (authMode === "signup" && (code === "user_already_exists" || code === "email_exists")) {
+          switchAuthMode("login");
+          setAuthNotice("An account already exists for this email. Sign in to continue.");
+        } else if (authMode === "login" && (code === "invalid_credentials" || code === "user_not_found")) {
           switchAuthMode("signup");
           setAuthNotice("Sign-in failed. New to Merune? Create a free account below. Already registered? Sign in again and check your email and password.");
         } else if (authMode === "login" && code === "email_not_confirmed") {
@@ -1945,7 +2029,10 @@ export default function Home() {
           if (acceptedTerms) await acceptCurrentLegalTerms("signup", true);
           setShowSettings(false); setShowAccountForm(false);
         }
-        else setAuthNotice("Check your email to confirm your account, then sign in to start chatting.");
+        else {
+          setResendAt(Date.now() + VERIFICATION_COOLDOWN_MS);
+          setAuthMode("verify");
+        }
       }
     } catch (error) {
       setAuthError(error instanceof GuestInitializationError ? error.message : "Could not connect. Please try again.");
@@ -1962,7 +2049,7 @@ export default function Home() {
     window.localStorage.removeItem(LEGACY_PROFILES_KEY);
     window.localStorage.removeItem(LEGACY_SETTINGS_KEY);
     setSettings(defaultSettings);
-    setSettingsRecordId("");
+    setSettingsRecord(null);
     setOwnedCosmetics([]);
     setCustomMode(null);
     setCustomLoaderUrl("");
@@ -2246,7 +2333,7 @@ export default function Home() {
               selected={settingsTab}
               onSelect={setSettingsTab}
               shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
-                onRequireAccount={() => { setShowAccountForm(true); setAuthMode("signup"); setSettingsTab(1); }}
+                onRequireAccount={() => { setShowAccountForm(true); if (authMode !== "verify") switchAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId, _balance, openSettings) => {
                   setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]);
                   if (openSettings) setSettingsTab(0);
@@ -2270,6 +2357,21 @@ export default function Home() {
                         founderAccess.status === "denied" ? "This account does not have founder access on this deployment." :
                         "Could not check dashboard access. Reopen Account to retry."}</p>
                     </details>}</>
+                  ) : showAccountForm && authMode === "verify" ? (
+                    <div className={styles.authForm}>
+                      <div ref={verificationNotice} className={styles.verificationNotice} role="status" tabIndex={-1}>
+                        <strong>Check your email to verify your account</strong>
+                        <p>We sent a verification link to <strong>{authEmail}</strong>. Open it to confirm your account.</p>
+                        <p>Check your spam folder if you can’t find it. If you already have an account, sign in below.</p>
+                      </div>
+                      <div id="account-verification" className={styles.verification} />
+                      {authError && <p className={styles.authError} role="alert">{authError}</p>}
+                      {authNotice && <p role="status">{authNotice}</p>}
+                      <ResendVerificationButton resendAt={resendAt} busy={authBusy} onResend={resendVerification} />
+                      <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={authBusy} onClick={() => switchAuthMode("login")}>Sign in after verification</button>
+                      <button type="button" className={styles.authSwitch} disabled={authBusy} onClick={() => switchAuthMode("signup")}>Change email address</button>
+                      <button type="button" className={styles.authSwitch} disabled={authBusy} onClick={() => setShowAccountForm(false)}>Continue as guest</button>
+                    </div>
                   ) : showAccountForm ? (
                     <form className={styles.authForm} onSubmit={handleAuth}>
                       <p className={styles.settingsNote}>An account is only needed for Premium or to access your chats on another device.</p>
@@ -2320,7 +2422,7 @@ export default function Home() {
                       <button type="button" className={styles.authSwitch} onClick={() => setShowAccountForm(false)}>Continue as guest</button>
                     </form>
                   ) : (
-                    <div className={styles.accountRow}><span>Browsing as a guest</span><button type="button" className={styles.profileButton} onClick={() => { setShowAccountForm(true); setAuthMode("login"); }}>Sign in</button></div>
+                    <div className={styles.accountRow}><span>Browsing as a guest</span><button type="button" className={styles.profileButton} onClick={() => { setShowAccountForm(true); switchAuthMode("login"); }}>Sign in</button></div>
                   )}
                 </section>
 
@@ -2610,7 +2712,7 @@ export default function Home() {
             <div className={styles.emptyState}>
               <h2>One question. Multiple perspectives.</h2>
               <p>Compare AI answers in one place.</p>
-              {isGuest && guestPhase === "ready" && <><p className={styles.welcomeNote}>Start free · No signup needed</p><button type="button" className={styles.authSwitch} onClick={() => { setAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
+              {isGuest && guestPhase === "ready" && <><p className={styles.welcomeNote}>Start free · No signup needed</p><button type="button" className={styles.authSwitch} onClick={() => { switchAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
             </div>
           )}
 
@@ -2652,7 +2754,7 @@ export default function Home() {
                     isGuest={isGuest}
                     customModeName={customMode?.name ?? "Custom"}
                     ownedModeItemIds={ownedCosmetics}
-                    onRequireAccount={() => { setAuthMode("signup"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}
+                    onRequireAccount={() => { if (authMode !== "verify") switchAuthMode("signup"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}
                     defaultOpen={settings.consensusDropdownDefaultOpen}
                   >
                 <button type="button" className={`${styles.folderAction} ${styles.replyAction}`} disabled={isLoading} title="Reply to this message" data-tooltip="Reply" aria-label="Reply to Merune’s message" onClick={() => {
@@ -2763,7 +2865,7 @@ export default function Home() {
           {isGuest && guestPhase !== "ready" && <div className={styles.guestInitialization} role={guestPhase === "failed" ? "alert" : "status"} aria-live="polite">
             <span>{guestPhase === "loading" ? "Preparing your free guest session…" : guestError}</span>
             {guestPhase === "failed" && <><button type="button" className={styles.profileButton} onClick={retryGuestInitialization}>Retry</button>
-              <button type="button" className={styles.authSwitch} onClick={() => { setAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
+              <button type="button" className={styles.authSwitch} onClick={() => { switchAuthMode("login"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}>Sign in</button></>}
           </div>}
           {userId && legalAcceptanceChecked && !legalAccepted && <div className={styles.legalAcceptance} role={legalAcceptanceError ? "alert" : "group"} aria-label="Legal acceptance">
             <label><input type="checkbox" checked={pendingLegalAcceptance} onChange={(event) => setPendingLegalAcceptance(event.target.checked)} />
