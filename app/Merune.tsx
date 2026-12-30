@@ -2008,12 +2008,14 @@ export default function Home() {
             },
           },
         });
-      if (result.error) {
-        const code = result.error.code;
-        if (authMode === "signup" && (code === "user_already_exists" || code === "email_exists")) {
-          switchAuthMode("login");
-          setAuthNotice("An account already exists for this email. Sign in to continue.");
-        } else if (authMode === "login" && (code === "invalid_credentials" || code === "user_not_found")) {
+      const code = result.error?.code;
+      // With email confirmation enabled, Supabase can return a masked user for a duplicate signup.
+      const maskedSignup = !result.error && !result.data.session && result.data.user?.identities?.length === 0;
+      if (authMode === "signup" && (code === "user_already_exists" || code === "email_exists" || maskedSignup)) {
+        switchAuthMode("login");
+        setAuthNotice("Sign in with your existing account to continue. If you haven’t verified your email yet, check your inbox.");
+      } else if (result.error) {
+        if (authMode === "login" && (code === "invalid_credentials" || code === "user_not_found")) {
           switchAuthMode("signup");
           setAuthNotice("Sign-in failed. New to Merune? Create a free account below. Already registered? Sign in again and check your email and password.");
         } else if (authMode === "login" && code === "email_not_confirmed") {
