@@ -23,6 +23,8 @@ import { normalizeCustomMode } from "../custom-mode";
 import { CUSTOM_MODE_ITEM_ID, SMART_ROUTING_ITEM_ID } from "../shop";
 import { classifySmartRoute, selectSmartModel, type ModelMeasurement } from "../smart-routing";
 import { hasCurrentLegalAcceptance } from "./legal-acceptance";
+import { hasFileAttachments, UPLOADS_REQUIRE_PREMIUM } from "../file-attachments";
+import { hasActivePremium } from "../workspace-limits";
 
 type ChatMessage = { role: string; content: string; images?: ImageAttachment[] };
 type ProviderChoice = { enabled?: boolean; model?: string; perspective?: ModelPerspective };
@@ -208,17 +210,21 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     const modelAllowlist = await getModelAllowlist(context, billingMode);
     const defaults = defaultModelChoices(modelAllowlist ?? {});
     const smartRouting = requestSettings.smartRouting === true;
+    const uploads = hasFileAttachments(cleaned.messages);
     const routedModels: Partial<Record<ProviderName, string>> = {};
-    if (smartRouting) {
+    if (smartRouting || uploads) {
+      if (uploads && context.user.is_anonymous) return safeErrorResponse(UPLOADS_REQUIRE_PREMIUM, 403);
       const billing = await context.adminClient.from("user_billing")
         .select("plan_id, subscription_status, subscription_period_end, current_period_end")
         .eq("user_id", context.user.id).maybeSingle();
       const premiumEnd = billing.data?.subscription_period_end ?? billing.data?.current_period_end;
-      if (billing.error) return safeErrorResponse("Smart Routing billing status is temporarily unavailable.", 503);
-      if (billing.data?.plan_id !== "premium" || !["active", "trialing"].includes(billing.data.subscription_status)
-          || !premiumEnd || new Date(premiumEnd).getTime() <= Date.now()) {
-        return safeErrorResponse("Smart Routing requires an active Premium subscription.", 403);
+      if (billing.error) return safeErrorResponse("Billing status is temporarily unavailable.", 503);
+      if (!hasActivePremium(billing.data?.plan_id, billing.data?.subscription_status)
+          || !premiumEnd || !(Date.parse(premiumEnd) > Date.now())) {
+        return safeErrorResponse(uploads ? UPLOADS_REQUIRE_PREMIUM : "Smart Routing requires an active Premium subscription.", 403);
       }
+    }
+    if (smartRouting) {
       const ownership = await context.adminClient.from("shop_purchases").select("item_id")
         .eq("user_id", context.user.id).eq("item_id", SMART_ROUTING_ITEM_ID).maybeSingle();
       if (ownership.error || !ownership.data) return safeErrorResponse("Unlock Smart Routing in Rewards before using it.", 403);
@@ -248,7 +254,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     const features = [
       ...(selectedProviders.length > 1 ? ["consensus"] : []),
       ...(selectedPerspectives.some(mode => mode !== "standard") ? ["perspective"] : []),
-      ...(cleaned.messages.some(message => message.images?.length || message.content.includes("Attached file:")) ? ["uploads"] : []),
+      ...(uploads ? ["uploads"] : []),
       ...(retryOf ? ["retry"] : []),
     ];
     if (features.some(feature => controls.disabled.includes(feature))) return safeErrorResponse(controls.message, 503);

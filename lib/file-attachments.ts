@@ -5,6 +5,12 @@ export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 export const MAX_PROMPT_CHARACTERS = MAX_MESSAGE_CHARACTERS;
 export type AttachedDocument = { name: string; text: string; pages?: PdfReference["pages"] };
 export type AttachedImage = { dataUrl: string; mimeType: string; name?: string };
+export const UPLOADS_REQUIRE_PREMIUM = "Upgrade to Premium to upload files.";
+
+export function hasFileAttachments(messages: { content: string; images?: readonly unknown[] }[]) {
+  return messages.some(message => message.images?.length ||
+    /(?:^|\n\n)(?:Attached file: |PDF reference excerpts \()/.test(message.content));
+}
 const imageTypes: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
 };

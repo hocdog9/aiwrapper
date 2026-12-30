@@ -16,6 +16,31 @@ test("workspace limits reflect plan and owned Premium upgrades", () => {
   assert.deepEqual(getWorkspaceLimits("premium", "inactive", [UNLIMITED_CHATS_ITEM_ID, UNLIMITED_PROJECTS_ITEM_ID]), { premium: false, chatLimit: 3, projectLimit: 1 });
 });
 
+test("only active Premium can add files, including through direct chat upserts", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon; create role authenticated;
+      create table user_billing(user_id int, plan_id text, subscription_status text, subscription_period_end timestamptz, current_period_end timestamptz);
+      create table chat_sessions(id int primary key, user_id int, chat jsonb);
+      create table projects(id int primary key, user_id int, files jsonb);
+      insert into user_billing values (1, 'free', 'active', null, now() + interval '1 day'),
+        (2, 'premium', 'active', null, now() + interval '1 day');`);
+    await db.exec(readFileSync(new URL("../../supabase/premium_uploads_migration.sql", import.meta.url), "utf8"));
+    await db.exec(`insert into chat_sessions values (1, 1, '[{"content":"Hello","images":[],"attachedFileNames":[]}]');
+      insert into projects values (1, 1, '[]'), (2, 2, '[{"name":"notes.txt"}]');
+      insert into chat_sessions values (2, 2, '[{"images":[{}]}]');`);
+    await assert.rejects(db.exec("update projects set files = '[{}]' where id = 1"), /PREMIUM_UPLOAD_REQUIRED/);
+    await assert.rejects(db.exec(`update chat_sessions set chat = '[{"content":"Read\\n\\nAttached file: notes.txt\\ntext"}]' where id = 1`), /PREMIUM_UPLOAD_REQUIRED/);
+    await db.exec(`update user_billing set subscription_period_end = now() - interval '1 day' where user_id = 2;
+      insert into chat_sessions values (2, 2, '[{"images":[{}]},{"content":"Follow up"}]')
+        on conflict(id) do update set chat = excluded.chat;
+      update projects set files = '[]' where id = 2;`);
+    await assert.rejects(db.exec(`update chat_sessions set chat = '[{"images":[{"name":"new.png"}]}]' where id = 2`), /PREMIUM_UPLOAD_REQUIRED/);
+  } finally {
+    await db.close();
+  }
+});
+
 test("database triggers enforce tier limits and activate owned upgrades only for Premium", async () => {
   const db = new PGlite();
   const freeUser = "00000000-0000-4000-8000-000000000001";

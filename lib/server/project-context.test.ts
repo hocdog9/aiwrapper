@@ -3,6 +3,17 @@ import assert from "node:assert/strict";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "../project-context";
 
 const files: ProjectFile[] = [{ id: "file1", name: "notes.txt", images: [], documents: [{ name: "notes.txt", text: "Project-specific reference" }] }];
+test("Free follow-ups keep text but omit saved chat and project attachments", () => {
+  const history = [
+    { role: "user", content: "Read this\n\nAttached file: old.txt\nPrivate contents" },
+    { role: "assistant", content: "Done" },
+    { role: "user", content: "Follow up" },
+  ];
+  const result = prepareProjectMessages(history, files, false);
+  assert.deepEqual(result.map(turn => turn.content), ["Read this", "Done", "Follow up"]);
+  assert.match(history[0].content, /Private contents/);
+  assert.throws(() => prepareProjectMessages(history.slice(0, 1), [], false), /Upgrade to Premium/);
+});
 test("separate chats can use the same project file without sharing messages", () => {
   const a = prepareProjectMessages([{ role: "user", content: "Private question A" }], files);
   const b = prepareProjectMessages([{ role: "user", content: "Different question B" }], JSON.parse(JSON.stringify(files)));

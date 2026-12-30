@@ -26,7 +26,7 @@ function planFeatures(interval: BillingInterval) {
       free: <>{FREE_CHAT_LIMIT} chats<br />{FREE_PROJECT_LIMIT} project</>,
       premium: <>{PREMIUM_CHAT_LIMIT} chats<br />{PREMIUM_PROJECT_LIMIT} projects</>,
     },
-    { label: "Upload files", free: true, premium: true },
+    { label: "Upload files", free: false, premium: true },
     { label: "Save custom settings", free: true, premium: true },
     { label: "Custom perspectives via Rewards", free: false, premium: true },
     { label: "Higher monthly usage", free: false, premium: true },

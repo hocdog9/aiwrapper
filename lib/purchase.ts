@@ -10,7 +10,7 @@ export function purchaseDetails(kind: Purchase) {
   const amount = oneTime ? TOPUP_AMOUNT : MONTHLY_PREMIUM.amount;
   const conditions = oneTime
     ? "One-time payment. Extra requests expire at the end of the usage month in which payment is applied. No rollover."
-    : `500 requests per usage month. Renews every ${kind} until cancelled. Cancel in Account → Manage subscription before renewal. Paid access continues through the paid period.`;
+    : "Premium includes a higher monthly usage allowance than Free. Monthly limits apply. Renews every month until cancelled. Cancel in Account → Manage subscription before renewal. Paid access continues through the paid period.";
   const wording = `I agree to the Terms of Service and Refund Policy with ${BUSINESS_DETAILS.legalOperator}. I understand that ` + (oneTime
     ? "this is a one-time purchase and is non-refundable except where required by law."
     : "my subscription automatically renews until cancelled and that purchases are non-refundable except where required by law.");

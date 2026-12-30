@@ -1,5 +1,6 @@
 import { prepareChatMessages } from "./chat-attachments";
-import { attachmentPrompt, validateAttachments, type AttachedDocument, type AttachedImage } from "./file-attachments";
+import { attachmentPrompt, hasFileAttachments, UPLOADS_REQUIRE_PREMIUM, validateAttachments, type AttachedDocument, type AttachedImage } from "./file-attachments";
+import { messageDisplay } from "./message-display";
 import type { PdfReference } from "./pdf-context";
 
 export type ProjectFile = { id: string; name: string; images: AttachedImage[]; documents: AttachedDocument[] };
@@ -12,7 +13,17 @@ export function projectForChat(projects: Project[], chat: { project_id?: string 
   return projects.find((project) => project.id === projectId);
 }
 
-export function prepareProjectMessages(messages: Turn[], files: ProjectFile[] = []) {
+export function prepareProjectMessages(messages: Turn[], files: ProjectFile[] = [], allowUploads = true) {
+  if (!allowUploads) {
+    const latest = messages.at(-1);
+    if (latest && (latest.image || latest.referenceDocuments?.length || hasFileAttachments([latest]))) {
+      throw new Error(UPLOADS_REQUIRE_PREMIUM);
+    }
+    // Preserve saved files in the chat, but send only the visible text after a downgrade.
+    return prepareChatMessages(messages.map(message => ({
+      role: message.role, content: messageDisplay(message).text,
+    })).filter(message => message.content.trim()));
+  }
   if (!files.length) return prepareChatMessages(messages);
   const latest = messages.at(-1);
   if (!latest || latest.role !== "user") throw new Error("Add a question before using project files.");

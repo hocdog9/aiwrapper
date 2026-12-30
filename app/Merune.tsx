@@ -18,7 +18,7 @@ import { normalizeCustomMode, type CustomMode } from "@/lib/custom-mode";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
-import { FILE_ACCEPT, classifyFile, attachmentPrompt, validateAttachments, type AttachedDocument } from "@/lib/file-attachments";
+import { FILE_ACCEPT, classifyFile, attachmentPrompt, UPLOADS_REQUIRE_PREMIUM, validateAttachments, type AttachedDocument } from "@/lib/file-attachments";
 import type { PdfReference } from "@/lib/pdf-context";
 import { messageDisplay } from "@/lib/message-display";
 import { comparisonStatus } from "@/lib/comparison-status";
@@ -1113,6 +1113,9 @@ export default function Home() {
   // expose shared project files to a personal chat.
   const activeProject = projectForChat(projects, activeSession);
   const workspaceLimits = getWorkspaceLimits(usageSummary?.plan, usageSummary?.subscriptionStatus, ownedCosmetics);
+  const canUpload = !isGuest && workspaceLimits.premium && !usageError &&
+    Date.parse(usageSummary?.subscriptionPeriodEnd ?? usageSummary?.periodEnd ?? "") > Date.now();
+  const uploadLabel = canUpload ? "Upload files" : UPLOADS_REQUIRE_PREMIUM;
   const chatLimitReached = sessions.length >= workspaceLimits.chatLimit;
   const projectLimitReached = projects.length >= workspaceLimits.projectLimit;
   const workspaceLimitLabel = workspaceLimits.premium ? "Premium" : "Free";
@@ -1353,6 +1356,8 @@ export default function Home() {
           if (saveError && /(?:FREE|WORKSPACE)_CHAT_LIMIT/.test(saveError.message)) {
             // Keep the chat in this browser; only cloud persistence is limited.
             setProfileSyncError(current => current.startsWith("Chat history save error:") ? "" : current);
+          } else if (saveError?.message.includes("PREMIUM_UPLOAD_REQUIRED")) {
+            setAttachmentError(UPLOADS_REQUIRE_PREMIUM);
           } else if (saveError) setProfileSyncError(`Chat history save error: ${saveError.message}`);
         });
       }
@@ -1488,7 +1493,7 @@ export default function Home() {
         signal: controller.signal,
         headers: { Accept: "application/x-ndjson" },
         method: "POST",
-        body: JSON.stringify({ messages: prepareProjectMessages(requestMessages, projectForChat(projects, sessions.find(session => session.id === sessionId))?.files ?? []), settings: requestSettings, requestId, conversationId: sessionId, retryOf }),
+        body: JSON.stringify({ messages: prepareProjectMessages(requestMessages, projectForChat(projects, sessions.find(session => session.id === sessionId))?.files, canUpload), settings: requestSettings, requestId, conversationId: sessionId, retryOf }),
       });
 
       const { payload, ok } = await readGenerationResponse<ResponsePayload & { error?: string }>(response, phase => {
@@ -1612,6 +1617,10 @@ export default function Home() {
 
   async function attachFiles(files: File[], projectId?: string) {
     if (!files.length || readingFilesRef.current) return;
+    if (!canUpload) {
+      setAttachmentError(UPLOADS_REQUIRE_PREMIUM);
+      return;
+    }
     readingFilesRef.current = true;
     setIsReadingFiles(true);
     setAttachmentError(null);
@@ -1672,7 +1681,7 @@ export default function Home() {
     if ((!trimmed && !pastedImages.length && !attachedDocuments.length) || readingFilesRef.current || !activeSession) return;
     try {
       validateAttachments(replyContent, pastedImages, attachedDocuments);
-      prepareProjectMessages([...chat, { role: "user", content: attachmentPrompt(replyContent, attachedDocuments), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) }], projectForChat(projects, activeSession)?.files ?? []);
+      prepareProjectMessages([...chat, { role: "user", content: attachmentPrompt(replyContent, attachedDocuments), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) }], activeProject?.files, canUpload);
     }
     catch (error) { setAttachmentError(error instanceof Error ? error.message : "Invalid attachments."); return; }
 
@@ -1843,6 +1852,7 @@ export default function Home() {
 
   async function saveProjectFiles(projectId: string, files: ProjectFile[]) {
     const { error } = await supabase.from("projects").update({ files, updated_at: new Date().toISOString() }).eq("id", projectId).eq("user_id", userId);
+    if (error?.message.includes("PREMIUM_UPLOAD_REQUIRED")) throw new Error(UPLOADS_REQUIRE_PREMIUM);
     if (error) throw new Error(`Project files could not be saved: ${error.message}`);
     setProjects(current => current.map(p => p.id === projectId ? { ...p, files } : p));
     setProjectError("");
@@ -2262,7 +2272,8 @@ export default function Home() {
                 {!sessions.some(session => session.project_id === project.id) && <p className={styles.settingsNote}>Start a chat here or drop an existing chat into the project.</p>}
                 {activeProject?.id === project.id && <details className={styles.folderTools}>
                   <summary>Project files</summary>
-                  <button type="button" className={`${styles.profileButton} ${styles.projectUploadButton}`} disabled={chatMutationBusy} onClick={() => projectFileInputRef.current?.click()} aria-label="Upload shared files" title="Upload shared files"><UploadIcon /></button>
+                  <button type="button" className={`${styles.profileButton} ${styles.projectUploadButton}`} disabled={chatMutationBusy || !canUpload} onClick={() => projectFileInputRef.current?.click()} aria-label={uploadLabel} title={uploadLabel}><UploadIcon /></button>
+                  {!canUpload && <p className={styles.settingsNote}>{UPLOADS_REQUIRE_PREMIUM}</p>}
                   <input hidden ref={projectFileInputRef} type="file" accept={FILE_ACCEPT} multiple onChange={event => {
                     void attachFiles(Array.from(event.target.files ?? []), project.id);
                     event.target.value = "";
@@ -2854,12 +2865,12 @@ export default function Home() {
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
             dragDepth.current += 1;
-            setIsDraggingFiles(true);
+            setIsDraggingFiles(canUpload);
           }}
           onDragOver={event => {
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
-            event.dataTransfer.dropEffect = isReadingFiles ? "none" : "copy";
+            event.dataTransfer.dropEffect = isReadingFiles || !canUpload ? "none" : "copy";
           }}
           onDragLeave={event => {
             event.preventDefault();
@@ -2950,8 +2961,8 @@ export default function Home() {
             }}
           />
           <div className={styles.composerInlineActions}>
-          <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isReadingFiles}
-            onClick={() => fileInputRef.current?.click()} aria-label="Upload files" title="Upload files">
+          <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isReadingFiles || !canUpload}
+            onClick={() => fileInputRef.current?.click()} aria-label={uploadLabel} title={uploadLabel}>
             <UploadIcon />
           </button>
           <details ref={modelPickerRef} className={styles.modelPicker} onToggle={event => { if (event.currentTarget.open) setModelRefresh(value => value + 1); }} onKeyDown={event => {

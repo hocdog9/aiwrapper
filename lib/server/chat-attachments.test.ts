@@ -1,9 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareChatMessages } from "../chat-attachments";
+import { hasFileAttachments } from "../file-attachments";
 import { cleanMessages } from "./consensus-request";
 import { requestFingerprint } from "./request-fingerprint";
 const page = { dataUrl: "data:image/jpeg;base64,YQ==", mimeType: "image/jpeg", name: "report.pdf — page 1" };
+
+test("upload checks recognize images, extracted documents and PDF follow-ups", () => {
+  for (const message of [
+    { content: "Analyze", images: [page] },
+    { content: "Attached file: report.xlsx\nRows" },
+    { content: "Question\n\nPDF reference excerpts (selected pages only)" },
+  ]) {
+    assert.equal(hasFileAttachments([message]), true);
+  }
+  assert.equal(hasFileAttachments([{ content: "Explain this", images: [] }]), false);
+});
 
 test("PDF pages survive follow-ups, saved-chat reload and the text history window", () => {
   const history = [{ role: "user", content: "Read this PDF", images: [page] },
