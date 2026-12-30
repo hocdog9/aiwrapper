@@ -2419,17 +2419,20 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopSrOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pricing { display: grid; gap: 14px; min-width: 0; }
 .pricingHeading { display: grid; gap: 4px; }
-.pricingHeading h3, .pricingHeading p, .pricingCard h4, .pricingCard p { margin: 0; }
-.pricingGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.pricingCard { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 14px; border: 1px solid #94a3b840; border-radius: 12px; }
-.currentPricingCard { border-color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 6%, transparent); }
-.pricingCardHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.pricingCardHeader h4 { font-size: .95rem; }
-.currentPlanBadge { padding: 3px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent-color) 14%, transparent); color: color-mix(in srgb, var(--accent-color) 72%, #111827); font-size: .68rem; font-weight: 600; white-space: nowrap; }
-.dark .currentPlanBadge { color: #c7d2fe; }
-.pricingPrice { font-size: 1.08rem; }
-.pricingFeatures { flex: 1; display: grid; align-content: start; gap: 7px; margin: 2px 0 4px; padding-left: 18px; font-size: .78rem; line-height: 1.35; }
-.pricingCard .profileButton { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 38px; width: 100%; min-height: 38px; max-height: 38px; margin-top: auto; padding-inline: 4px; font-size: .68rem; line-height: 1.15; white-space: nowrap; }
+.pricingHeading h3, .pricing p { margin: 0; }
+.planComparison { width: 100%; table-layout: fixed; border-spacing: 0; font-size: .78rem; line-height: 1.35; }
+.planComparison th, .planComparison td { padding: 10px 4px; text-align: center; border-bottom: 1px solid #94a3b840; }
+.planComparison th:first-child { width: 42%; text-align: left; }
+.planComparison tbody th { font-weight: 500; }
+.planComparison thead th { vertical-align: top; font-size: .9rem; }
+.planComparison thead span { display: block; margin-top: 4px; font-size: .75rem; font-weight: 500; }
+.planComparison .currentPlanColumn { color: var(--accent-color); }
+.planComparison .currentPlanBadge { display: inline-block; padding: 3px 5px; border-radius: 999px; background: color-mix(in srgb, var(--accent-color) 14%, transparent); color: inherit; font-size: .65rem; font-weight: 600; }
+.planIncluded, .planExcluded { font-size: 1.15rem; line-height: 1; font-weight: 700; }
+.planIncluded { color: #15803d; }
+.planExcluded { color: #dc2626; }
+.dark .planIncluded { color: #4ade80; }
+.dark .planExcluded { color: #f87171; }
 .accountPanel { display: grid; gap: 16px; min-width: 0; }
 .accountSection { display: grid; gap: 10px; min-width: 0; }
 .accountSection h3, .accountSection p { margin: 0; }
@@ -2450,16 +2453,12 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .dark .streakMetrics p { color: #94a3b8; }
 @media (max-width: 400px) {
   .shopGrid { grid-template-columns: minmax(0, 1fr); }
-  .pricingGrid { grid-template-columns: minmax(0, 1fr); }
   .shopEarn li { flex-wrap: wrap; gap: 4px; }
   .inviteLinkRow { grid-template-columns: minmax(0, 1fr) auto; }
   .inviteLinkRow .profileButton:last-child { grid-column: 1 / -1; }
   .accountAnalyticsHeading { align-items: flex-start; flex-direction: column; gap: 4px; }
   .streakMetrics { grid-template-columns: minmax(0, 1fr); }
   .policyLinks, .browserDataRow { grid-template-columns: minmax(0, 1fr); }
-}
-@media (min-width: 401px) and (max-width: 680px) {
-  .pricingGrid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 680px) {
   .earningsAnalytics { grid-template-columns: minmax(0, 1fr); }
@@ -2525,7 +2524,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
   .settingsTabs { padding-bottom: 2px; }
   .settingsTab { padding: 8px 12px; }
   .settingsPanel > [role="tabpanel"] { padding-right: 1px; }
-  .shopGrid, .pricingGrid { grid-template-columns: 1fr; }
+  .shopGrid { grid-template-columns: 1fr; }
   .accountRow { align-items: stretch; flex-direction: column; }
   .accountRow .profileButton { width: 100%; }
 
