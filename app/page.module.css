@@ -2426,6 +2426,7 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .planComparison tbody th { font-weight: 500; }
 .planComparison thead th { vertical-align: top; font-size: .9rem; }
 .planComparison thead span { display: block; margin-top: 4px; font-size: .75rem; font-weight: 500; }
+.planComparison thead button { display: block; width: 100%; max-width: 140px; margin: 8px auto 0; padding: 7px 3px; overflow-wrap: anywhere; }
 .planComparison .currentPlanColumn { color: var(--accent-color); }
 .planComparison .currentPlanBadge { display: inline-block; padding: 3px 5px; border-radius: 999px; background: color-mix(in srgb, var(--accent-color) 14%, transparent); color: inherit; font-size: .65rem; font-weight: 600; }
 .planIncluded, .planExcluded { font-size: 1.15rem; line-height: 1; font-weight: 700; }
