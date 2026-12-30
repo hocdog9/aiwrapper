@@ -2,6 +2,7 @@ export type AnswerSource = { provider: string; content: string };
 export type Evidence = { provider: string; quote: string };
 export type AnswerComparison = {
   issues?: string[];
+  missing?: { votes: string[]; sections: Array<"sharedReasoning" | "conflicts" | "reasoningDifferences"> };
   kind: "multiple_choice" | "open_ended" | "multi_question";
   questions?: Array<{ question: string; answer: string; summary: string; comparison: AnswerComparison }>;
   votes: Array<{ provider: string; choice: string | null; quote: string }>;
@@ -102,6 +103,7 @@ export function recoverComparison(text: string, sources: AnswerSource[], expecte
     throw new Error("Comparison validation: missing answer or comparison kind");
   }
   const issues: string[] = [];
+  const missing: NonNullable<AnswerComparison["missing"]> = { votes: [], sections: [] };
   const c: AnswerComparison = {
     kind: raw.kind, votes: raw.kind === "multiple_choice"
       ? sources.map(s => ({ provider: s.provider, choice: null, quote: "" })) : [],
@@ -117,12 +119,14 @@ export function recoverComparison(text: string, sources: AnswerSource[], expecte
         validate(candidate);
         c.votes = candidate.votes;
       } catch {
+        missing.votes.push(source.provider);
         issues.push(`${source.provider}'s answer choice could not be verified.`);
       }
     }
   }
   for (const section of ["sharedReasoning", "conflicts"] as const) {
     if (!Array.isArray(raw[section])) {
+      missing.sections.push(section);
       issues.push(`The ${section === "conflicts" ? "conflicting claims" : "shared reasoning"} section could not be verified.`);
       continue;
     }
@@ -132,6 +136,7 @@ export function recoverComparison(text: string, sources: AnswerSource[], expecte
         validate(candidate);
         Object.assign(c, { [section]: candidate[section] });
       } catch {
+        if (!missing.sections.includes(section)) missing.sections.push(section);
         issues.push(section === "conflicts"
           ? "A possible conflict could not be verified; absence of listed conflicts does not establish agreement."
           : "A shared reasoning point was omitted because its supporting excerpts could not be verified.");
@@ -140,9 +145,13 @@ export function recoverComparison(text: string, sources: AnswerSource[], expecte
   }
   if (Array.isArray(raw.reasoningDifferences) && raw.reasoningDifferences.every((d: unknown) => typeof d === "string")) {
     c.reasoningDifferences = raw.reasoningDifferences;
-  } else issues.push("Differences in explanation could not be verified.");
+  } else {
+    missing.sections.push("reasoningDifferences");
+    issues.push("Differences in explanation could not be verified.");
+  }
   const result = validate(c);
   c.issues = [...new Set(issues)];
+  if (issues.length) c.missing = missing;
   return { ...result, comparison: c, summary: c.kind === "open_ended" && issues.length && !c.conflicts.length
     ? "Comparison partially available" : result.summary };
 }

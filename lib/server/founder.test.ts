@@ -6,6 +6,7 @@ import { NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GET, POST } from "../../app/api/admin/route";
 import { POST as session } from "../../app/api/admin/session/route";
+import { ProviderResponseError } from "./providers";
 import { budgetedInput, guardedProvider, quote } from "./spending";
 import { modelPricing } from "./model-pricing";
 import { ECONOMY_MODELS } from "../model-defaults";
@@ -127,6 +128,33 @@ test("logo follow-up fits three reservations and GPT comparison under the five-c
   }
 });
 
+test("Haiku reserves at the appropriate tier and settles empty replies with reported cache tokens", async () => {
+  const model = ECONOMY_MODELS.Claude;
+  const price = modelPricing().Claude![model];
+  const request = { ...input, provider: "Claude" as const, model };
+  assert.equal(quote(request, price).pricing.inputMicrosPerMillion, 100000);
+  assert.equal(quote({ ...request, prompt: "x".repeat(100000) }, price).pricing.inputMicrosPerMillion, 500000);
+  const outcomes: Record<string, unknown>[] = [];
+  const db = {
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      if (name === "founder_finish") outcomes.push(args);
+      return { data: requestId };
+    },
+    from: () => ({ select: () => ({ single: async () => ({ data: { paused: false, disabled: [], rates: {} } }) }) }),
+  } as unknown as SupabaseClient;
+  const call = guardedProvider(db, user, requestId, new AbortController().signal, [], async () => {
+    throw new ProviderResponseError("Claude returned no text", {
+      provider: "Claude", model, text: "", latencyMs: 10, providerRequestId: null,
+      usage: { inputTokens: 4000, outputTokens: 100, cachedInputTokens: 1000, cacheCreationInputTokens: 2000 },
+    });
+  });
+  await assert.rejects(call(request, "answer"), /no text/);
+  assert.equal(outcomes[0].p_status, "failed");
+  assert.equal(outcomes[0].p_category, "empty_response");
+  assert.equal(outcomes[0].p_cache_write, 2000);
+  assert.equal(outcomes[0].p_cost, "410");
+});
+
 test("quote accounts for model-specific reasoning, image and cache bounds", () => {
   assert.throws(() => quote(input, undefined));
   assert.throws(() => quote({ ...input, provider: "Gemini" }, price));
@@ -197,7 +225,30 @@ test("atomic reservations, scoped budgets, duplicate prevention, recovery, reset
     await db.exec("update founder_calls set created_at=now()-interval '1 month'");
     const totals = await db.query<{ total: number }>("select (founder_totals(date_trunc('month',now()),now())->>'exposure')::int total");
     assert.equal(totals.rows[0].total, 0);
+    const metricsMigration = readFileSync("supabase/founder_usage_metrics_migration.sql", "utf8");
+    await db.exec(metricsMigration);
+    await db.exec(metricsMigration);
+    await db.exec("update consensus_requests set status='succeeded'; update founder_calls set provider='Claude', created_at=now()-interval '1 hour'");
+    await db.query("select founder_finish($1,'failed',100,500,0,100,null,50,'empty_response',400)", [call.id]);
+    const report = await db.query<{ metrics: Record<string, number | null> }>(
+      "select founder_usage_metrics(now()-interval '1 day',now()) metrics");
+    assert.equal(report.rows[0].metrics["Completed questions"], 1);
+    assert.equal(report.rows[0].metrics["Claude calls with unknown writes"], 1);
+    assert.equal(report.rows[0].metrics["Claude cache writes (tokens)"], null);
+    await db.exec(`insert into consensus_requests values ('00000000-0000-4000-8000-000000000003','${user}','processing')`);
+    const next = await db.query<{ id: string }>(
+      "select founder_reserve($1,$2,'Claude','fixture','answer',array['response'],1000,'{}') id",
+      ["00000000-0000-4000-8000-000000000003",user]);
+    await db.query("select founder_finish($1,'failed',100,500,0,100,null,50,'empty_response',400)", [next.rows[0].id]);
+    await db.exec("update consensus_requests set status='succeeded'");
+    const updated = await db.query<{ metrics: Record<string, number> }>(
+      "select founder_usage_metrics(now()-interval '1 day',now()) metrics");
+    assert.equal(updated.rows[0].metrics["Claude cache writes (tokens)"], 400);
+    assert.equal(updated.rows[0].metrics["Claude cache reads (tokens)"], 100);
+    assert.equal(updated.rows[0].metrics["Exposure per completed question"], 550);
+    assert.equal(updated.rows[0].metrics["Empty responses"], 1);
     await db.exec("set role authenticated");
+    await assert.rejects(db.exec("select founder_usage_metrics(now(),now())"));
     await assert.rejects(db.exec("select * from founder_calls"));
     await assert.rejects(reserve("review"));
   } finally { await db.close(); }

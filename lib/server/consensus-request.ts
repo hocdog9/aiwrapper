@@ -1,10 +1,9 @@
 import { reviewConflicts } from "./conflict-review";
 import "server-only";
-import { buildAnswerPrompt, CLAUDE_ANSWER_SYSTEM_PROMPT, conversationEvidence, currentQuestion } from "../conversation-prompt";
+import { buildAnswerPrompt, CLAUDE_ANSWER_SYSTEM_PROMPT, comparisonEvidence, currentQuestion } from "../conversation-prompt";
 import { batchOutputTokens, hasCompleteNumberedAnswers, numberedQuestionCount } from "../question-batch";
-import { defaultModelChoices } from "../model-defaults";
 
-import { readSynthesis, consolidationPrompt, finalResponseErrors } from "./synthesis";
+import { readSynthesis, consolidationPrompt, finalResponseErrors, repairComparison } from "./synthesis";
 import { requestFingerprint } from "./request-fingerprint";
 import { logProviderError, providerErrorDetails } from "./provider-diagnostics";
 
@@ -15,9 +14,9 @@ import { enforceGuestLimits } from "./guest-limits";
 import { authenticateRequest } from "./auth";
 import { getBillingMode, resolveProviderCredential, type BillingMode } from "./credentials";
 import { estimateProviderCostMicros, type ProviderName, type TokenUsage } from "./model-pricing";
-import { safeProviderError, type ImageAttachment } from "./providers";
+import { ProviderResponseError, safeProviderError, type ProviderResult, type ImageAttachment } from "./providers";
 import { guardedProvider, serviceState, SpendingError } from "./spending";
-import { getModelAllowlist } from "./model-policy";
+import { getModelOptions } from "./model-policy";
 import { applyModelPerspective, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, perspectiveItemId, type ModelPerspective } from "../model-perspective";
 import { normalizeCustomMode } from "../custom-mode";
 import { CUSTOM_MODE_ITEM_ID, SMART_ROUTING_ITEM_ID } from "../shop";
@@ -207,8 +206,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
         (context.user.is_anonymous && controls.disabled.includes("guest"))) return safeErrorResponse(controls.message, 503);
 
     const billingMode = await getBillingMode(context);
-    const modelAllowlist = await getModelAllowlist(context, billingMode);
-    const defaults = defaultModelChoices(modelAllowlist ?? {});
+    const { models: modelAllowlist, defaults } = await getModelOptions(context, billingMode);
     const smartRouting = requestSettings.smartRouting === true;
     const uploads = hasFileAttachments(cleaned.messages);
     const routedModels: Partial<Record<ProviderName, string>> = {};
@@ -303,9 +301,10 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
         : defaults[provider]);
       const perspective = normalizeModelPerspective(requestSettings[provider]?.perspective);
       const startedAt = Date.now();
+      let result: ProviderResult | undefined;
       try {
         const credential = await resolveProviderCredential(context, provider, billingMode);
-        const result = await invokeProvider({
+        result = await invokeProvider({
           provider,
           apiKey: credential.apiKey,
           model,
@@ -320,14 +319,16 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
               images: message.images,
             })),
           } : {}),
-        }, "answer");
-        if (!result.text.trim()) throw new Error("Provider returned no response text.");
-        if (expectedQuestionCount && !hasCompleteNumberedAnswers(result.text, expectedQuestionCount)) {
-          throw new Error(`Provider returned an incomplete question batch (${expectedQuestionCount} answers required).`);
-        }
+        }, "answer", answer => {
+          if (!answer.text.trim()) throw new ProviderResponseError("Provider returned no response text.", answer);
+          if (expectedQuestionCount && !hasCompleteNumberedAnswers(answer.text, expectedQuestionCount)) {
+            throw new ProviderResponseError("Provider returned an incomplete question batch.", answer);
+          }
+        });
         await recordUsage({ context, requestId, conversationId, billingMode, provider, model, callKind: "response", status: "success", usage: result.usage, latencyMs: result.latencyMs, providerRequestId: result.providerRequestId });
         return { provider, model, result };
       } catch (error) {
+        if (error instanceof ProviderResponseError) result = error.result;
         logProviderError(error, { provider, model, requestId, callKind: "response" });
         const message = error instanceof SpendingError || error instanceof Error && error.name === "CredentialResolutionError"
           ? error.message
@@ -335,7 +336,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
             ? "The provider did not answer every question in the list. No partial batch was accepted."
             : safeProviderError(error);
         errors.push({ provider, message });
-        await recordUsage({ context, requestId, conversationId, billingMode, provider, model, callKind: "response", status: "failed", latencyMs: Date.now() - startedAt });
+        await recordUsage({ context, requestId, conversationId, billingMode, provider, model, callKind: "response", status: "failed", usage: result?.usage, providerRequestId: result?.providerRequestId, latencyMs: result?.latencyMs ?? Date.now() - startedAt });
         return null;
       }
     }));
@@ -371,103 +372,97 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
       return NextResponse.json(completed);
     }
 
-    const synthesisErrors: SafeProviderError[] = [];
     let hasConsolidatedAnswer = successful.length === 1;
-    const conversation = conversationEvidence(cleaned.messages);
-    for (const candidate of successful.length > 1 ? successful : []) {
+    const { conversation, includeImages } = comparisonEvidence(cleaned.messages);
+    const images = includeImages ? latestImages : [];
+    const candidates = successful.length > 1 ? successful : [];
+
+    async function synthesize(candidate: typeof successful[number], prompt: string, attempt: string, maxOutputTokens: number) {
+      const { provider, model } = candidate;
+      const event = { context: context!, requestId, conversationId, billingMode, provider, model, callKind: "synthesis" as const };
+      const startedAt = Date.now();
+      let result: ProviderResult;
       try {
-        const synthesis = await invokeProvider({
-          provider: candidate.provider,
-          apiKey: (await resolveProviderCredential(context, candidate.provider, billingMode)).apiKey,
-          model: candidate.model,
-          prompt: comparisonPrompt(conversation, providerResponses, expectedQuestionCount ?? undefined),
-          images: latestImages,
-          maxOutputTokens: expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 4096,
-        }, "comparison");
-        const comparison = readSynthesis(synthesis.text, providerResponses, expectedQuestionCount ?? undefined);
-        if (comparison.error?.message.includes("selectively attributes")) throw comparison.error;
-        if (comparison.answer) {
-          consensus.consensus = comparison.answer;
-          hasConsolidatedAnswer = true;
+        result = await invokeProvider({
+          provider, model, prompt, maxOutputTokens,
+          apiKey: (await resolveProviderCredential(context!, provider, billingMode)).apiKey,
+          images: attempt === "comparison" || attempt === "fallback" ? images : [],
+          adaptiveTokenFloor: maxOutputTokens,
+        }, attempt, response => {
+          if (!response.text.trim()) throw new ProviderResponseError("Provider returned no response text.", response);
+          if (attempt === "fallback" && expectedQuestionCount && !hasCompleteNumberedAnswers(response.text, expectedQuestionCount)) {
+            throw new ProviderResponseError("Provider returned an incomplete question batch.", response);
+          }
+        });
+      } catch (error) {
+        const failed = error instanceof ProviderResponseError ? error.result : undefined;
+        await recordUsage({ ...event, status: "failed", usage: failed?.usage, providerRequestId: failed?.providerRequestId,
+          latencyMs: failed?.latencyMs ?? Date.now() - startedAt });
+        throw error;
+      }
+      await recordUsage({ ...event, status: "success", usage: result.usage, latencyMs: result.latencyMs, providerRequestId: result.providerRequestId });
+      return result.text;
+    }
+
+    for (const candidate of candidates) {
+      try {
+        const text = await synthesize(candidate, comparisonPrompt(conversation, providerResponses, expectedQuestionCount ?? undefined),
+          "comparison", expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 4096);
+        const comparison = readSynthesis(text, providerResponses, expectedQuestionCount ?? undefined);
+        if (!comparison.answer || comparison.error?.message.includes("selectively attributes")) {
+          throw comparison.error ?? new Error("Missing consolidated answer");
         }
-        await recordUsage({ context, requestId, conversationId, billingMode, provider: candidate.provider, model: candidate.model, callKind: "synthesis", status: "success", usage: synthesis.usage, latencyMs: synthesis.latencyMs, providerRequestId: synthesis.providerRequestId });
-        if (comparison.comparison && (!consensus.comparison ||
-            (comparison.comparison.issues?.length ?? 0) < (consensus.comparison.issues?.length ?? 0))) {
-          consensus.comparison = comparison.comparison;
-          consensus.summary = comparison.summary!;
-          consensus.confidenceNote = "AI comparison of responding models. Some details may be unavailable; agreement does not establish correctness.";
-        }
-        if (comparison.error) throw comparison.error;
-        consensus.consensus = comparison.answer!;
+        consensus.consensus = comparison.answer;
+        hasConsolidatedAnswer = true;
         consensus.comparison = comparison.comparison;
-        consensus.summary = comparison.summary!;
-        consensus.confidenceNote = "AI comparison of the responding models, supported by excerpts. Agreement does not establish correctness.";
+        if (comparison.summary) consensus.summary = comparison.summary;
+        if (comparison.error) {
+          const reviewer = candidates.find(item => item.provider !== candidate.provider) ?? candidate;
+          try {
+            const repaired = await repairComparison(comparison.answer, comparison.comparison, conversation, providerResponses,
+              prompt => synthesize(reviewer, prompt, "repair", expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 2048));
+            if (repaired) {
+              consensus.comparison = repaired.comparison;
+              consensus.summary = repaired.summary;
+            }
+          } catch (error) {
+            logProviderError(error, { provider: reviewer.provider, model: reviewer.model, requestId, callKind: "synthesis" });
+          }
+        }
+        if (consensus.comparison) {
+          consensus.confidenceNote = "AI comparison of the responding models, supported by excerpts. Agreement does not establish correctness.";
+        }
         break;
       } catch (error) {
         logProviderError(error, { provider: candidate.provider, model: candidate.model, requestId, callKind: "synthesis" });
-        const message = error instanceof Error && error.message.startsWith("Comparison validation:")
-          ? "The detailed comparison could not be verified. The consolidated answer is shown when available."
-          : safeProviderError(error);
-        synthesisErrors.push({ provider: `${candidate.provider} synthesis`, message });
-        await recordUsage({ context, requestId, conversationId, billingMode, provider: candidate.provider, model: candidate.model, callKind: "synthesis", status: "failed", latencyMs: 0 });
       }
     }
-    // Comparison formatting must not prevent a readable consolidated answer.
-    if (!hasConsolidatedAnswer && successful.length > 1) {
-      for (const candidate of successful) {
-        const startedAt = Date.now();
+    if (!hasConsolidatedAnswer) {
+      for (const candidate of candidates) {
         try {
-          const synthesis = await invokeProvider({
-            provider: candidate.provider,
-            apiKey: (await resolveProviderCredential(context, candidate.provider, billingMode)).apiKey,
-            model: candidate.model,
-            prompt: consolidationPrompt(conversation, providerResponses),
-            images: latestImages,
-            maxOutputTokens: expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 1024,
-          }, "fallback");
-          if (!synthesis.text.trim()) throw new Error("Empty consolidated answer");
-          if (expectedQuestionCount && !hasCompleteNumberedAnswers(synthesis.text, expectedQuestionCount)) {
-            throw new Error(`Consolidation returned an incomplete question batch (${expectedQuestionCount} answers required).`);
-          }
-          await recordUsage({ context, requestId, conversationId, billingMode, provider: candidate.provider, model: candidate.model, callKind: "synthesis", status: "success", usage: synthesis.usage, latencyMs: synthesis.latencyMs, providerRequestId: synthesis.providerRequestId });
-          consensus.consensus = synthesis.text.trim();
+          const text = await synthesize(candidate, consolidationPrompt(conversation, providerResponses),
+            "fallback", expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : 1024);
+          consensus.consensus = text.trim();
           hasConsolidatedAnswer = true;
           break;
         } catch (error) {
           logProviderError(error, { provider: candidate.provider, model: candidate.model, requestId, callKind: "synthesis" });
-          await recordUsage({ context, requestId, conversationId, billingMode, provider: candidate.provider, model: candidate.model, callKind: "synthesis", status: "failed", latencyMs: Date.now() - startedAt });
         }
       }
     }
     if (consensus.comparison) {
-      consensus.comparison = await reviewConflicts(consensus.comparison, conversation, providerResponses, async (prompt) => {
-        const reviewer = successful[1] ?? successful[0];
-        const startedAt = Date.now();
-        try {
-          const review = await invokeProvider({ provider: reviewer.provider, model: reviewer.model,
-            apiKey: (await resolveProviderCredential(context, reviewer.provider, billingMode)).apiKey,
-            prompt, maxOutputTokens: 4096 }, "review");
-          await recordUsage({ context, requestId, conversationId, billingMode, provider: reviewer.provider,
-            model: reviewer.model, callKind: "synthesis", status: "success", usage: review.usage,
-            latencyMs: review.latencyMs, providerRequestId: review.providerRequestId });
-          return review.text;
-        } catch (error) {
-          logProviderError(error, { provider: reviewer.provider, model: reviewer.model, requestId, callKind: "synthesis" });
-          await recordUsage({ context, requestId, conversationId, billingMode, provider: reviewer.provider,
-            model: reviewer.model, callKind: "synthesis", status: "failed", latencyMs: Date.now() - startedAt });
-          throw error;
-        }
-      });
+      const reviewer = successful[1] ?? successful[0];
+      consensus.comparison = await reviewConflicts(consensus.comparison, conversation, providerResponses,
+        prompt => synthesize(reviewer, prompt, "review", 4096));
       if (consensus.comparison.kind === "open_ended") consensus.summary = consensus.comparison.issues?.length
         ? "Comparison partially available" : consensus.comparison.conflicts.length ? "Models disagree on specific points" : "No explicit conflicts found";
       if (consensus.comparison.kind === "multi_question") {
         consensus.consensus = (consensus.comparison.questions ?? []).map((q, index) =>
           `${index + 1}. ${q.answer.replace(/\n/g, "\n   ")}\n\n   *${q.summary}*`).join("\n\n");
       }
-      if (consensus.comparison.issues?.length && !synthesisErrors.length) synthesisErrors.push({ provider: "Comparison", message: "Conflict check incomplete." });
     }
     const comparisonComplete = Boolean(consensus.comparison) && !consensus.comparison?.issues?.length;
-    const unresolvedComparison = synthesisErrors.length ? [{
+    const unresolvedComparison = successful.length > 1 && !comparisonComplete ? [{
       provider: "Comparison",
       message: hasConsolidatedAnswer
         ? "The consolidated answer is ready, but some comparison details could not be verified. No request was charged."

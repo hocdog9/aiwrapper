@@ -17,6 +17,12 @@ export type ProviderResult = {
   providerRequestId: string | null;
 };
 
+export class ProviderResponseError extends Error {
+  constructor(message: string, readonly result: ProviderResult) {
+    super(message);
+  }
+}
+
 const TIMEOUT_MS = 45_000;
 const NON_TEXT_MODEL_TERMS = ["embedding", "moderation", "whisper", "tts", "transcribe", "realtime", "image", "audio", "live", "robotics", "computer-use", "deep-research", "codex", "search", "instruct", "customtools"];
 const MODEL_MENU_LIMIT = 3;
@@ -110,6 +116,9 @@ export function selectRecentModels(entries: ListedModel[], limit = MODEL_MENU_LI
 export function safeProviderError(error: unknown): string {
   const candidate = error as { status?: number; statusCode?: number; name?: string; message?: string } | null;
   const status = candidate?.status ?? candidate?.statusCode;
+  if (candidate?.message?.startsWith("Claude returned no text")) {
+    return "Claude returned an empty response. Try again or choose another model.";
+  }
   if (candidate?.message?.startsWith("Gemini returned no text")) {
     if (candidate.message.includes("finish_reason=MAX_TOKENS")) return "Gemini used its output allowance before producing an answer. Try again with a lower-thinking model.";
     if (candidate.message.includes("finish_reason=SAFETY") || !candidate.message.includes("block_reason=none")) return "Gemini did not return an answer because its safety filter stopped the response.";
@@ -208,8 +217,7 @@ export async function invokeProvider(input: ProviderInvocation): Promise<Provide
   const cacheReadTokens = response.usage.cache_read_input_tokens ?? 0;
   const cacheCreationTokens = response.usage.cache_creation_input_tokens ?? 0;
   const text = extractClaudeText(response.content);
-  if (!text) throw describeClaudeEmptyResponse(response.content, response.stop_reason);
-  return {
+  const result: ProviderResult = {
     provider: input.provider,
     model: input.model,
     text,
@@ -221,6 +229,10 @@ export async function invokeProvider(input: ProviderInvocation): Promise<Provide
     },
     latencyMs: Date.now() - start, providerRequestId: response.id ?? null,
   };
+  if (!text) {
+    throw new ProviderResponseError(describeClaudeEmptyResponse(response.content, response.stop_reason).message, result);
+  }
+  return result;
 }
 
 export async function listTextModels(provider: ProviderName, apiKey: string): Promise<string[]> {

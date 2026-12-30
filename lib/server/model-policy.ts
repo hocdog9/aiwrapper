@@ -2,7 +2,7 @@ import "server-only";
 import { discoverModels } from "./model-discovery";
 import { selectRecentModels } from "./providers";
 import { resolveProviderCredential } from "./credentials";
-import { ECONOMY_MODELS } from "../model-defaults";
+import { ECONOMY_MODELS, defaultModelChoices } from "../model-defaults";
 import { modelPricing } from "./model-pricing";
 import { quote, serviceState } from "./spending";
 
@@ -21,7 +21,7 @@ export const DEFAULT_MODELS: Record<ProviderName, string> = {
 const ALTERNATIVES: Record<ProviderName, string[]> = {
   GPT: ["gpt-4.1-mini"],
   Gemini: ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite"],
-  Claude: ["claude-haiku-4-5", "claude-3-5-sonnet-20241022"],
+  Claude: ["claude-haiku-4-5", "claude-sonnet-5-5"],
 };
 const MODEL_LIST_ENV: Record<ProviderName, string> = {
   GPT: "OPENAI_ALLOWED_MODELS", Gemini: "GEMINI_ALLOWED_MODELS", Claude: "ANTHROPIC_ALLOWED_MODELS",
@@ -43,11 +43,11 @@ export function resolveModelChoices(configured: unknown): Record<ProviderName, s
   })) as Record<ProviderName, string[]>;
 }
 
-export async function getModelAllowlist(
+export async function getModelOptions(
   context: AuthenticatedContext,
   billingMode: BillingMode,
   forceRefresh = false,
-): Promise<ProviderModelAllowlist | null> {
+) {
   void billingMode;
   const { data: billing, error: billingError } = await context.userClient
     .from("user_billing").select("plan_id").eq("user_id", context.user.id).maybeSingle();
@@ -61,13 +61,15 @@ export async function getModelAllowlist(
   if (!context.adminClient) throw new Error("Model controls unavailable.");
   const controls = await serviceState(context.adminClient);
   const pricing = modelPricing();
+  const costs: Record<string, number> = {};
   const entries = await Promise.all((["GPT", "Gemini", "Claude"] as ProviderName[]).map(async provider => {
     const eligible = (models: string[]) => models.filter(model => {
       const price = controls.rates[provider + ":" + model] ?? pricing[provider]?.[model];
       if (controls.disabled.includes(provider) || controls.disabled.includes("model:" + model) ||
           (controls.low_cost && !price?.economy)) return false;
       try {
-        quote({ provider, model, prompt: "", apiKey: "" }, price);
+        const { pricing: rate } = quote({ provider, model, prompt: "", apiKey: "" }, price);
+        costs[provider + ":" + model] = rate.inputMicrosPerMillion + rate.outputMicrosPerMillion;
         return true;
       } catch { return false; }
     }).slice(0, 3);
@@ -78,5 +80,6 @@ export async function getModelAllowlist(
       return [provider, eligible(await discoverModels(provider, apiKey, forceRefresh))];
     } catch { return [provider, eligible([ECONOMY_MODELS[provider], ...fallback[provider]])]; }
   }));
-  return Object.fromEntries(entries);
+  const models: ProviderModelAllowlist = Object.fromEntries(entries);
+  return { models, defaults: defaultModelChoices(models, costs) };
 }

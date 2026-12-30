@@ -14,6 +14,7 @@ type Data = {
   settings: { revision: number; paused: boolean; message: string; buffer_pct: number; daily_quota: number;
     budgets: Record<string, number[]>; disabled: string[]; low_cost: boolean; rates: Record<string, Row> };
   series: { bucket: string; spend: number; calls: number; users: number }[];
+  metrics: Totals | null; previousMetrics: Totals | null;
   hour: Totals; daily: Totals; monthly: Totals; period: Totals; previous: Totals;
   rows: Row[]; audit: Row[]; pricing: Record<string, Record<string, Row>>;
   rates: { rate: number; date: string; fallback: boolean }; time: string;
@@ -22,7 +23,7 @@ const sections = ["Overview", "Live Activity", "API Usage & Costs", "Financials"
   "Subscriptions & Payments", "Credit Economy", "Feedback", "Alerts", "Settings", "Audit Log"];
 const day = 86400000;
 const windows = ["Hourly", "Daily", "Monthly", "Per comparison"];
-const moneyFields = ["estimated", "reserved", "actual", "exposure"];
+const moneyFields = ["estimated", "reserved", "actual", "exposure", "Exposure per completed question"];
 const rateFields = ["inputMicrosPerMillion", "outputMicrosPerMillion", "cachedInputMicrosPerMillion",
   "cacheWriteInputMicrosPerMillion", "maxImageTokens", "maxReasoningTokens", "maxExtraMicros"];
 const columns = ["created_at", "request_id", "tier", "provider", "model", "attempt", "status", "category",
@@ -182,10 +183,15 @@ export default function Dashboard() {
         <p>{monthly.uncertain} unresolved calls this month · {monthly.overruns} above reservation</p>
         {!alerts.length && !monthly.uncertain && !monthly.overruns && <p>No current budget alerts.</p>}
       </article>}
+      {section === "API Usage & Costs" && <article>
+        <h2>Question and provider usage</h2>
+        <p>Each completed submission counts once, including a list of questions. Exposure includes unresolved reservations. Cache totals include only reported tokens.</p>
+        {!data.metrics && <p>Apply the founder usage metrics migration to enable this report.</p>}
+      </article>}
       {(section === "Overview" || section === "API Usage & Costs") && <div className={styles.grid}>
-        {Object.entries(period).map(([key, value]) => <article key={key}>
+        {Object.entries(section === "API Usage & Costs" ? { ...data.metrics, ...period } : period).map(([key, value]) => <article key={key}>
           <h3>{key}</h3><strong>{moneyFields.includes(key) ? money(value) : value ?? "N/A"}</strong>
-          <p>{previous[key] && value !== null && range !== "All Time" ? ((value / previous[key]! - 1) * 100).toFixed(1) + "% vs prior period" : "N/A"}</p>
+          <p>{(previous[key] ?? data.previousMetrics?.[key]) && value !== null && range !== "All Time" ? ((value / (previous[key] ?? data.previousMetrics?.[key])! - 1) * 100).toFixed(1) + "% vs prior period" : "N/A"}</p>
         </article>)}
       </div>}
       {["Overview", "Live Activity", "API Usage & Costs"].includes(section) && <article>

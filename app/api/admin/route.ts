@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   if (search) ledger = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(search)
     ? ledger.eq("request_id", search) : ledger.ilike("model", "%" + search + "%");
   const live = /^(sk|rk)_live_/.test(process.env.BILLING_SECRET_KEY ?? "");
-  const [settings, hour, daily, monthly, period, previous, rows, audit, rates, series, business, details] = await Promise.all([
+  const [settings, hour, daily, monthly, period, previous, rows, audit, rates, series, business, details, metrics, previousMetrics] = await Promise.all([
     db.from("founder_settings").select("*").single(),
     totals(Math.floor(now.getTime() / 3600000) * 3600000), totals(today), totals(month),
     totals(from, to), totals(from - (to - from), from),
@@ -51,11 +51,17 @@ export async function GET(request: NextRequest) {
       params.get("view") === "Subscriptions & Payments" ? db.from("founder_payments").select("created_at,kind,amount,currency,tax,discount,customer,reference")
         .eq("live", live).gte("created_at",iso(from)).lt("created_at",iso(to)).order("created_at", { ascending: false }).range(page * 50,page * 50 + 49) :
       Promise.resolve({ data: [], error: null }),
+    db.rpc("founder_usage_metrics", { p_start: iso(from), p_end: iso(to) }),
+    db.rpc("founder_usage_metrics", { p_start: iso(from - (to - from)), p_end: iso(from) }),
   ]);
   if ([settings, hour, daily, monthly, period, previous, rows, audit, series, business, details].some(item => item.error)) {
     return new Response(null, { status: 503 });
   }
+  if ([metrics, previousMetrics].some(item => item.error && item.error.code !== "PGRST202")) {
+    return new Response(null, { status: 503 });
+  }
   return NextResponse.json({
+    metrics: metrics.data, previousMetrics: previousMetrics.data,
     business: business.data, details: details.data, live,
     settings: settings.data, hour: hour.data, daily: daily.data, monthly: monthly.data, period: period.data,
     previous: previous.data, rows: rows.data, audit: audit.data, rates, pricing: modelPricing(), series: series.data, time: now.toISOString(),

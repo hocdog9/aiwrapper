@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { modelPricing, type ProviderPrice, type TokenUsage } from "./model-pricing";
-import { buildClaudeRequest, geminiOutputLimit, geminiThinkingConfig, invokeProvider, type ProviderInvocation } from "./providers";
+import { ratesForInput, modelPricing, type ProviderPrice, type TokenUsage } from "./model-pricing";
+import { ProviderResponseError, buildClaudeRequest, geminiOutputLimit, geminiThinkingConfig, invokeProvider, type ProviderInvocation, type ProviderResult } from "./providers";
 
 export const unavailable = "Merune cannot verify the cost of this model right now. Please choose another model.";
 export class SpendingError extends Error {}
@@ -41,10 +41,11 @@ export function quote(input: ProviderInvocation, price: ProviderPrice | undefine
     thinking && "thinkingBudget" in thinking ? thinking.thinkingBudget : 0);
   const outputBound = claude?.max_tokens ?? (input.provider === "Gemini"
     ? geminiOutputLimit(input) + extraThinking : input.maxOutputTokens ?? 1024);
-  const inputRate = Math.max(price.inputMicrosPerMillion, price.cachedInputMicrosPerMillion, price.cacheWriteInputMicrosPerMillion ?? 0);
-  const max = ceilMicros(BigInt(inputBound) * BigInt(inputRate) + BigInt(outputBound) * BigInt(price.outputMicrosPerMillion))
+  const rate = ratesForInput(input.model, price, inputBound);
+  const inputRate = Math.max(rate.inputMicrosPerMillion, rate.cachedInputMicrosPerMillion!, rate.cacheWriteInputMicrosPerMillion ?? 0);
+  const max = ceilMicros(BigInt(inputBound) * BigInt(inputRate) + BigInt(outputBound) * BigInt(rate.outputMicrosPerMillion))
     + BigInt(price.maxExtraMicros);
-  return { max: max.toString(), pricing: { ...price, inputBound, outputBound } };
+  return { max: max.toString(), pricing: { ...rate, inputBound, outputBound } };
 }
 
 export function usageCost(price: ProviderPrice, usage: TokenUsage) {
@@ -66,7 +67,7 @@ export async function serviceState(db: SupabaseClient) {
 
 export function guardedProvider(db: SupabaseClient, user: string, request: string, signal: AbortSignal,
   features: string[], run = invokeProvider) {
-  return async (input: ProviderInvocation, attempt: string) => {
+  return async (input: ProviderInvocation, attempt: string, validate?: (result: ProviderResult) => void) => {
     signal.throwIfAborted();
     const { provider, model } = input;
     const state = await serviceState(db);
@@ -109,21 +110,33 @@ export function guardedProvider(db: SupabaseClient, user: string, request: strin
       dispatched = true;
       const result = await run({ ...invocation, signal: combined });
       usage = result.usage;
+      validate?.(result);
       combined.throwIfAborted();
       return result;
     } catch (error) {
+      if (error instanceof ProviderResponseError) usage = error.result.usage;
       category = combined.aborted ? "cancelled" : error instanceof Error && /timeout|timed out/i.test(error.message)
-        ? "timeout" : error instanceof Error && "status" in error && error.status === 429 ? "rate_limit" : "provider";
+        ? "timeout" : error instanceof ProviderResponseError && error.message.includes("incomplete question batch") ? "incomplete_batch"
+        : error instanceof ProviderResponseError ? "empty_response" : error instanceof Error && "status" in error && error.status === 429 ? "rate_limit" : "provider";
       throw error;
     } finally {
       clearInterval(timer);
-      const { error: failed } = await db.rpc("founder_finish", {
+      const actualRate = usage?.inputTokens != null ? ratesForInput(model, price!, usage.inputTokens) : pricing;
+      const outcome = {
         p_id: id, p_status: category === "cancelled" ? "cancelled" : category ? "failed" : "success",
-        p_cost: usage ? usageCost(pricing, usage) : dispatched ? null : 0,
+        p_cost: usage ? usageCost(actualRate, usage) : dispatched ? null : 0,
         p_input: usage?.inputTokens ?? null, p_output: usage?.outputTokens ?? null,
         p_cached: usage?.cachedInputTokens ?? null, p_reasoning: usage?.reasoningTokens ?? null,
         p_latency: Date.now() - started, p_category: category,
+      };
+      let { error: failed } = await db.rpc("founder_finish", {
+        ...outcome, p_cache_write: usage?.cacheCreationInputTokens ?? null,
       });
+      // Older deployments expose only the original signature.
+      if (failed?.code === "PGRST202") {
+        const legacy = await db.rpc("founder_finish", outcome);
+        failed = legacy.error;
+      }
       if (failed) throw new Error("Cost reconciliation pending.");
     }
   };

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readSynthesis, consolidationPrompt, finalResponseErrors } from "./synthesis";
+import { comparisonEvidence } from "../conversation-prompt";
+import { readSynthesis, repairComparison, consolidationPrompt, finalResponseErrors } from "./synthesis";
 import { makeResponse } from "./consensus-request";
 
 const sources = [
@@ -107,4 +108,33 @@ test("batch recovery preserves other questions when one supporting quote fails",
   assert.match(result.answer!, /1\. First answer/);
   assert.match(result.answer!, /2\. Second answer/);
   assert.ok(result.error);
+});
+
+test("comparison omits unrelated history and file excerpts, retaining direct source requests", () => {
+  const history = [{ role: "user", content: "Earlier unrelated question" }];
+  const latest = { role: "user", content: "What is the answer?\n\nAttached file: book.pdf\nPrivate text" };
+  const compact = comparisonEvidence([...history, latest]);
+  assert.deepEqual(JSON.parse(compact.conversation), { currentQuestion: "What is the answer?" });
+  assert.equal(compact.includeImages, false);
+  const reference = comparisonEvidence([{ ...latest, content: latest.content.replace("What is the answer?", "Quote the PDF") }]);
+  assert.match(reference.conversation, /Private text/);
+});
+
+test("a single missing vote in a 25-question batch is repaired without rewriting any answers", async () => {
+  const questions = Array.from({ length: 25 }, (_, index) => ({
+    question: "Question " + (index + 1), answer: "Answer " + (index + 1),
+    comparison: { kind: "multiple_choice", votes: sources.map(s => ({ provider: s.provider, choice: "A", quote: s.content })),
+      sharedReasoning: [], conflicts: [], reasoningDifferences: [] },
+  }));
+  questions[13].comparison.votes[0].quote = "fabricated";
+  const result = readSynthesis(JSON.stringify({ answer: "Fallback", comparison: { kind: "multi_question", questions } }), sources, 25);
+  const repaired = await repairComparison(result.answer!, result.comparison, "Question list", sources, async prompt => {
+    assert.match(prompt, /"index":13/);
+    assert.doesNotMatch(prompt, /"index":12|Answer 14/);
+    return JSON.stringify({ repairs: [{ index: 13, comparison: { votes: [{ provider: "GPT", choice: "A", quote: sources[0].content }] } }] });
+  });
+  assert.equal(repaired?.comparison.questions?.length, 25);
+  assert.deepEqual(repaired?.comparison.questions?.map(q => q.answer), questions.map(q => q.answer));
+  assert.equal(repaired?.comparison.questions?.[13].summary, "2 of 2 models chose A");
+  assert.deepEqual(repaired?.comparison.issues, []);
 });
