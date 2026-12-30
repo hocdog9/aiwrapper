@@ -1,5 +1,7 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 export type GuestInitializationPhase = "loading" | "ready" | "failed";
-export type GuestFailureCode = "anonymous_disabled" | "rate_limited" | "backend_unavailable" | "network" | "verification_failed";
+export type GuestFailureCode = "anonymous_disabled" | "rate_limited" | "backend_unavailable" | "network" | "verification_failed" | "signup_link";
 
 export class GuestInitializationError extends Error {
   constructor(public readonly code: GuestFailureCode) {
@@ -20,6 +22,7 @@ export function guestFailureCode(error: unknown): GuestFailureCode {
 }
 
 export function guestFailureMessage(code: GuestFailureCode): string {
+  if (code === "signup_link") return "We couldn’t sign you in with this link. Try signing in or request a new verification email.";
   if (code === "verification_failed") return "Verification failed. Allow Cloudflare Turnstile in your browser and try again.";
   if (code === "anonymous_disabled") return "Guest access is not enabled. Sign in to use the Free plan.";
   if (code === "rate_limited") return "Guest access is temporarily busy. Please wait a moment and retry, or sign in.";
@@ -27,3 +30,14 @@ export function guestFailureMessage(code: GuestFailureCode): string {
   return "Guest access is unavailable right now. Retry or sign in.";
 }
 
+export async function restoreBrowserSession(auth: Pick<SupabaseClient["auth"], "initialize" | "getSession">, fromSignup: boolean) {
+  // getSession waits for initialization but does not report errors from the email callback.
+  const { error: callbackError } = await auth.initialize();
+  if (fromSignup && callbackError) throw new GuestInitializationError("signup_link");
+  const { data, error } = await auth.getSession();
+  if (fromSignup && (error || !data.session || data.session.user.is_anonymous)) {
+    throw new GuestInitializationError("signup_link");
+  }
+  if (error) throw new GuestInitializationError(guestFailureCode(error));
+  return data.session;
+}

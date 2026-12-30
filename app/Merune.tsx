@@ -27,7 +27,7 @@ import type { AnswerComparison } from "@/lib/answer-comparison";
 import { prepareProjectMessages, projectForChat, type Project, type ProjectFile } from "@/lib/project-context";
 import { sortChatsByPinAndActivity } from "@/lib/chat-order";
 import { CUSTOM_LOADER_ITEM_ID, CUSTOM_MODE_ITEM_ID, SHOP_ITEMS, SMART_ROUTING_ITEM_ID } from "@/lib/shop";
-import { supabase } from "@/lib/supabase";
+import { signupCallback, supabase } from "@/lib/supabase";
 import { inspectBackground, inspectLoaderPng } from "@/lib/appearance-images";
 import { requestCaptchaToken } from "@/lib/turnstile";
 import styles from "./page.module.css";
@@ -37,7 +37,7 @@ import Pricing from "./components/Pricing";
 import AccountUsage from "./components/AccountUsage";
 import { getWorkspaceLimits } from "@/lib/workspace-limits";
 import { answerVotes } from "@/lib/share-card";
-import { GuestInitializationError, guestFailureCode, guestFailureMessage, type GuestInitializationPhase } from "@/lib/guest-session";
+import { GuestInitializationError, guestFailureCode, guestFailureMessage, restoreBrowserSession, type GuestInitializationPhase } from "@/lib/guest-session";
 import { COMPOSER_EXAMPLE_PROMPTS, nextComposerPromptIndex } from "@/lib/composer-prompts";
 import { BUSINESS_DETAILS, CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from "@/lib/legal";
 import { OperatorFooter } from "./components/OperatorFooter";
@@ -166,23 +166,26 @@ function initialReferralCode() {
   return /^[A-Za-z0-9_-]{12,32}$/.test(incoming) ? incoming : window.localStorage.getItem(REFERRAL_CODE_KEY) || "";
 }
 
-let guestSessionPromise: Promise<void> | null = null;
+let pendingSignupCallback = signupCallback;
+let browserSessionPromise: Promise<string | null> | null = null;
 
 async function ensureBrowserSession() {
-  if (guestSessionPromise) return guestSessionPromise;
-  guestSessionPromise = (async () => {
-    const { data, error } = await supabase.auth.getSession();
-    if (error) throw new GuestInitializationError(guestFailureCode(error));
-    if (data.session) return;
+  if (browserSessionPromise) return browserSessionPromise;
+  browserSessionPromise = (async () => {
+    const fromSignup = pendingSignupCallback;
+    pendingSignupCallback = false;
+    const session = await restoreBrowserSession(supabase.auth, fromSignup);
+    if (session) return fromSignup ? session.user.id : null;
     const captchaToken = await requestCaptchaToken("guest-verification");
     // A visitor may have signed in while the challenge was running.
-    if (captchaToken && (await supabase.auth.getSession()).data.session) return;
+    if ((await supabase.auth.getSession()).data.session) return null;
     const result = await supabase.auth.signInAnonymously({ options: { captchaToken } });
     if (result.error || !result.data.session) throw new GuestInitializationError(guestFailureCode(result.error));
+    return null;
   })();
   try {
-    await guestSessionPromise;
-  } finally { guestSessionPromise = null; }
+    return await browserSessionPromise;
+  } finally { browserSessionPromise = null; }
 }
 
 async function authenticatedFetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -671,6 +674,7 @@ export default function Home() {
   const [isGuest, setIsGuest] = useState(true);
   const [showAccountForm, setShowAccountForm] = useState(false);
   const [guestError, setGuestError] = useState("");
+  const [verifiedUserId, setVerifiedUserId] = useState("");
   const [guestPhase, setGuestPhase] = useState<GuestInitializationPhase>("loading");
   const [guestRetryNonce, setGuestRetryNonce] = useState(0);
   const [userEmail, setUserEmail] = useState("");
@@ -1129,10 +1133,14 @@ export default function Home() {
       setGuestError("");
       setProjectReady(false);
       setProjects([]);
-      try { await ensureBrowserSession(); }
+      let confirmedId: string | null;
+      try { confirmedId = await ensureBrowserSession(); }
       catch (guestFailure) {
         if (isCurrent()) {
           const code = guestFailure instanceof GuestInitializationError ? guestFailure.code : guestFailureCode(guestFailure);
+          if (code === "signup_link") {
+            window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+          }
           setGuestError(guestFailureMessage(code));
           setGuestPhase("failed");
           setUserId("");
@@ -1172,6 +1180,7 @@ export default function Home() {
       setIsGuest(data.user.is_anonymous === true);
       setUserEmail(data.user.is_anonymous ? "" : data.user.email ?? "");
       setUserId(data.user.id);
+      if (confirmedId === data.user.id && !data.user.is_anonymous) setVerifiedUserId(confirmedId);
       setLegalAcceptanceChecked(false);
       setLegalAcceptanceError("");
       try {
@@ -1239,16 +1248,16 @@ export default function Home() {
       // The initial load already handles an empty session by starting guest sign-in.
       if (event === "INITIAL_SESSION" && !session) return;
       if (session?.user) {
+        if (browserSessionPromise) return;
         setAuthChecked(false);
         setIsGuest(session.user.is_anonymous === true);
         setUserEmail(session.user.is_anonymous ? "" : session.user.email ?? "");
         setUserId(session.user.id);
-        if (!session.user.is_anonymous || !guestSessionPromise) {
-          loadVersion++;
-          window.setTimeout(() => { if (active) void loadAccount(); }, 0);
-        }
+        loadVersion++;
+        window.setTimeout(() => { if (active) void loadAccount(); }, 0);
       } else {
         loadVersion++;
+        setVerifiedUserId("");
         setUserEmail("");
         setUserId("");
         setIsGuest(true);
@@ -2864,6 +2873,10 @@ export default function Home() {
             void attachFiles(Array.from(event.dataTransfer.files));
           }}>
           <div id="guest-verification" className={styles.verification} />
+          {verifiedUserId && verifiedUserId === userId && !isGuest && <div className={styles.guestInitialization} role="status">
+            <span>Email verified. You’re signed in as {userEmail}.</span>
+            <button type="button" className={styles.settingsCloseButton} aria-label="Dismiss verification notice" onClick={() => setVerifiedUserId("")}>×</button>
+          </div>}
           {isGuest && guestPhase !== "ready" && <div className={styles.guestInitialization} role={guestPhase === "failed" ? "alert" : "status"} aria-live="polite">
             <span>{guestPhase === "loading" ? "Preparing your free guest session…" : guestError}</span>
             {guestPhase === "failed" && <><button type="button" className={styles.profileButton} onClick={retryGuestInitialization}>Retry</button>

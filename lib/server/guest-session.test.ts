@@ -1,7 +1,44 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GuestInitializationError, guestFailureCode, guestFailureMessage } from "../guest-session";
+import { AuthClient } from "@supabase/supabase-js";
+import { GuestInitializationError, guestFailureCode, guestFailureMessage, restoreBrowserSession } from "../guest-session";
 import { requestCaptchaToken } from "../turnstile";
+
+test("signup confirmation restores the verified session before guest initialization", async t => {
+  const location = {
+    href: "https://www.askmerune.com/#type=signup&access_token=mock&refresh_token=mock&token_type=bearer&expires_in=3600",
+    hash: "#type=signup",
+  };
+  Object.assign(globalThis, { window: { location }, document: {} });
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "window");
+    Reflect.deleteProperty(globalThis, "document");
+  });
+  const client = new AuthClient({
+    url: "https://test.supabase.co/auth/v1", storageKey: "signup-link-test",
+    autoRefreshToken: false, persistSession: false,
+    fetch: async () => Response.json({ id: "verified-user", is_anonymous: false }),
+  });
+  const session = await restoreBrowserSession(client, true);
+  assert.equal(session?.user.id, "verified-user");
+  assert.equal(location.hash, "");
+  assert.equal((await restoreBrowserSession(client, false))?.user.id, "verified-user");
+});
+
+test("an expired verification link cannot silently fall through to guest sign-in", async t => {
+  const location = { href: "https://www.askmerune.com/#error_code=otp_expired" };
+  Object.assign(globalThis, { window: { location }, document: {} });
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "window");
+    Reflect.deleteProperty(globalThis, "document");
+  });
+  const client = new AuthClient({
+    url: "https://test.supabase.co/auth/v1", storageKey: "expired-link-test",
+    autoRefreshToken: false, persistSession: false,
+  });
+  await assert.rejects(restoreBrowserSession(client, true), { code: "signup_link" });
+  assert.equal(await restoreBrowserSession(client, false), null);
+});
 
 test("guest initialization exposes actionable, deployment-safe failures", () => {
   assert.equal(guestFailureCode({ code: "anonymous_provider_disabled" }), "anonymous_disabled");
