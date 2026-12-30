@@ -1931,9 +1931,17 @@ select.settingsInput {
   margin-top: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   justify-content: flex-start;
   flex-shrink: 0;
+}
+.sidebarFooter .operatorFooter {
+  --footer-separator-gap: .24em;
+  font-size: .7rem;
+}
+.sidebarFooter .operatorFooter nav {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .operatorFooter, .accountContacts { color: #475569; }
 .dark .operatorFooter, .dark .accountContacts { color: #cbd5e1; }

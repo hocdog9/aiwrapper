@@ -12,7 +12,7 @@
 
 .footer a + a::before {
   content: "·";
-  margin-inline: .35em;
+  margin-inline: var(--footer-separator-gap, .35em);
 }
 
 .footer a:hover {
