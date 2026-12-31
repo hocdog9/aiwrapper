@@ -47,7 +47,8 @@ export async function GET(request: NextRequest) {
     plan: data.plan_id,
     workspace,
     billingInterval: data.billing_interval,
-    subscriptionPeriodEnd: data.subscription_period_end,
+    founderPremium: workspace.premium && data.subscription_period_end === "infinity" && !data.stripe_subscription_id,
+    subscriptionPeriodEnd: data.subscription_period_end === "infinity" ? null : data.subscription_period_end,
     topupAvailable: !topupError && included <= data.credits_used && new Date(data.current_period_end).getTime() > Date.now() &&
       (data.plan_id === "free" || ["active", "trialing"].includes(data.subscription_status)),
     hasBillingAccount: Boolean(data.stripe_customer_id),

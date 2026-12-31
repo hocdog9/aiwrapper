@@ -21,12 +21,9 @@ export async function POST(request: NextRequest) {
   const price = PRICES[itemId];
   if (!price) return NextResponse.json({ error: "This shop item is unavailable." }, { status: 400 });
 
-  const billing = await context.adminClient.from("user_billing").select("plan_id, subscription_status, subscription_period_end, current_period_end")
-    .eq("user_id", context.user.id).maybeSingle();
-  if (billing.error) return NextResponse.json({ error: "Billing status is unavailable." }, { status: 503 });
-  const premiumEnd = billing.data?.subscription_period_end ?? billing.data?.current_period_end;
-  if (billing.data?.plan_id !== "premium" || !["active", "trialing"].includes(billing.data.subscription_status)
-      || !premiumEnd || new Date(premiumEnd).getTime() <= Date.now()) {
+  const { data: workspace, error } = await context.userClient.rpc("workspace_status");
+  if (error || !workspace) return NextResponse.json({ error: "Billing status is unavailable." }, { status: 503 });
+  if (!workspace.premium) {
     return NextResponse.json({ error: "Premium is required to purchase rewards." }, { status: 403 });
   }
 

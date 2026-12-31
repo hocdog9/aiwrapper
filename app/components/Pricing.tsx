@@ -14,6 +14,7 @@ type PricingProps = {
   billingBusy: boolean;
   hasBillingAccount: boolean;
   hasSubscription?: boolean;
+  founderPremium?: boolean;
   onCheckout: (interval: "month") => void;
   onManageSubscription: () => void;
 };
@@ -41,7 +42,7 @@ function availability(included: boolean) {
 }
 
 export default function Pricing({ plan, billingInterval, subscriptionActive, billingBusy,
-  hasBillingAccount, hasSubscription, onCheckout, onManageSubscription }: PricingProps) {
+  hasBillingAccount, hasSubscription, founderPremium, onCheckout, onManageSubscription }: PricingProps) {
   const premium = plan === "premium" && subscriptionActive;
   const existingAnnual = plan === "premium" && billingInterval === "year";
   return <section className={styles.pricing} aria-labelledby="plans-title">
@@ -60,7 +61,8 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
           <th scope="col" className={premium ? styles.currentPlanColumn : ""}>
             Premium <span>{existingAnnual ? "Annual" : MONTHLY_PREMIUM.label}</span>
             {premium && <span className={styles.currentPlanBadge}>Current plan</span>}
-            {premium || hasSubscription || (plan === "premium" && hasBillingAccount) ?
+            {premium && founderPremium ? <span>Complimentary founder access</span> :
+              premium || hasSubscription || (plan === "premium" && hasBillingAccount) ?
               <button type="button" className={styles.profileButton} disabled={billingBusy}
                 onClick={onManageSubscription}>{billingBusy ? "Opening…" : "Manage subscription"}</button> :
               <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} disabled={billingBusy || !plan}
@@ -77,7 +79,8 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
       </tbody>
     </table>
     <p className={styles.settingsNote}>Settings and chat sync require a free account or Premium. Performance upgrades require active Premium. When Premium ends, extra chats and projects stay saved and locked until your plan allows access again.</p>
-    {existingAnnual ? <p className={styles.settingsNote}>See Manage subscription for your annual billing details.</p> :
+    {premium && founderPremium ? <p className={styles.settingsNote}>Your founder access renews monthly at no charge.</p> :
+      existingAnnual ? <p className={styles.settingsNote}>See Manage subscription for your annual billing details.</p> :
       <p className={styles.billingDisclosure}>Premium renews automatically at C$6.90 CAD per month until cancelled. No separate fee. Applicable tax is shown at checkout. Cancel future renewals through Manage subscription.</p>}
     <p className={styles.billingDisclosure}>All sales are final, except where required by law. <Link href="/terms#refunds">View refund policy</Link>.</p>
     <p className={styles.billingDisclosure}>Before purchase, review the <Link href="/terms">Terms of Service</Link>, <Link href="/terms#privacy">Privacy Policy</Link>, and <Link href="/terms#refunds">Refund Policy</Link>. Checkout shows the final price, currency, interval, taxes, and renewal terms. If the billing portal fails, contact <a href={`mailto:${BUSINESS_DETAILS.supportContact}`}>{BUSINESS_DETAILS.supportContact}</a>.</p>

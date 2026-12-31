@@ -49,7 +49,7 @@ select jsonb_build_object(
   'registered',(select count(*) from auth.users where not is_anonymous),
   'guests',(select count(*) from auth.users where is_anonymous),
   'signups',(select count(*) from auth.users where not is_anonymous and created_at>=p_start and created_at<p_end),
-  'subscribers',(select count(*) from public.user_billing where plan_id='premium' and subscription_status='active' and subscription_period_end>now()),
+  'subscribers',(select count(*) from public.user_billing where plan_id='premium' and subscription_status='active' and subscription_period_end>now() and isfinite(subscription_period_end)),
   'dau',(select count(distinct user_id) from public.consensus_requests where status='succeeded' and created_at>=date_trunc('day',now())),
   'wau',(select count(distinct user_id) from public.consensus_requests where status='succeeded' and created_at>=date_trunc('day',now())-interval '6 days'),
   'mau',(select count(distinct user_id) from public.consensus_requests where status='succeeded' and created_at>=date_trunc('day',now())-interval '29 days'),

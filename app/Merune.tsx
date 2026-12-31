@@ -111,6 +111,7 @@ type UsageSummary = {
   subscriptionPeriodEnd?: string;
   hasBillingAccount: boolean;
   hasSubscription?: boolean;
+  founderPremium?: boolean;
   periodStart: string;
   periodEnd: string;
   includedCredits: number;
@@ -1164,8 +1165,8 @@ export default function Home() {
   const workspaceLimits = getWorkspaceLimits(premium ? "premium" : "free", usageSummary?.subscriptionStatus, ownedCosmetics);
   const activeModeItems = premium ? ownedCosmetics : [];
   const settings = useMemo(() => premium ? savedSettings : freeSettings(savedSettings), [premium, savedSettings]);
-  const canUpload = !isGuest && workspaceLimits.premium && !usageError &&
-    Date.parse(usageSummary?.subscriptionPeriodEnd ?? usageSummary?.periodEnd ?? "") > Date.now();
+  const canUpload = premium && (usageSummary?.founderPremium ||
+    Date.parse(usageSummary?.subscriptionPeriodEnd ?? usageSummary?.periodEnd ?? "") > Date.now());
   const uploadLabel = canUpload ? "Upload files" : UPLOADS_REQUIRE_PREMIUM;
   const chatLimitReached = sessions.length + (workspace?.lockedChats ?? 0) >= workspaceLimits.chatLimit;
   const projectLimitReached = projects.length + (workspace?.lockedProjects ?? 0) >= workspaceLimits.projectLimit;
@@ -2629,13 +2630,14 @@ export default function Home() {
 
                 {userId && usageError && <p role="alert">Could not verify your current plan. <button type="button" className={styles.profileButton} onClick={() => { setUsageError(false); void refreshUsageSummary(); }}>Retry</button></p>}
                 {userId && !usageSummary && !usageError && <p role="status">Checking your plan…</p>}
-                {!isGuest && userId && <BillingRecords key={userId} request={authenticatedFetch} premium={verifiedPlan ? workspaceLimits.premium : undefined} />}
+                {!isGuest && userId && <BillingRecords key={userId} request={authenticatedFetch} premium={verifiedPlan ? workspaceLimits.premium && !usageSummary?.founderPremium : undefined} />}
                 {billingError && <p ref={billingAlert} tabIndex={-1} role="alert" className={styles.authError}>{billingError}</p>}
                 {review ? <PurchaseReview key={review} kind={review} busy={billingBusy} submit={() => void openBillingPage(review)} cancel={() => { setBillingError(""); setReview(null); }} /> : <Pricing
                   plan={isGuest ? "free" : verifiedPlan}
                   billingInterval={usageSummary?.billingInterval}
                   subscriptionActive={workspaceLimits.premium}
                   hasSubscription={usageSummary?.hasSubscription}
+                  founderPremium={usageSummary?.founderPremium}
                   billingBusy={billingBusy}
                   hasBillingAccount={Boolean(usageSummary?.hasBillingAccount)}
                   onCheckout={reviewPurchase}

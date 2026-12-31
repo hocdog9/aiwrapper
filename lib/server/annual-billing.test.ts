@@ -42,6 +42,9 @@ test("annual billing SQL renews monthly, preserves retries/top-ups, and limits a
     `);
     await db.exec(readFileSync("supabase/billing_topups_migration.sql", "utf8"));
     await db.exec(readFileSync("supabase/annual_billing_migration.sql", "utf8"));
+    await db.exec("create schema private; alter table auth.users add column is_anonymous boolean default false, add column email_confirmed_at timestamptz default now()");
+    const founder = readFileSync("supabase/founder_premium_migration.sql", "utf8");
+    await db.exec(founder);
     const row = async () => (await db.query<{ credits_used: number; included_credits: number; plan_id: string; current_period_start: Date; current_period_end: Date; subscription_period_end: Date }>("select * from user_billing where user_id=$1", [user])).rows[0];
     await db.query(`select sync_billing_subscription($1,'premium','cus_test','sub_test','active','year',date_trunc('month',now()),date_trunc('month',now())+interval '1 year',100)`, [user]);
     assert.equal((await row()).included_credits, 500);
@@ -81,5 +84,33 @@ test("annual billing SQL renews monthly, preserves retries/top-ups, and limits a
     // Migration can be safely re-run without changing usage or dates.
     await db.exec(readFileSync("supabase/annual_billing_migration.sql", "utf8"));
     assert.equal((await row()).credits_used, 500);
+    await db.exec(founder);
+    const grant = () => db.query("select private.grant_founder_premium($1)", [user]);
+    await db.exec("update auth.users set is_anonymous=true");
+    await assert.rejects(grant(), /VERIFIED_ACCOUNT_REQUIRED/);
+    await db.exec("update auth.users set is_anonymous=false; update consensus_requests set status='succeeded'");
+    await db.query("select sync_billing_subscription($1,'premium','cus_test','sub_test','active','month',now(),now()+interval '1 month',102)", [user]);
+    await db.exec("update user_billing set credits_used=5");
+    const paid = await row();
+    await grant();
+    assert.deepEqual(await row(), paid);
+    await db.query("select sync_billing_subscription($1,'premium','cus_test','sub_test','active','month',now(),now()+interval '2 months',103)", [user]);
+    assert.ok((await row()).subscription_period_end > paid.subscription_period_end);
+    await db.exec("update user_billing set subscription_period_end=now()-interval '1 second'");
+    const cancel = (event: number) => db.query("select sync_billing_subscription($1,'free','cus_test','sub_test','active','month',null,null,$2)", [user,event]);
+    await cancel(104);
+    assert.equal((await row()).plan_id, "premium");
+    assert.equal((await row()).included_credits, 500);
+    assert.equal((await row()).credits_used, 0);
+    await db.exec("update user_billing set credits_used=5");
+    await grant();
+    await cancel(105);
+    assert.equal((await row()).credits_used, 5);
+    await db.exec("update user_billing set subscription_period_start=now()-interval '15 years', current_period_end=now()-interval '1 day'");
+    await db.query("select refresh_billing_allowance($1)", [user]);
+    assert.equal((await row()).credits_used, 0);
+    assert.ok(new Date((await row()).current_period_end).getTime() > Date.now());
+    await db.exec("grant usage on schema private to authenticated; set role authenticated");
+    await assert.rejects(grant(), /permission denied/);
   } finally { await db.close(); }
 });
