@@ -34,6 +34,8 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
   const grants: unknown[] = [];
   const receipts = new Map<string, Record<string, unknown>>();
   let subscribed = false;
+  let unlimited = true;
+  const topups: unknown[] = [];
   let outage = false;
   let missingStorage = false;
   let savedCustomer = "cus_missing";
@@ -57,12 +59,16 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
         savedCustomer = body.stripe_customer_id;
       }
       return Response.json({ plan_id: subscribed ? "premium" : "free", stripe_customer_id: savedCustomer,
+        subscription_status: "active", current_period_end: "2099-01-01",
         stripe_subscription_id: subscribed ? "sub_test" : null });
     }
+    if (path.endsWith("/account_usage_status")) return Response.json({ unlimited, legacyRemaining: 0 });
+    if (path.endsWith("/apply_budget_topup")) topups.push(body);
     if (path.endsWith("/purchase_acceptances")) {
       if (missingStorage) return Response.json({ code: "PGRST205" }, { status: 404 });
       if (init.method === "POST") receipts.set(body.session_id, body);
-      if (init.method === "GET" && new URL(input).searchParams.has("session_id")) return Response.json(receipts.get("cs_test_0"));
+      const sessionId = new URL(input).searchParams.get("session_id");
+      if (init.method === "GET" && sessionId) return Response.json(receipts.get(sessionId.slice(3)));
       return Response.json([]);
     }
     if (path.endsWith("/claim_billing_webhook")) return Response.json("claimed");
@@ -158,7 +164,7 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
     assert.equal(form.get("line_items[0][price]"), "price_month");
     assert.equal(form.get("customer"), customer);
     assert.match(form.get("custom_text[submit][message]")!, /Sold by Carter Wong/);
-    assert.match(form.get("custom_text[submit][message]")!, /Monthly limits apply/);
+    assert.match(form.get("custom_text[submit][message]")!, /Daily and monthly limits apply/);
     assert.doesNotMatch(form.get("custom_text[submit][message]")!, /\d+ requests/);
     assert.equal(form.get("client_reference_id"), user);
     assert.equal(form.get("success_url"), env.APP_URL + "/?billing=return&settings=account");
@@ -179,5 +185,25 @@ test("billing routes validate checkout, reuse attempts and activate Premium only
   assert.equal((await checkout(request("month"))).status, 409);
   assert.equal((await (await portal(request("month"))).json()).url, "https://billing.stripe.com/test");
   assert.equal(portalReturn, env.APP_URL + "/?settings=account");
+  assert.equal((await checkout(request("budget_topup"))).status, 409);
+  unlimited = false;
+  assert.equal((await checkout(request("budget_topup"))).status, 200);
+  const pack = [...sessions.values()][1];
+  assert.equal(pack.get("mode"), "payment");
+  assert.equal(pack.get("line_items[0][price_data][unit_amount]"), "300");
+  assert.equal(pack.get("metadata[micros]"), "1000000");
+  assert.equal(pack.get("metadata[pack]"), "budget");
+  assert.equal(pack.get("success_url"), env.APP_URL + "/?billing=topup&settings=account");
+  assert.equal(receipts.get("cs_test_1")?.purchase_type, "budget_topup");
+  assert.equal(topups.length, 0);
+  const payment = JSON.stringify({ id: "evt_daily", type: "checkout.session.completed", created: 1700000000,
+    data: { object: { id: "cs_test_1", mode: "payment", payment_status: "paid", customer,
+      payment_intent: "pi_test", client_reference_id: user, currency: "cad", amount_subtotal: 300, amount_total: 300,
+      metadata: { userId: user, purchase: "topup", pack: "budget", micros: "1000000", agreement: purchaseDetails("budget_topup").termsVersion } } } });
+  const signed = stripe.webhooks.generateTestHeaderString({ payload: payment, secret: env.BILLING_WEBHOOK_SECRET });
+  assert.equal((await webhook(new NextRequest("http://localhost/api/billing/webhook", {
+    method: "POST", headers: { "stripe-signature": signed }, body: payment,
+  }))).status, 200);
+  assert.deepEqual(topups, [{ p_user_id: user, p_session_id: "cs_test_1" }]);
   assert.doesNotMatch(JSON.stringify(logs), /customer@example|sk_test|private Stripe error|test-token/);
 });

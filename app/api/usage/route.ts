@@ -13,13 +13,13 @@ export async function GET(request: NextRequest) {
   const { error: refreshError } = await context.adminClient.rpc("refresh_billing_allowance", { p_user_id: context.user.id });
   if (refreshError) return NextResponse.json({ error: "Apply the annual billing migration to enable monthly allowances." }, { status: 503 });
   const { data, error } = await context.userClient.from("user_billing")
-    .select("plan_id, billing_mode, subscription_status, current_period_start, current_period_end, included_credits, credits_used, stripe_customer_id, stripe_subscription_id, billing_interval, subscription_period_end")
+    .select("plan_id, billing_mode, subscription_status, current_period_start, current_period_end, stripe_customer_id, stripe_subscription_id, billing_interval, subscription_period_end")
     .eq("user_id", context.user.id).maybeSingle();
   if (error || !data) return NextResponse.json({ error: "Usage account unavailable. Apply the billing database migration." }, { status: 503 });
   const { data: workspace, error: workspaceError } = await context.userClient.rpc("workspace_status");
   if (workspaceError || !workspace) return NextResponse.json({ error: "Workspace access unavailable." }, { status: 503 });
-  const { data: topups, error: topupError } = await context.userClient.from("billing_topups").select("credits")
-    .eq("user_id", context.user.id).gt("expires_at", new Date().toISOString());
+  const { data: daily, error: dailyError } = await context.adminClient.rpc("account_usage_status", { p_user_id: context.user.id });
+  if (dailyError || !daily) return NextResponse.json({ error: "Usage limits unavailable." }, { status: 503 });
   const requests: Array<{ created_at: string }> = [];
   let historyError = null as { message: string } | null;
   for (let offset = 0; ; offset += 1000) {
@@ -42,23 +42,23 @@ export async function GET(request: NextRequest) {
   }
   const activityDates = requests.map(row => dateKeyInTimeZone(new Date(row.created_at), timeZone));
   const streak = calculateUsageStreak(activityDates, dateKeyInTimeZone(new Date(), timeZone));
-  const included = data.included_credits + (topups ?? []).reduce((sum, row) => sum + row.credits, 0);
   return NextResponse.json({
     plan: data.plan_id,
     workspace,
     billingInterval: data.billing_interval,
     founderPremium: workspace.premium && data.subscription_period_end === "infinity" && !data.stripe_subscription_id,
     subscriptionPeriodEnd: data.subscription_period_end === "infinity" ? null : data.subscription_period_end,
-    topupAvailable: !topupError && included <= data.credits_used && new Date(data.current_period_end).getTime() > Date.now() &&
+    dailyLimitReached: daily.dailyBlocked,
+    packMicros: daily.packLeft,
+    dailyResetAt: daily.dailyResetAt,
+    monthlyLimitReached: daily.monthlyBlocked,
+    topupAvailable: (daily.dailyBlocked || daily.monthlyBlocked) && new Date(data.current_period_end).getTime() > Date.now() &&
       (data.plan_id === "free" || ["active", "trialing"].includes(data.subscription_status)),
     hasBillingAccount: Boolean(data.stripe_customer_id),
     hasSubscription: Boolean(data.stripe_subscription_id),
     subscriptionStatus: data.subscription_status,
     periodStart: data.current_period_start,
     periodEnd: data.current_period_end,
-    includedCredits: included,
-    creditsUsed: data.credits_used,
-    creditsRemaining: Math.max(0, included - data.credits_used),
     questionsAsked: historyError ? null : periodRequests.length,
     usageHistory: historyError ? [] : [...dailyUsage].map(([date, count]) => ({ date, count })),
     usageHistoryAvailable: !historyError,

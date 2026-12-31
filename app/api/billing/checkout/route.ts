@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { premiumPriceId, validPremiumPrice } from "@/lib/billing-plans";
-import { TOPUP_AMOUNT, TOPUP_CURRENCY, TOPUP_CREDITS } from "@/lib/billing-topup";
+import { TOPUP_CURRENCY, TOPUP_MICROS } from "@/lib/billing-topup";
 import { authenticateRequest } from "@/lib/server/auth";
 import { hasCurrentLegalAcceptance } from "@/lib/server/legal-acceptance";
 import { acceptedPurchase } from "@/lib/purchase";
@@ -43,8 +43,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return fail(503, "TERMS_STORAGE", "Terms acceptance is temporarily unavailable. Please try again shortly.");
   }
-  const isTopup = purchase.kind === "topup";
-  const credits = TOPUP_CREDITS;
+  const isTopup = purchase.kind !== "month";
   const planId = "premium";
   const interval = "month";
   const priceId = premiumPriceId();
@@ -71,14 +70,15 @@ export async function POST(request: NextRequest) {
     const { error: refreshError } = await context.adminClient.rpc("refresh_billing_allowance", { p_user_id: context.user.id });
     if (refreshError) return fail(503, "ALLOWANCE", "Could not verify your billing allowance. Please try again or contact support.");
     const { data: billing, error: lookupError } = await context.adminClient.from("user_billing")
-      .select("stripe_customer_id, stripe_subscription_id, included_credits, credits_used, current_period_end, plan_id, subscription_status").eq("user_id", context.user.id).maybeSingle();
+      .select("stripe_customer_id, stripe_subscription_id, current_period_end, plan_id, subscription_status").eq("user_id", context.user.id).maybeSingle();
     if (lookupError || !billing) return fail(503, "PROFILE", "Could not load your billing profile. Please contact support.");
 
     if (isTopup) {
-      const { data: extras, error: extraError } = await context.adminClient.from("billing_topups").select("credits").eq("user_id", context.user.id).gt("expires_at", new Date().toISOString());
-      if (extraError) return fail(503, "TOPUP_STORAGE", "Additional usage is temporarily unavailable.");
-      const available = billing.included_credits + (extras ?? []).reduce((sum, row) => sum + row.credits, 0) - billing.credits_used;
-      if (available > 0) return fail(409, "ALLOWANCE_REMAINING", "You can still chat with your current allowance.");
+      const { data: usage, error: usageError } = await context.adminClient.rpc("account_usage_status", { p_user_id: context.user.id });
+      if (usageError || !usage) return fail(503, "TOPUP_STORAGE", "Additional usage is temporarily unavailable.");
+      if (usage.unlimited || usage.legacyRemaining > 0) {
+        return fail(409, "ALLOWANCE_CHANGED", "Your usage has changed. Reopen Account to check the available options.");
+      }
       if (new Date(billing.current_period_end).getTime() <= Date.now() || (billing.plan_id !== "free" && !["active", "trialing"].includes(billing.subscription_status))) {
         return fail(409, "RENEWAL", "Your allowance is renewing or your subscription needs attention. Please refresh or manage your subscription.");
       }
@@ -132,14 +132,14 @@ export async function POST(request: NextRequest) {
       mode: isTopup ? "payment" : "subscription",
       customer: customerId,
       ...(isTopup ? { payment_method_types: ["card" as const] } : {}),
-      line_items: isTopup ? [{ price_data: { currency: TOPUP_CURRENCY, unit_amount: TOPUP_AMOUNT,
+      line_items: isTopup ? [{ price_data: { currency: TOPUP_CURRENCY, unit_amount: purchase.amount,
         product_data: { name: purchase.name, description: purchase.conditions } }, quantity: 1 }] : [{ price: priceId!, quantity: 1 }],
       client_reference_id: context.user.id,
       metadata: { userId: context.user.id, agreement: purchase.termsVersion,
-        ...(isTopup ? { purchase: "topup", credits: String(credits) } : { planId, interval }) },
+        ...(isTopup ? { purchase: "topup", pack: "budget", micros: String(TOPUP_MICROS) } : { planId, interval }) },
       custom_text: { submit: { message: `Sold by ${BUSINESS_DETAILS.legalOperator}. ${purchase.conditions} All sales are final except where required by law. [Refund policy](${baseUrl}/refunds)` } },
       ...(!isTopup ? { subscription_data: { metadata: { userId: context.user.id, planId, interval } } } : {}),
-      success_url: `${baseUrl}/?billing=return&settings=account`,
+      success_url: `${baseUrl}/?billing=${isTopup ? "topup" : "return"}&settings=account`,
       cancel_url: `${baseUrl}/?billing=cancelled&settings=account`,
     }, { idempotencyKey: `checkout-${context.user.id}-${purchase.kind}-${attemptId}-${customerId}` });
     stage = "agreement_save";

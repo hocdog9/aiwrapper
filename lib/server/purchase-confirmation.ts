@@ -17,7 +17,9 @@ export async function confirmPurchase(admin: SupabaseClient, session: Stripe.Che
   const paymentId = session.mode === "subscription" ? session.subscription : session.payment_intent;
   if (session.payment_status !== "paid" || session.currency !== record.currency ||
       session.amount_subtotal !== record.amount || session.amount_total === null ||
-      typeof paymentId !== "string" || (record.purchase_type === "topup") !== (session.mode === "payment")) {
+      typeof paymentId !== "string" || (record.purchase_type === "daily_topup") !== (session.metadata.pack === "daily") ||
+      (record.purchase_type === "budget_topup") !== (session.metadata.pack === "budget") ||
+      (["topup", "daily_topup", "budget_topup"].includes(record.purchase_type)) !== (session.mode === "payment")) {
     throw new Error("Purchase mismatch");
   }
   const paidAt = new Date(eventTime * 1000).toISOString();

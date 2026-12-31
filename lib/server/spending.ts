@@ -5,6 +5,13 @@ import { ProviderResponseError, buildClaudeRequest, geminiOutputLimit, geminiThi
 
 export const unavailable = "Merune cannot verify the cost of this model right now. Please choose another model.";
 export class SpendingError extends Error {}
+export class AccountBudgetError extends SpendingError {
+  constructor(readonly period: "daily" | "monthly") {
+    super(period === "daily"
+      ? "This model call exceeds your remaining daily budget. Try a shorter prompt, fewer models, or wait until midnight UTC."
+      : "This model call exceeds your remaining monthly budget. Try a shorter prompt, fewer models, or wait for your billing period to reset.");
+  }
+}
 const valid = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
 const ceilMicros = (value: bigint) => (value + BigInt(999999)) / BigInt(1000000);
 
@@ -82,6 +89,8 @@ export function guardedProvider(db: SupabaseClient, user: string, request: strin
     });
     if (error || !id) {
       if (error?.message.includes("SERVICE_DISABLED")) throw new SpendingError(state.message);
+      if (error?.message.includes("DAILY_USAGE_BUDGET")) throw new AccountBudgetError("daily");
+      if (error?.message.includes("MONTHLY_USAGE_BUDGET")) throw new AccountBudgetError("monthly");
       if (error?.message.includes("DAILY_LIMIT")) throw new SpendingError("Daily request limit reached. Try again after midnight UTC.");
       if (error?.message.includes("SPENDING_LIMIT")) throw new SpendingError("This request exceeds a Merune spending limit. Try fewer models or a lower-cost model.");
       throw new SpendingError("Merune could not reserve usage for this request. Try again later.");

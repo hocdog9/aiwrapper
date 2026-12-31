@@ -10,7 +10,7 @@ import { ECONOMY_MODELS } from "@/lib/model-defaults";
 import { type BillingInterval } from "@/lib/billing-plans";
 import { BillingRecords, PurchaseReview } from "./components/PurchaseReview";
 import { purchaseDetails, type Purchase } from "@/lib/purchase";
-import { TOPUP_AMOUNT, TOPUP_CREDITS } from "@/lib/billing-topup";
+import { TOPUP_AMOUNT, TOPUP_MICROS } from "@/lib/billing-topup";
 import { hydrateLatestResult } from "@/lib/conversation-prompt";
 import { withReplyContext, type MessageReply } from "@/lib/message-reply";
 import { MODEL_PERSPECTIVES, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, perspectiveItemId, type ModelPerspective } from "@/lib/model-perspective";
@@ -87,7 +87,7 @@ type ResponsePayload = {
   errors: { provider: string; message: string }[];
   requestId: string;
   retryable?: boolean;
-  usage: { creditCharged: number; creditsRemaining: number };
+  budgetLimit?: "daily" | "monthly";
 };
 
 type ChatSession = {
@@ -114,10 +114,12 @@ type UsageSummary = {
   founderPremium?: boolean;
   periodStart: string;
   periodEnd: string;
-  includedCredits: number;
-  creditsUsed: number;
-  creditsRemaining: number;
+  packMicros: number;
   topupAvailable?: boolean;
+  dailyLimitReached?: boolean;
+  monthlyLimitReached?: boolean;
+
+  dailyResetAt?: string;
   questionsAsked?: number | null;
   usageHistory?: Array<{ date: string; count: number }>;
   usageHistoryAvailable?: boolean;
@@ -426,6 +428,7 @@ function ConsensusDetails({
   question,
   isGuest,
   onRequireAccount,
+  onAddUsage,
   onUpgrade,
   customModeName,
   ownedModeItemIds,
@@ -442,6 +445,7 @@ function ConsensusDetails({
   question: string;
   isGuest: boolean;
   onRequireAccount: () => void;
+  onAddUsage: () => void;
   onUpgrade?: () => void;
   customModeName: string;
   ownedModeItemIds: string[];
@@ -517,6 +521,14 @@ function ConsensusDetails({
         <div className={styles.partialProviderWarning} role="status">
           Incomplete response. {result.errors.filter(item => item.provider !== "Comparison").map((item) => `${item.provider}: ${item.message}`).join(" ")}
           <button type="button" className={styles.profileButton} disabled={disabled} onClick={openRerunPicker}>Change models</button>
+        </div>
+      )}
+      {result.budgetLimit && !disabled && (
+        <div className={styles.partialProviderWarning} role="status">
+          This comparison exceeded your remaining {result.budgetLimit} budget. Try fewer models or wait for the reset.
+          <button type="button" className={styles.profileButton} onClick={onAddUsage}>
+            {isGuest ? "Sign in to add usage" : "Add usage · C$3.00"}
+          </button>
         </div>
       )}
       <div className={styles.answerStatusRow}>
@@ -695,6 +707,7 @@ export default function Home() {
   const [savedSettings, setSettings] = useState<AppSettings>(defaultSettings);
   const [usageSummary, setUsageSummary] = useState<UsageSummary | null>(null);
   const [usageError, setUsageError] = useState(false);
+  const [budgetLimit, setBudgetLimit] = useState<"daily" | "monthly">();
   const usageRequest = useRef<AbortController | null>(null);
   const [billingBusy, setBillingBusy] = useState(false);
   const billingPending = useRef(false);
@@ -721,6 +734,7 @@ export default function Home() {
   const [userId, setUserId] = useState("");
   const [usageOwner, setUsageOwner] = useState("");
   if (usageOwner !== userId) {
+    setBudgetLimit(undefined);
     setUsageOwner(userId);
     setUsageSummary(null);
     setUsageError(false);
@@ -1161,6 +1175,11 @@ export default function Home() {
   // expose shared project files to a personal chat.
   const activeProject = projectForChat(projects, activeSession);
   const workspace = usageSummary?.workspace;
+  const dailyBlocked = usageSummary?.dailyLimitReached;
+  const topupKind = "budget_topup";
+  const topupPrice = (TOPUP_AMOUNT / 100).toFixed(2);
+  const topupLabel = `Add US$${(TOPUP_MICROS / 1e6).toFixed(2)} of usage · C$${topupPrice}`;
+  const offerTopup = !usageError && (usageSummary?.topupAvailable || budgetLimit);
   const premium = !isGuest && !usageError && workspace?.premium === true;
   const workspaceLimits = getWorkspaceLimits(premium ? "premium" : "free", usageSummary?.subscriptionStatus, ownedCosmetics);
   const activeModeItems = premium ? ownedCosmetics : [];
@@ -1195,17 +1214,18 @@ export default function Home() {
   }, [userId, workspace, authChecked, usageError, premium, isLoading]);
 
   useEffect(() => {
-    if (!userId || isGuest) return;
+    if (!userId) return;
     const refresh = () => { if (document.visibilityState === "visible") void refreshUsageSummary(); };
     document.addEventListener("visibilitychange", refresh);
-    const remaining = Date.parse(usageSummary?.subscriptionPeriodEnd ?? usageSummary?.periodEnd ?? "") - Date.now();
-    const timer = premium && remaining > 0
+    const nextReset = dailyBlocked ? usageSummary?.dailyResetAt : usageSummary?.subscriptionPeriodEnd ?? usageSummary?.periodEnd;
+    const remaining = Date.parse(nextReset ?? "") - Date.now();
+    const timer = (premium || dailyBlocked) && remaining > 0
       ? window.setTimeout(refresh, Math.min(remaining + 1000, 2_147_483_647)) : undefined;
     return () => {
       document.removeEventListener("visibilitychange", refresh);
       window.clearTimeout(timer);
     };
-  }, [userId, isGuest, premium, usageSummary, refreshUsageSummary]);
+  }, [userId, premium, dailyBlocked, usageSummary, refreshUsageSummary]);
 
   const chat = activeSession?.chat ?? EMPTY_CHAT;
   const result = activeSession?.result ?? null;
@@ -1570,7 +1590,8 @@ export default function Home() {
   }, [userId, showSettings, modelRefresh]);
 
   useEffect(() => {
-    if (!userId || new URLSearchParams(window.location.search).get("billing") !== "return") return;
+    const billingReturn = new URLSearchParams(window.location.search).get("billing");
+    if (!userId || (billingReturn !== "return" && billingReturn !== "topup")) return;
     const openTimer = window.setTimeout(() => { setSettingsTab(1); setShowSettings(true); }, 0);
     let attempts = 0;
     const timer = window.setInterval(async () => {
@@ -1581,7 +1602,7 @@ export default function Home() {
         if (!response.ok) return;
         const usage = await response.json() as UsageSummary;
         setUsageSummary(usage);
-        if (usage.plan === "premium") {
+        if (billingReturn === "topup" ? usage.packMicros > 0 : usage.plan === "premium") {
           window.clearInterval(timer);
           window.history.replaceState(null, "", window.location.pathname);
         }
@@ -1613,6 +1634,7 @@ export default function Home() {
           ? { ...current, requestId: retryOf, retryable: true }
           : { ...current, retryable: payload.retryable === true }) : current);
 
+      setBudgetLimit(payload.budgetLimit);
       if (!ok) {
         await refreshUsageSummary();
         if (payload.upgradeRequired) openUpgrade();
@@ -1622,9 +1644,6 @@ export default function Home() {
         throw new Error(`${payload.error ?? "Unable to fetch consensus."}${providerErrors}`);
       }
 
-      setUsageSummary((current) => current && payload.usage
-        ? { ...current, creditsRemaining: payload.usage.creditsRemaining, creditsUsed: current.includedCredits - payload.usage.creditsRemaining }
-        : current);
       void refreshUsageSummary();
       setStatusText(payload.responses.length === 1 ? `Answer ready from ${payload.responses[0].provider}.` : payload.errors?.length ? "Merune ready with provider errors." : "Merune ready.");
       const completedMessages = [...requestMessages, {
@@ -2063,12 +2082,18 @@ export default function Home() {
     if (isGuest || !userId) {
       setShowAccountForm(true);
       if (authMode === "verify") verificationNotice.current?.focus();
-      else switchAuthMode("signup");
+      else switchAuthMode(kind === "budget_topup" ? "login" : "signup");
       return;
     }
     checkoutAttempt.current = crypto.randomUUID();
     setReviewOwner(userId);
     setReview(kind);
+  }
+
+  function openTopup() {
+    setSettingsTab(1);
+    setShowSettings(true);
+    reviewPurchase("budget_topup");
   }
 
   async function openBillingPage(purchase?: Purchase) {
@@ -2632,6 +2657,17 @@ export default function Home() {
                 {userId && !usageSummary && !usageError && <p role="status">Checking your plan…</p>}
                 {!isGuest && userId && <BillingRecords key={userId} request={authenticatedFetch} premium={verifiedPlan ? workspaceLimits.premium && !usageSummary?.founderPremium : undefined} />}
                 {billingError && <p ref={billingAlert} tabIndex={-1} role="alert" className={styles.authError}>{billingError}</p>}
+                {!review && usageSummary && offerTopup && <section className={styles.usageCard} aria-label="Additional usage">
+                  <p>{budgetLimit && !usageSummary.topupAvailable ? `This question exceeds your remaining ${budgetLimit} budget. Try a shorter prompt or add usage.` :
+                    dailyBlocked && usageSummary.monthlyLimitReached ?
+                    `You’ve reached both limits. Your daily limit resets at midnight UTC and your monthly allowance resets on ${new Date(usageSummary.periodEnd).toLocaleDateString()}.` :
+                    dailyBlocked ? "You’ve reached your daily limit. It resets at midnight UTC." :
+                    `You’ve reached your monthly limit. It resets on ${new Date(usageSummary.periodEnd).toLocaleDateString()}.`}</p>
+                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => reviewPurchase(topupKind)}>
+                    {isGuest ? "Sign in to add usage" : topupLabel}
+                  </button>
+                  <p className={styles.settingsNote}>C${topupPrice} CAD once, plus applicable tax. {purchaseDetails(topupKind).conditions} <Link href="/terms#refunds">Refund policy</Link></p>
+                </section>}
                 {review ? <PurchaseReview key={review} kind={review} busy={billingBusy} submit={() => void openBillingPage(review)} cancel={() => { setBillingError(""); setReview(null); }} /> : <Pricing
                   plan={isGuest ? "free" : verifiedPlan}
                   billingInterval={usageSummary?.billingInterval}
@@ -2644,12 +2680,6 @@ export default function Home() {
                   onManageSubscription={() => void openBillingPage()}
                 />}
 
-                {!review && usageSummary?.topupAvailable && <section className={styles.usageCard} aria-label="Additional usage">
-                  <p>You’ve reached your monthly limit. Add extra usage for a one-time C${(TOPUP_AMOUNT / 100).toFixed(2)}, or wait until {new Date(usageSummary.periodEnd).toLocaleDateString()}.</p>
-                  <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => reviewPurchase("topup")}>{billingBusy ? "Opening…" : `Add usage · C$${(TOPUP_AMOUNT / 100).toFixed(2)}`}</button>
-                  <p className={styles.billingDisclosure}>One-time purchase. All sales are final, except where required by law. <Link href="/terms#refunds">View refund policy</Link>.</p>
-                  <p className={styles.settingsNote}>C${(TOPUP_AMOUNT / 100).toFixed(2)} CAD, charged once for {TOPUP_CREDITS} requests. No separate fee applies; applicable tax is shown at checkout. Valid until your monthly allowance resets; it does not renew and your subscription stays the same. <Link href="/terms#refunds">Refund policy</Link>.</p>
-                </section>}
 
                 <section className={styles.accountSection} aria-labelledby="policies-title">
                   <h3 id="policies-title" className={styles.settingsSectionLabel}>Terms &amp; privacy</h3>
@@ -2930,6 +2960,7 @@ export default function Home() {
                     key={String(settings.consensusDropdownDefaultOpen)}
                     result={message.result}
                     onRetry={(rerunSettings) => void rerunAnswer(index, rerunSettings)}
+                    onAddUsage={openTopup}
                     disabled={isLoading || index !== chat.length - 1}
                     settings={settings}
                     modelCatalog={modelCatalog}
@@ -3015,7 +3046,9 @@ export default function Home() {
           {error && (
             <div className={styles.errorCard}>
               <span className={styles.errorMessage}>{error}</span>
-              {usageSummary?.topupAvailable ? <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={() => { setSettingsTab(1); setShowSettings(true); }}>Add usage · C$4.20</button> :
+              {offerTopup ? <button type="button" className={styles.profileButton} disabled={billingBusy} onClick={openTopup}>
+                {isGuest ? "Sign in to add usage" : topupLabel}
+              </button> :
                 userId && <button type="button" className={styles.profileButton} onClick={() => { setSettingsTab(1); setShowSettings(true); }}>View plan and account</button>}
               {lastRequest && (
                 <button type="button" className={styles.retryButton} onClick={retryLastRequest} disabled={isLoading}>

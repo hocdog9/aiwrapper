@@ -15,7 +15,7 @@ import { authenticateRequest } from "./auth";
 import { getBillingMode, resolveProviderCredential, type BillingMode } from "./credentials";
 import { estimateProviderCostMicros, type ProviderName, type TokenUsage } from "./model-pricing";
 import { ProviderResponseError, safeProviderError, type ProviderResult, type ImageAttachment } from "./providers";
-import { guardedProvider, serviceState, SpendingError } from "./spending";
+import { AccountBudgetError, guardedProvider, serviceState, SpendingError } from "./spending";
 import { getModelOptions } from "./model-policy";
 import { applyModelPerspective, MODEL_PERSPECTIVE_LABELS, normalizeModelPerspective, perspectiveItemId, type ModelPerspective } from "../model-perspective";
 import { normalizeCustomMode } from "../custom-mode";
@@ -48,7 +48,7 @@ type ConsensusPayload = {
   responses: Array<{ provider: ProviderName; content: string }>;
   errors: SafeProviderError[];
   requestId: string;
-  usage: { creditCharged: number; creditsRemaining: number };
+  budgetLimit?: "daily" | "monthly";
 };
 
 function safeErrorResponse(error: string, status: number) {
@@ -111,7 +111,7 @@ export function cleanMessages(value: unknown): { messages: ChatMessage[]; error?
 }
 
 
-export function makeResponse(responses: Array<{ provider: ProviderName; content: string }>, errors: SafeProviderError[], requestId: string, billingMode: BillingMode, creditsRemaining: number): ConsensusPayload {
+export function makeResponse(responses: Array<{ provider: ProviderName; content: string }>, errors: SafeProviderError[], requestId: string): ConsensusPayload {
   if (responses.length === 1) {
     return {
       consensus: responses[0].content,
@@ -120,7 +120,6 @@ export function makeResponse(responses: Array<{ provider: ProviderName; content:
       agreements: [], disagreements: [], claims: [],
       confidenceNote: "One provider answered. No model comparison was performed.",
       responses, errors, requestId,
-      usage: { creditCharged: 1, creditsRemaining },
     };
   }
   return {
@@ -129,7 +128,6 @@ export function makeResponse(responses: Array<{ provider: ProviderName; content:
     agreements: [], disagreements: [], claims: [],
     confidenceNote: "The answers have not been compared. Review the individual responses.",
     responses, errors, requestId,
-    usage: { creditCharged: billingMode === "managed" ? 1 : 0, creditsRemaining },
   };
 }
 
@@ -300,6 +298,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     const answerOutputTokens = expectedQuestionCount ? batchOutputTokens(expectedQuestionCount) : undefined;
     const latestImages = userMessages[userMessages.length - 1]?.images ?? [];
     const errors: SafeProviderError[] = [];
+    let budgetLimit: AccountBudgetError["period"] | undefined;
     signal.throwIfAborted();
     onPhase?.("providers");
     const outcomes = await Promise.all(selectedProviders.map(async (provider) => {
@@ -335,6 +334,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
         await recordUsage({ context, requestId, conversationId, billingMode, provider, model, callKind: "response", status: "success", usage: result.usage, latencyMs: result.latencyMs, providerRequestId: result.providerRequestId });
         return { provider, model, result };
       } catch (error) {
+        if (error instanceof AccountBudgetError) budgetLimit = error.period;
         if (error instanceof ProviderResponseError) result = error.result;
         logProviderError(error, { provider, model, requestId, callKind: "response" });
         const message = error instanceof SpendingError || error instanceof Error && error.name === "CredentialResolutionError"
@@ -355,16 +355,17 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
       if (finishError) throw new Error("Could not finalize failed request.");
       reservedRequestId = null;
       return NextResponse.json({
-        error: "No models could answer. No credit was used.",
+        error: budgetLimit ? new AccountBudgetError(budgetLimit).message : "No models could answer. No usage was charged.",
+        budgetLimit,
         errors,
         requestId,
         retryable: true,
-      }, { status: 502 });
+      }, { status: budgetLimit ? 402 : 502 });
     }
 
     signal.throwIfAborted();
     if (successful.length > 1) onPhase?.("synthesis");
-    const consensus = makeResponse(providerResponses, errors, requestId, billingMode, Math.max(0, Number(reservation?.creditsRemaining ?? 0)));
+    const consensus = makeResponse(providerResponses, errors, requestId);
     consensus.attemptedProviderCount = selectedProviders.length;
 
     // A single selected provider is already the final answer. Return it directly so
@@ -402,6 +403,7 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
           }
         });
       } catch (error) {
+        if (error instanceof AccountBudgetError) budgetLimit = error.period;
         const failed = error instanceof ProviderResponseError ? error.result : undefined;
         await recordUsage({ ...event, status: "failed", usage: failed?.usage, providerRequestId: failed?.providerRequestId,
           latencyMs: failed?.latencyMs ?? Date.now() - startedAt });
@@ -472,10 +474,11 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     const unresolvedComparison = successful.length > 1 && !comparisonComplete ? [{
       provider: "Comparison",
       message: hasConsolidatedAnswer
-        ? "The consolidated answer is ready, but some comparison details could not be verified. No request was charged."
-        : "A consolidated answer and comparison could not be completed. No request was charged.",
+        ? "The consolidated answer is ready, but some comparison details could not be verified. No usage was charged."
+        : "A consolidated answer and comparison could not be completed. No usage was charged.",
     }] : [];
     consensus.errors = finalResponseErrors(errors, unresolvedComparison, comparisonComplete);
+    if (budgetLimit && consensus.errors.length) consensus.budgetLimit = budgetLimit;
 
     signal.throwIfAborted();
     const { data: completed, error: completeError } = await context.adminClient.rpc("finish_chat_request", {

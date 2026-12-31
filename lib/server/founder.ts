@@ -27,7 +27,7 @@ const scopes = /^(global|guest|free|premium|GPT|Claude|Gemini|consensus|perspect
 export function validateControls(change: Record<string, unknown>) {
   if (!change || typeof change !== "object" || !Object.keys(change).length) return false;
   return Object.entries(change).every(([key, value]) => {
-    if (key === "paused" || key === "low_cost") return typeof value === "boolean";
+    if (key === "paused" || key === "low_cost" || /^(free|premium)_(daily|monthly)_enabled$/.test(key)) return typeof value === "boolean";
     if (key === "rates") {
       if (!value || typeof value !== "object" || Array.isArray(value)) return false;
       return Object.entries(value).every(([name, rate]) => {
@@ -47,7 +47,12 @@ export function validateControls(change: Record<string, unknown>) {
     }
     if (key === "message") return typeof value === "string" && value.trim().length > 0 && value.length <= 240;
     if (key === "buffer_pct") return Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 100;
-    if (key === "daily_quota") return Number.isInteger(value) && Number(value) > 0 && Number(value) <= 100000;
+    if (/^(free|premium)_(daily|monthly)_micros$/.test(key)) {
+      return Number.isSafeInteger(value) && Number(value) > 0 && Number(value) <= 1000000000;
+    }
+    if (key === "daily_quota") {
+      return Number.isInteger(value) && Number(value) > 0 && Number(value) <= 100000;
+    }
     if (key === "disabled") return Array.isArray(value) && value.length <= 200 &&
       value.every(scope => typeof scope === "string" && scope !== "global" && scopes.test(scope));
     if (key === "budgets") return value && typeof value === "object" && !Array.isArray(value) &&

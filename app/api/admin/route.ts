@@ -78,8 +78,8 @@ export async function POST(request: NextRequest) {
   const common = { p_actor: context.user.id, p_reason: body.reason.trim() };
   if (body.adjustment) {
     const { user, action, delta, reference } = body.adjustment;
-    if (!["reward","allowance","reset"].includes(action) || !Number.isSafeInteger(delta) || Math.abs(delta)>10000 ||
-        (action !== "reset" && delta === 0) || ![user,reference].every(id => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id))) return invalid();
+    if (action !== "reward" || !Number.isSafeInteger(delta) || Math.abs(delta)>10000 ||
+        delta === 0 || ![user,reference].every(id => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id))) return invalid();
     const result = await context.db.rpc("founder_adjust", { ...common, p_user: user, p_action: action, p_delta: delta, p_reference: reference });
     return new Response(null, { status: result.error ? 409 : 204 });
   }

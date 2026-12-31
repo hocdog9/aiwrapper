@@ -10,12 +10,12 @@ export const BUSINESS_DETAILS = {
 } as const;
 
 export const LEGAL_DRAFT_UPDATED = "December 26, 2026";
-export const PURCHASE_POLICY_DATE = "December 26, 2026";
+export const PURCHASE_POLICY_DATE = "December 31, 2026";
 
 export const POLICY_VERSIONS = {
-  terms: "2026-12-26.3",
+  terms: "2026-12-31",
   privacy: "draft-2026-12-26.2",
-  refunds: "2026-12-26.2",
+  refunds: "2026-12-31",
   cookies: "draft-2026-12-26",
 } as const;
 

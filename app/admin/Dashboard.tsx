@@ -12,6 +12,8 @@ type Data = {
     payments: Row[] | null; expenses: Row[] | null; allocations: Row[] | null; collections: Row[] | null };
   details: Row[]; live: boolean;
   settings: { revision: number; paused: boolean; message: string; buffer_pct: number; daily_quota: number;
+    free_daily_micros: number; premium_daily_micros: number; free_daily_enabled: boolean; premium_daily_enabled: boolean;
+    free_monthly_micros: number; premium_monthly_micros: number; free_monthly_enabled: boolean; premium_monthly_enabled: boolean;
     budgets: Record<string, number[]>; disabled: string[]; low_cost: boolean; rates: Record<string, Row> };
   series: { bucket: string; spend: number; calls: number; users: number }[];
   metrics: Totals | null; previousMetrics: Totals | null;
@@ -227,7 +229,7 @@ export default function Dashboard() {
         </form>
       </article>}
       {["Credit Economy", "Feedback"].includes(section) && <article>
-        {section === "Credit Economy" && <p>Usage requests and reward credits are separate balances. This ledger starts at migration time.</p>}
+        {section === "Credit Economy" && <p>Reward credits and historical request credits are separate. See API Usage & Costs for provider spending.</p>}
         <Report rows={data.details} />
         <button disabled={!page} onClick={() => setPage(page - 1)}>Previous</button> {page + 1}
         <button disabled={data.details.length < 50} onClick={() => setPage(page + 1)}>Next</button>
@@ -271,9 +273,8 @@ export default function Dashboard() {
         }}>
           <label>User ID<input name="user" required /></label>
           <label>Action<select name="action"><option value="reward">Adjust reward credits</option>
-            <option value="allowance">Adjust request allowance</option><option value="reset">Reset used requests</option>
           </select></label>
-          <label>Change (negative to revoke, ignored for reset)<input type="number" name="delta" defaultValue="0" min="-10000" max="10000" required /></label>
+          <label>Change (negative to revoke)<input type="number" name="delta" defaultValue="0" min="-10000" max="10000" required /></label>
           <button>Review adjustment</button>
         </form>}
         <Report rows={data.details} />
@@ -282,6 +283,38 @@ export default function Dashboard() {
         <button disabled={data.details.length < 50} onClick={() => setPage(page + 1)}>Next</button>
       </article>}
       {section === "Settings" && <article>
+        <h2>API cost per account</h2>
+        <p>Each model call uses the account’s budget at its token rates. Daily budgets reset at midnight UTC. Monthly budgets reset with the account’s billing period.</p>
+        <form key={cfg.revision} onSubmit={event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const limits: Record<string, number | boolean> = {};
+          for (const plan of ["free", "premium"]) {
+            for (const period of ["daily", "monthly"]) {
+              const key = plan + "_" + period;
+              limits[key + "_enabled"] = form.has(key + "_enabled");
+              limits[key + "_micros"] = Math.round(Number(form.get(key + "_usd")) * 1e6);
+            }
+          }
+          review(limits);
+        }}>
+          <div className={styles.grid}>
+            {(["free", "premium"] as const).map(plan => <fieldset key={plan}>
+              <legend>{plan === "free" ? "Free and guests" : "Premium"}</legend>
+              {(["daily", "monthly"] as const).map(period => {
+                const key = `${plan}_${period}` as const;
+                return <div key={key}>
+                  <label><input type="checkbox" name={key + "_enabled"} defaultChecked={cfg[`${key}_enabled`]} /> Enable {period} cap</label>
+                  <label>{period === "daily" ? "Daily" : "Monthly"} budget (USD)
+                    <input name={key + "_usd"} type="number" min="0.000001" max="1000" step="0.000001" required
+                      defaultValue={cfg[`${key}_micros`] / 1e6} />
+                  </label>
+                </div>;
+              })}
+            </fieldset>)}
+          </div>
+          <button>Review account budgets</button>
+        </form>
         <h2>Spending controls</h2>
         <form key={cfg.revision} onSubmit={event => {
           event.preventDefault();
@@ -291,7 +324,7 @@ export default function Dashboard() {
             disabled: [...form.getAll("disabled"), ...String(form.get("restricted")).split(/\s+/).filter(Boolean)] });
         }}>
           <label>Service message<input name="message" required maxLength={240} defaultValue={cfg.message} /></label>
-          <label>Daily requests per account<input name="quota" type="number" min="1" max="100000" defaultValue={cfg.daily_quota} /></label>
+          <label>Daily safety limit per account (including failed attempts)<input name="quota" type="number" min="1" max="100000" defaultValue={cfg.daily_quota} /></label>
           <label>Safety buffer (%)<input name="buffer" type="number" min="0" max="100" defaultValue={cfg.buffer_pct} /></label>
           <h3>Disable access</h3>
           <label>Additional restrictions · user:UUID or model:ID, separated by spaces

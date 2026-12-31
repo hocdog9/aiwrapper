@@ -11,6 +11,7 @@ import { budgetedInput, guardedProvider, quote } from "./spending";
 import { modelPricing } from "./model-pricing";
 import { ECONOMY_MODELS } from "../model-defaults";
 import { paymentRecord } from "./founder-payments";
+import { validateControls } from "./founder";
 import type Stripe from "stripe";
 
 const user = "00000000-0000-4000-8000-000000000001";
@@ -21,6 +22,14 @@ const price = {
   maxExtraMicros: 0, source: "fixture", verifiedAt: "2025-01-01",
 };
 const input = { provider: "GPT" as const, model: "fixture", apiKey: "test", prompt: "sensitive input" };
+
+test("daily caps require independent booleans and positive integer allowances", () => {
+  assert.equal(validateControls({ free_daily_enabled: true, free_daily_micros: 30000, premium_daily_enabled: false, premium_monthly_micros: 2000000 }), true);
+  for (const cap of [0, -1, 1.5, "30", null, 1000000001]) {
+    assert.equal(validateControls({ free_daily_micros: cap }), false);
+  }
+  assert.equal(validateControls({ premium_daily_enabled: "false" }), false);
+});
 
 test("Stripe reporting counts a paid subscription invoice once and ignores subscription checkout", () => {
   const event = { id: "evt_test", created: 123, livemode: false, type: "invoice.paid",

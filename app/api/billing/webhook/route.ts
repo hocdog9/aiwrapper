@@ -103,7 +103,16 @@ export async function POST(request: NextRequest) {
       const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id ?? null;
       const topup = paidTopup(session);
       if (topup) {
-        const { error } = await admin.rpc("apply_billing_topup", topup);
+        if (session.metadata?.pack === "budget") {
+          const { data, error } = await admin.from("purchase_acceptances").select("session_id")
+            .eq("session_id", session.id).eq("user_id", topup.p_user_id).eq("customer_id", customerId)
+            .eq("purchase_type", "budget_topup").eq("amount", session.amount_subtotal!).eq("currency", session.currency!)
+            .eq("terms_version", session.metadata.agreement).maybeSingle();
+          if (error || !data) throw new Error("Missing usage top-up agreement.");
+        }
+        const { error } = "p_credits" in topup
+          ? await admin.rpc("apply_billing_topup", topup)
+          : await admin.rpc("apply_budget_topup", topup);
         if (error) throw new Error("Could not apply top-up.");
       }
       if (session.mode === "subscription" && session.payment_status === "paid" && userId && planId && customerId && subscriptionId) {

@@ -30,7 +30,7 @@ function planFeatures(interval: BillingInterval) {
     { label: "Upload files", free: false, premium: true },
     { label: "Save custom settings", free: true, premium: true },
     { label: "Custom perspectives via Rewards", free: false, premium: true },
-    { label: "Higher monthly usage", free: false, premium: true },
+    { label: "Higher usage budgets", free: false, premium: true },
     { label: "Subscription rewards", free: false, premium: <>{subscriptionRewardCredits(interval)} credits<br />per {interval}</> },
     { label: "Sync chats across browsers", free: true, premium: true },
   ];
@@ -78,6 +78,7 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
         </tr>)}
       </tbody>
     </table>
+    <p className={styles.settingsNote}>Usage depends on the models, prompt length, and answer length. Daily and monthly budgets apply.</p>
     <p className={styles.settingsNote}>Settings and chat sync require a free account or Premium. Performance upgrades require active Premium. When Premium ends, extra chats and projects stay saved and locked until your plan allows access again.</p>
     {premium && founderPremium ? <p className={styles.settingsNote}>Your founder access renews monthly at no charge.</p> :
       existingAnnual ? <p className={styles.settingsNote}>See Manage subscription for your annual billing details.</p> :

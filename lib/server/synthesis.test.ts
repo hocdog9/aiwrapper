@@ -30,7 +30,7 @@ test("malformed JSON signals a plain-language synthesis retry", () => {
   for (const source of sources) assert.ok(prompt.includes(source.content));
 });
 test("exhausted synthesis never dumps all provider answers into the main answer", () => {
-  const result = makeResponse(sources, [], "request", "managed", 9);
+  const result = makeResponse(sources, [], "request");
   assert.ok(!result.consensus.includes(sources[0].content));
   assert.deepEqual(result.responses, sources);
   assert.match(result.consensus, /could not be generated/);
