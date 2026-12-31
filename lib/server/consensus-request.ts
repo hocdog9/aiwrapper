@@ -23,7 +23,6 @@ import { CUSTOM_MODE_ITEM_ID, SMART_ROUTING_ITEM_ID } from "../shop";
 import { classifySmartRoute, selectSmartModel, type ModelMeasurement } from "../smart-routing";
 import { hasCurrentLegalAcceptance } from "./legal-acceptance";
 import { hasFileAttachments, UPLOADS_REQUIRE_PREMIUM } from "../file-attachments";
-import { hasActivePremium } from "../workspace-limits";
 
 type ChatMessage = { role: string; content: string; images?: ImageAttachment[] };
 type ProviderChoice = { enabled?: boolean; model?: string; perspective?: ModelPerspective };
@@ -210,16 +209,15 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     const smartRouting = requestSettings.smartRouting === true;
     const uploads = hasFileAttachments(cleaned.messages);
     const routedModels: Partial<Record<ProviderName, string>> = {};
-    if (smartRouting || uploads) {
-      if (uploads && context.user.is_anonymous) return safeErrorResponse(UPLOADS_REQUIRE_PREMIUM, 403);
-      const billing = await context.adminClient.from("user_billing")
-        .select("plan_id, subscription_status, subscription_period_end, current_period_end")
-        .eq("user_id", context.user.id).maybeSingle();
-      const premiumEnd = billing.data?.subscription_period_end ?? billing.data?.current_period_end;
-      if (billing.error) return safeErrorResponse("Billing status is temporarily unavailable.", 503);
-      if (!hasActivePremium(billing.data?.plan_id, billing.data?.subscription_status)
-          || !premiumEnd || !(Date.parse(premiumEnd) > Date.now())) {
-        return safeErrorResponse(uploads ? UPLOADS_REQUIRE_PREMIUM : "Smart Routing requires an active Premium subscription.", 403);
+    const selectedPerspectives = selectedProviders.map(provider => normalizeModelPerspective(requestSettings[provider]?.perspective));
+    const { data: workspace, error: workspaceError } = await context.userClient.rpc("workspace_status", { p_conversation: conversationId });
+    if (workspaceError || !workspace) return safeErrorResponse("Workspace access is temporarily unavailable.", 503);
+    if (!workspace.canChat) return safeErrorResponse("This chat is outside your plan limit. Open an available chat or upgrade to Premium.", 403);
+    if (context.user.is_anonymous || !workspace.premium) {
+      if (uploads) return safeErrorResponse(UPLOADS_REQUIRE_PREMIUM, 403);
+      if (smartRouting) return safeErrorResponse("Smart Routing requires an active Premium subscription.", 403);
+      if (selectedPerspectives.some(mode => mode !== "standard")) {
+        return safeErrorResponse("Custom perspectives require an active Premium subscription. Choose Standard to continue.", 403);
       }
     }
     if (smartRouting) {
@@ -248,7 +246,6 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
         return safeErrorResponse(controls.message, 503);
       }
     }
-    const selectedPerspectives = selectedProviders.map(provider => normalizeModelPerspective(requestSettings[provider]?.perspective));
     const features = [
       ...(selectedProviders.length > 1 ? ["consensus"] : []),
       ...(selectedPerspectives.some(mode => mode !== "standard") ? ["perspective"] : []),

@@ -16,6 +16,8 @@ export async function GET(request: NextRequest) {
     .select("plan_id, billing_mode, subscription_status, current_period_start, current_period_end, included_credits, credits_used, stripe_customer_id, stripe_subscription_id, billing_interval, subscription_period_end")
     .eq("user_id", context.user.id).maybeSingle();
   if (error || !data) return NextResponse.json({ error: "Usage account unavailable. Apply the billing database migration." }, { status: 503 });
+  const { data: workspace, error: workspaceError } = await context.userClient.rpc("workspace_status");
+  if (workspaceError || !workspace) return NextResponse.json({ error: "Workspace access unavailable." }, { status: 503 });
   const { data: topups, error: topupError } = await context.userClient.from("billing_topups").select("credits")
     .eq("user_id", context.user.id).gt("expires_at", new Date().toISOString());
   const requests: Array<{ created_at: string }> = [];
@@ -43,6 +45,7 @@ export async function GET(request: NextRequest) {
   const included = data.included_credits + (topups ?? []).reduce((sum, row) => sum + row.credits, 0);
   return NextResponse.json({
     plan: data.plan_id,
+    workspace,
     billingInterval: data.billing_interval,
     subscriptionPeriodEnd: data.subscription_period_end,
     topupAvailable: !topupError && included <= data.credits_used && new Date(data.current_period_end).getTime() > Date.now() &&

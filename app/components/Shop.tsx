@@ -377,19 +377,19 @@ export default function Shop({ userId, premium, isGuest, customModeOwned, ownedI
         </div>
         {item.id === CUSTOM_MODE_ITEM_ID ? <>
           <p className={styles.settingsNote}>Create one named response mode and add it to each provider’s mode list.</p>
-          <button type="button" className={`${styles.profileButton} ${!customModeOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && !customModeOwned && (!premium || (wallet?.balance ?? 0) < item.price))}
+          <button type="button" className={`${styles.profileButton} ${!customModeOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && (!premium || (!customModeOwned && (wallet?.balance ?? 0) < item.price)))}
             onClick={() => isGuest ? onRequireAccount() : customModeOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
             {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customModeOwned ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
         </> : item.category === "Model mode" ? <ModeShopActions item={item} owned={ownedItemIds.includes(item.id)} busy={cosmeticBusy}
-          disabled={!isGuest && !ownedItemIds.includes(item.id) && (!premium || (wallet?.balance ?? 0) < item.price)} accountRequired={isGuest}
+          disabled={!isGuest && (!premium || (!ownedItemIds.includes(item.id) && (wallet?.balance ?? 0) < item.price))} accountRequired={isGuest}
           onRequireAccount={onRequireAccount} onOwned={() => onPurchased(item.id, wallet?.balance ?? 0, true)} onPurchase={() => void purchaseItem(item.id)} />
           : item.category === "Workspace" || item.category === "Routing" ? <>
             <p className={styles.settingsNote}>{item.id === "unlimited-chats" ? "Remove the 25-chat Premium limit while your subscription is active."
               : item.id === "unlimited-projects" ? "Remove the 5-project Premium limit while your subscription is active."
               : "Choose an appropriate available model version for each selected provider based on the current question and measured reliability. Your selected providers stay unchanged."}</p>
             <button type="button" className={`${styles.profileButton} ${!ownedItemIds.includes(item.id) ? styles.purchaseButton : ""}`}
-              disabled={cosmeticBusy || (!isGuest && !ownedItemIds.includes(item.id) && (!premium || (wallet?.balance ?? 0) < item.price))}
+              disabled={cosmeticBusy || (!isGuest && (!premium || (!ownedItemIds.includes(item.id) && (wallet?.balance ?? 0) < item.price)))}
               onClick={() => isGuest ? onRequireAccount() : ownedItemIds.includes(item.id) ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
               {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : ownedItemIds.includes(item.id) ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
             </button>

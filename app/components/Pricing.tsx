@@ -76,7 +76,7 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
         </tr>)}
       </tbody>
     </table>
-    <p className={styles.settingsNote}>Settings and chat sync require a free account or Premium. Premium members can unlock custom perspectives and unlimited chats or projects with reward credits.</p>
+    <p className={styles.settingsNote}>Settings and chat sync require a free account or Premium. Performance upgrades require active Premium. When Premium ends, extra chats and projects stay saved and locked until your plan allows access again.</p>
     {existingAnnual ? <p className={styles.settingsNote}>See Manage subscription for your annual billing details.</p> :
       <p className={styles.billingDisclosure}>Premium renews automatically at C$6.90 CAD per month until cancelled. No separate fee. Applicable tax is shown at checkout. Cancel future renewals through Manage subscription.</p>}
     <p className={styles.billingDisclosure}>All sales are final, except where required by law. <Link href="/terms#refunds">View refund policy</Link>.</p>

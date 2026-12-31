@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { generationDots, generationLabel, readGenerationResponse, type GenerationPhase } from "@/lib/generation-progress";
@@ -105,6 +105,7 @@ type ModelCatalog = Record<ProviderName, string[]>;
 type UsageSummary = {
   plan: "free" | "premium";
   subscriptionStatus: string;
+  workspace: { premium: boolean; lockedChats: number; lockedProjects: number; canChat: boolean };
   billingInterval?: BillingInterval;
   subscriptionPeriodEnd?: string;
   hasBillingAccount: boolean;
@@ -270,6 +271,14 @@ function createChatSession(): ChatSession {
     pinned: false,
     updated_at: new Date().toISOString(),
   };
+}
+
+function standardSettings(settings: AppSettings): AppSettings {
+  const standard = { ...settings, smartRouting: false };
+  for (const provider of ["GPT", "Gemini", "Claude"] as const) {
+    standard[provider] = { ...settings[provider], perspective: "standard" };
+  }
+  return standard;
 }
 
 function normalizeSettings(settings: Partial<AppSettings>): AppSettings {
@@ -652,7 +661,7 @@ export default function Home() {
   const draftGeneration = useRef(0);
   const dragDepth = useRef(0);
   const [pastedImages, setPastedImages] = useState<NonNullable<ChatTurn["images"]>>([]);
-  const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [savedSettings, setSettings] = useState<AppSettings>(defaultSettings);
   const [usageSummary, setUsageSummary] = useState<UsageSummary | null>(null);
   const [usageError, setUsageError] = useState(false);
   const usageRequest = useRef<AbortController | null>(null);
@@ -703,7 +712,7 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
   const accountOpen = showSettings && settingsTab === 1;
-  const verifiedPlan = usageError ? undefined : usageSummary?.plan;
+  const verifiedPlan = usageError || !usageSummary ? undefined : usageSummary.workspace?.premium ? "premium" : "free";
   const refreshUsageSummary = useCallback(async () => {
     usageRequest.current?.abort();
     const controller = new AbortController();
@@ -1112,14 +1121,47 @@ export default function Home() {
   // Project context belongs to the chat. A stale folder selection must never
   // expose shared project files to a personal chat.
   const activeProject = projectForChat(projects, activeSession);
-  const workspaceLimits = getWorkspaceLimits(usageSummary?.plan, usageSummary?.subscriptionStatus, ownedCosmetics);
+  const workspace = usageSummary?.workspace;
+  const premium = !isGuest && !usageError && workspace?.premium === true;
+  const workspaceLimits = getWorkspaceLimits(premium ? "premium" : "free", usageSummary?.subscriptionStatus, ownedCosmetics);
+  const activeModeItems = premium ? ownedCosmetics : [];
+  const settings = useMemo(() => premium ? savedSettings : standardSettings(savedSettings), [premium, savedSettings]);
   const canUpload = !isGuest && workspaceLimits.premium && !usageError &&
     Date.parse(usageSummary?.subscriptionPeriodEnd ?? usageSummary?.periodEnd ?? "") > Date.now();
   const uploadLabel = canUpload ? "Upload files" : UPLOADS_REQUIRE_PREMIUM;
-  const chatLimitReached = sessions.length >= workspaceLimits.chatLimit;
-  const projectLimitReached = projects.length >= workspaceLimits.projectLimit;
+  const chatLimitReached = sessions.length + (workspace?.lockedChats ?? 0) >= workspaceLimits.chatLimit;
+  const projectLimitReached = projects.length + (workspace?.lockedProjects ?? 0) >= workspaceLimits.projectLimit;
   const workspaceLimitLabel = workspaceLimits.premium ? "Premium" : "Free";
   const formatWorkspaceLimit = (value: number) => Number.isFinite(value) ? value.toString() : "unlimited";
+
+  const previousAccess = useRef<{ userId: string; premium: boolean } | null>(null);
+  useEffect(() => {
+    if (!userId || !workspace || !authChecked || usageError) return;
+    const previous = previousAccess.current;
+    if (previous?.userId === userId && previous.premium !== premium) {
+      if (isLoading) return;
+      const timer = window.setTimeout(() => {
+        previousAccess.current = { userId, premium };
+        setAuthChecked(false);
+        setGuestRetryNonce(value => value + 1);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    previousAccess.current = { userId, premium };
+  }, [userId, workspace, authChecked, usageError, premium, isLoading]);
+
+  useEffect(() => {
+    if (!userId || isGuest) return;
+    const refresh = () => { if (document.visibilityState === "visible") void refreshUsageSummary(); };
+    document.addEventListener("visibilitychange", refresh);
+    const remaining = Date.parse(usageSummary?.subscriptionPeriodEnd ?? usageSummary?.periodEnd ?? "") - Date.now();
+    const timer = premium && remaining > 0
+      ? window.setTimeout(refresh, Math.min(remaining + 1000, 2_147_483_647)) : undefined;
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.clearTimeout(timer);
+    };
+  }, [userId, isGuest, premium, usageSummary, refreshUsageSummary]);
 
   const chat = activeSession?.chat ?? EMPTY_CHAT;
   const result = activeSession?.result ?? null;
@@ -1136,6 +1178,8 @@ export default function Home() {
       setGuestError("");
       setProjectReady(false);
       setProjects([]);
+      setSessions([]);
+      window.localStorage.removeItem(CHAT_HISTORY_KEY);
       let confirmedId: string | null;
       try { confirmedId = await ensureBrowserSession(); }
       catch (guestFailure) {
@@ -1313,12 +1357,12 @@ export default function Home() {
       return;
     }
     window.localStorage.removeItem(LEGACY_PROFILES_KEY);
-    if (settingsRecord?.userId !== userId || settings === settingsRecord.loaded) return;
+    if (settingsRecord?.userId !== userId || savedSettings === settingsRecord.loaded) return;
     const controller = new AbortController();
     authenticatedFetch("/api/settings/profiles", {
       method: "PUT",
       signal: controller.signal,
-      body: JSON.stringify({ id: settingsRecord.id, name: "Settings", settings }),
+      body: JSON.stringify({ id: settingsRecord.id, name: "Settings", settings: savedSettings }),
     }).then(async (response) => {
       const payload = await response.json() as { current?: { id: string; settings: Partial<AppSettings> }; error?: string };
       if (controller.signal.aborted) return;
@@ -1336,31 +1380,27 @@ export default function Home() {
       if (!controller.signal.aborted) setProfileSyncError("Settings save error. Check your connection.");
     });
     return () => controller.abort();
-  }, [settings, settingsRecord, settingsLoaded, userId, authChecked, isGuest]);
+  }, [savedSettings, settingsRecord, settingsLoaded, userId, authChecked, isGuest]);
 
   useEffect(() => {
-    if (authChecked && userId && sessions.length) {
-      try { window.localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(sessions)); }
-      catch { /* Large books may exceed local cache capacity; cloud sync below remains authoritative. */ }
-      if (userId) {
-        supabase.from("chat_sessions").upsert(sessions.map((session) => ({
-          id: session.id,
-          user_id: userId,
-          title: session.title,
-          pinned: session.pinned === true,
-          ...(projectReady ? { project_id: session.project_id ?? null } : {}),
-          chat: session.chat,
-          result: session.result,
-          updated_at: session.updated_at,
-        }))).then(({ error: saveError }) => {
-          if (saveError && /(?:FREE|WORKSPACE)_CHAT_LIMIT/.test(saveError.message)) {
-            // Keep the chat in this browser; only cloud persistence is limited.
-            setProfileSyncError(current => current.startsWith("Chat history save error:") ? "" : current);
-          } else if (saveError?.message.includes("PREMIUM_UPLOAD_REQUIRED")) {
-            setAttachmentError(UPLOADS_REQUIRE_PREMIUM);
-          } else if (saveError) setProfileSyncError(`Chat history save error: ${saveError.message}`);
-        });
-      }
+    if (authChecked && userId && sessions.length && projectReady) {
+      supabase.from("chat_sessions").upsert(sessions.map((session) => ({
+        id: session.id,
+        user_id: userId,
+        title: session.title,
+        pinned: session.pinned === true,
+        project_id: session.project_id ?? null,
+        chat: session.chat,
+        result: session.result,
+        updated_at: session.updated_at,
+      }))).then(({ error: saveError }) => {
+        if (saveError && /(?:FREE|WORKSPACE)_CHAT_LIMIT/.test(saveError.message)) {
+          // A concurrent save can fill the last available slot.
+          setProfileSyncError(current => current.startsWith("Chat history save error:") ? "" : current);
+        } else if (saveError?.message.includes("PREMIUM_UPLOAD_REQUIRED")) {
+          setAttachmentError(UPLOADS_REQUIRE_PREMIUM);
+        } else if (saveError) setProfileSyncError(`Chat history save error: ${saveError.message}`);
+      });
     }
   }, [authChecked, sessions, userEmail, userId, projectReady]);
 
@@ -1486,6 +1526,7 @@ export default function Home() {
   async function runRequest(requestMessages: ChatTurn[], sessionId: string, requestId: string, requestSettings: AppSettings = settings, retryOf?: string): Promise<ChatTurn[]> {
     const controller = new AbortController();
     generationController.current = controller;
+    if (!premium) requestSettings = standardSettings(requestSettings);
     setGenerationPhase("providers");
     setGenerationModelCount((["GPT", "Gemini", "Claude"] as ProviderName[]).filter(p => requestSettings[p].enabled).length);
     try {
@@ -1826,6 +1867,13 @@ export default function Home() {
     setProjects(current => current.map(p => p.id === project.id ? { ...p, name } : p));
   }
 
+  function refreshUnlockedItems() {
+    if (!workspace?.lockedChats && !workspace?.lockedProjects) return;
+    setAuthChecked(false);
+    setGuestRetryNonce(value => value + 1);
+    void refreshUsageSummary();
+  }
+
   async function deleteProject(project: Project) {
     if (projectBusy || isLoading || isReadingFiles || !userId || !projectReady) return;
     if (!window.confirm(`Delete project "${project.name}"? Its chats will move to Chats. Shared project files will be removed.`)) return;
@@ -1836,6 +1884,7 @@ export default function Home() {
       const { data, error } = await supabase.from("projects").delete().eq("id", project.id).eq("user_id", userId).select("id");
       if (error) throw error;
       if (!data?.length) throw new Error("Project was not deleted. Refresh and try again.");
+      refreshUnlockedItems();
       setProjects(current => current.filter(p => p.id !== project.id));
       setSessions(current => current.map(session => session.project_id === project.id ? { ...session, project_id: null } : session));
       setExpandedFolders(current => current.filter(id => id !== project.id));
@@ -2118,14 +2167,14 @@ export default function Home() {
     if (!window.confirm(`Delete "${session.title}"?`)) return;
 
     const remaining = sessions.filter((item) => item.id !== session.id);
-    if (!remaining.length) {
+    if (!remaining.length && !workspace?.lockedChats) {
       const newSession = { ...createChatSession(), project_id: null };
       setSessions([newSession]);
       setActiveChatId(newSession.id);
       setSelectedProjectId(null);
     } else {
       setSessions(remaining);
-      if (session.id === activeChatId) {
+      if (session.id === activeChatId && remaining.length) {
         setActiveChatId(remaining[0].id);
         setSelectedProjectId(remaining[0].project_id ?? null);
       }
@@ -2133,6 +2182,7 @@ export default function Home() {
     if (userId) {
       supabase.from("chat_sessions").delete().eq("id", session.id).eq("user_id", userId).then(({ error: deleteError }) => {
         if (deleteError) setProfileSyncError(`Chat delete error: ${deleteError.message}`);
+        else refreshUnlockedItems();
       });
     }
     setInput("");
@@ -2231,6 +2281,12 @@ export default function Home() {
           <p className={styles.statusLine}>{error || profileSyncError}</p>
         </div>}
         <nav className={styles.folderTree} aria-label="Chats and project folders">
+          {workspace && (workspace.lockedChats > 0 || workspace.lockedProjects > 0) && (
+            <button type="button" className={styles.profileButton} onClick={() => { setSettingsTab(1); setShowSettings(true); }}>
+              {workspace.lockedChats} locked {workspace.lockedChats === 1 ? "chat" : "chats"} · {workspace.lockedProjects} locked {workspace.lockedProjects === 1 ? "project" : "projects"}
+              <br />View plans
+            </button>
+          )}
           <div className={styles.historyHeader}>
             <p className={styles.mutedLabel}>Projects</p>
             <button type="button" className={`${styles.folderAction} ${styles.addAction} ${styles.newProjectButton}`} title={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} data-tooltip={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} aria-label="New project folder"
@@ -2354,7 +2410,7 @@ export default function Home() {
               onClose={() => setShowSettings(false)}
               selected={settingsTab}
               onSelect={setSettingsTab}
-              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={usageSummary?.plan === "premium" && ["active", "trialing"].includes(usageSummary.subscriptionStatus)} request={authenticatedFetch}
+              shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={premium} request={authenticatedFetch}
                 onRequireAccount={() => { setShowAccountForm(true); if (authMode !== "verify") switchAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId, _balance, openSettings) => {
                   setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]);
@@ -2539,7 +2595,7 @@ export default function Home() {
               <select className={styles.settingsInput} value={settings[provider].perspective}
                 onChange={event => setSettings(current => ({ ...current, [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) } }))}
                 aria-label={`${provider} perspective`} disabled={isLoading}>
-                {perspectiveOptions(customMode?.name ?? "Custom", ownedCosmetics).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+                {perspectiveOptions(customMode?.name ?? "Custom", activeModeItems).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
               </select>
               </span>
               </div>
@@ -2775,7 +2831,7 @@ export default function Home() {
                     })()}
                     isGuest={isGuest}
                     customModeName={customMode?.name ?? "Custom"}
-                    ownedModeItemIds={ownedCosmetics}
+                    ownedModeItemIds={activeModeItems}
                     onRequireAccount={() => { if (authMode !== "verify") switchAuthMode("signup"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}
                     defaultOpen={settings.consensusDropdownDefaultOpen}
                   >
@@ -3004,14 +3060,14 @@ export default function Home() {
                     ...current,
                     [provider]: { ...current[provider], perspective: normalizeModelPerspective(event.target.value) },
                   }))}>
-                  {perspectiveOptions(customMode?.name ?? "Custom", ownedCosmetics).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+                  {perspectiveOptions(customMode?.name ?? "Custom", activeModeItems).map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
                 </select>
                 </span>
                 </div>
                 {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
                 </div>
               ))}
-              {ownedCosmetics.includes(SMART_ROUTING_ITEM_ID) && <label className={styles.smartRoutingPickerRow}>
+              {activeModeItems.includes(SMART_ROUTING_ITEM_ID) && <label className={styles.smartRoutingPickerRow}>
                 <span>
                   <input type="checkbox" checked={settings.smartRouting}
                     onChange={event => setSettings(current => ({ ...current, smartRouting: event.target.checked }))} />
