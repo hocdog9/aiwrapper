@@ -662,6 +662,7 @@ export default function Home() {
   const projectFileInputRef = useRef<HTMLInputElement | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const sessionsRef = useRef<ChatSession[]>([]);
+  const chatSaves = useRef(new Map<string, { latest: ChatSession; saved: boolean; pending: Promise<void> }>());
   const [activeChatId, setActiveChatIdState] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [processingSessionId, setProcessingSessionId] = useState<string | null>(null);
@@ -1220,6 +1221,7 @@ export default function Home() {
       setGuestError("");
       setProjectReady(false);
       setProjects([]);
+      chatSaves.current.clear();
       setSessions([]);
       window.localStorage.removeItem(CHAT_HISTORY_KEY);
       let confirmedId: string | null;
@@ -1319,6 +1321,9 @@ export default function Home() {
         setProfileSyncError(`Chat history error: ${chatError.message}`);
       } else if (remoteChats?.length) {
         const nextSessions = sortChatsByPinAndActivity((remoteChats as ChatSession[]).map(hydrateSessionResults));
+        for (const session of nextSessions) {
+          chatSaves.current.set(session.id, { latest: session, saved: true, pending: Promise.resolve() });
+        }
         setSessions(nextSessions);
         setActiveChatId(nextSessions[0].id);
         setSelectedProjectId(nextSessions[0].project_id ?? null);
@@ -1425,26 +1430,46 @@ export default function Home() {
   }, [savedSettings, settingsRecord, settingsLoaded, userId, authChecked, isGuest]);
 
   useEffect(() => {
-    if (authChecked && userId && sessions.length && projectReady) {
-      supabase.from("chat_sessions").upsert(sessions.map((session) => ({
-        id: session.id,
-        user_id: userId,
-        title: session.title,
-        pinned: session.pinned === true,
-        project_id: session.project_id ?? null,
-        chat: session.chat,
-        result: session.result,
-        updated_at: session.updated_at,
-      }))).then(({ error: saveError }) => {
-        if (saveError && /(?:FREE|WORKSPACE)_CHAT_LIMIT/.test(saveError.message)) {
+    if (!authChecked || !userId || !projectReady) return;
+    const saves = chatSaves.current;
+    for (const session of sessions) {
+      const previous = saves.get(session.id);
+      if (previous?.latest === session) continue;
+      const save = previous ?? { latest: session, saved: false, pending: Promise.resolve() };
+      save.latest = session;
+      saves.set(session.id, save);
+
+      // A new ID is invisible to the Active chats policy until its insert commits.
+      // Serialize writes for this chat so a fast first message follows the insert.
+      save.pending = save.pending.then(async () => {
+        if (saves.get(session.id) !== save || save.latest !== session) return;
+        const values = {
+          title: session.title,
+          pinned: session.pinned === true,
+          project_id: session.project_id ?? null,
+          chat: session.chat,
+          result: session.result,
+          updated_at: session.updated_at,
+        };
+        const table = supabase.from("chat_sessions");
+        const result = save.saved
+          ? await table.update(values).eq("id", session.id).eq("user_id", userId).select("id")
+          : await table.insert({ ...values, id: session.id, user_id: userId });
+        if (saves.get(session.id) !== save) return;
+        if (!result.error && (!save.saved || result.data?.length)) {
+          save.saved = true;
+          setProfileSyncError(current => current.startsWith("Chat history save error:") ? "" : current);
+        } else if (result.error && /(?:FREE|WORKSPACE)_CHAT_LIMIT/.test(result.error.message)) {
           // A concurrent save can fill the last available slot.
           setProfileSyncError(current => current.startsWith("Chat history save error:") ? "" : current);
-        } else if (saveError?.message.includes("PREMIUM_UPLOAD_REQUIRED")) {
+        } else if (result.error?.message.includes("PREMIUM_UPLOAD_REQUIRED")) {
           setAttachmentError(UPLOADS_REQUIRE_PREMIUM);
-        } else if (saveError) setProfileSyncError(`Chat history save error: ${saveError.message}`);
+        } else {
+          setProfileSyncError("Chat history save error: This chat could not be saved. Check your connection and plan.");
+        }
       });
     }
-  }, [authChecked, sessions, userEmail, userId, projectReady]);
+  }, [authChecked, sessions, userId, projectReady]);
 
   useEffect(() => {
     const storedTheme = window.localStorage.getItem(THEME_KEY);
@@ -2234,8 +2259,26 @@ export default function Home() {
     setBrowserDataNotice("Merune’s local theme, sidebar layout, chat cache, and pending referral data were cleared. Authentication remains active.");
   }
 
-  function deleteChat(session: ChatSession) {
+  async function deleteChat(session: ChatSession) {
     if (!window.confirm(`Delete "${session.title}"?`)) return;
+
+    const save = chatSaves.current.get(session.id);
+    if (userId && save) {
+      setProjectBusy(true);
+      await save.pending;
+      if (chatSaves.current.get(session.id) !== save) {
+        setProjectBusy(false);
+        return;
+      }
+      const { error: deleteError } = await supabase.from("chat_sessions").delete().eq("id", session.id).eq("user_id", userId);
+      setProjectBusy(false);
+      if (deleteError) {
+        setProfileSyncError("Could not delete this chat. Please try again.");
+        return;
+      }
+      chatSaves.current.delete(session.id);
+      refreshUnlockedItems();
+    }
 
     const remaining = sessions.filter((item) => item.id !== session.id);
     if (!remaining.length && !workspace?.lockedChats) {
@@ -2249,12 +2292,6 @@ export default function Home() {
         setActiveChatId(remaining[0].id);
         setSelectedProjectId(remaining[0].project_id ?? null);
       }
-    }
-    if (userId) {
-      supabase.from("chat_sessions").delete().eq("id", session.id).eq("user_id", userId).then(({ error: deleteError }) => {
-        if (deleteError) setProfileSyncError(`Chat delete error: ${deleteError.message}`);
-        else refreshUnlockedItems();
-      });
     }
     setInput("");
                   setPastedImages([]);
@@ -2457,7 +2494,7 @@ export default function Home() {
                   <path d="m16 3 5 5L8 21H3v-5ZM14 5l5 5" />
                 </svg>
               </button>
-              <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={chatMutationBusy} data-tooltip="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) deleteChat(session); }}>
+              <button type="button" className={`${styles.folderAction} ${styles.dangerAction}`} disabled={chatMutationBusy} data-tooltip="Delete chat" aria-label="Delete chat" onClick={() => { const session = sessions.find(s => s.id === chatMenu); setChatMenu(null); if (session) void deleteChat(session); }}>
                 <TrashIcon />
               </button>
             </div>

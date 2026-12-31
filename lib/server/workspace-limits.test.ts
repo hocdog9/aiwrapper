@@ -157,6 +157,13 @@ test("downgrades lock excess workspace rows and restore them on renewal", async 
     await db.exec(`set request.jwt.claim.sub = '${other}'`);
     assert.deepEqual((await db.query("select * from chat_sessions")).rows, []);
     assert.deepEqual(await status(7), { premium: false, lockedChats: 0, lockedProjects: 0, canChat: true });
+    // A new row is absent from the visible IDs before the insert. An upsert
+    // checks SELECT visibility at that point, even when there is no conflict.
+    const newChat = `insert into chat_sessions(id,user_id,title) values ('${id(8)}','${other}','New chat')`;
+    await assert.rejects(db.exec(`${newChat} on conflict(id) do update set title=excluded.title`), /Active chats/);
+    await db.exec(newChat);
+    await db.exec(`update chat_sessions set title='First question' where id='${id(8)}'`);
+    assert.deepEqual((await db.query("select title from chat_sessions")).rows, [{ title: "First question" }]);
     await db.exec(`reset role; update user_billing set plan_id='premium', subscription_period_end=now()+interval '1 day';
       set request.jwt.claim.sub = '${owner}'; set role authenticated`);
     assert.equal((await db.query("select * from chat_sessions")).rows.length, 2);
