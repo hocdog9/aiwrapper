@@ -89,13 +89,11 @@
 
 .mobileSidebarBackdrop { display: none; }
 
-.sidebar button[data-tooltip],
-.chatMenu button[data-tooltip] {
+:is(.sidebar button, .chatMenu button, .composerUploadButton, .providerCheck, .upgradeFeature, .upgradeButton, .shopCard button)[data-tooltip] {
   position: relative;
 }
 
-.sidebar button[data-tooltip]::before,
-.chatMenu button[data-tooltip]::before {
+:where(.sidebar button, .chatMenu button, .composerUploadButton, .providerCheck, .upgradeFeature, .upgradeButton, .shopCard button)[data-tooltip]::before {
   content: attr(data-tooltip);
   position: absolute;
   z-index: 80;
@@ -111,6 +109,28 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity .12s ease, transform .12s ease;
+}
+
+:is(.composerUploadButton, .providerCheck, .upgradeFeature, .upgradeButton, .shopCard button)[data-tooltip]::before {
+  bottom: calc(100% + 7px);
+  left: 0;
+  max-width: min(220px, 70vw);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+}
+
+.shopCard button[data-tooltip]::before,
+.upgradeButton[data-tooltip]::before {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+[data-tooltip]:hover::before,
+[data-tooltip]:focus-visible::before,
+.providerCheck[data-tooltip]:has(:focus-visible)::before {
+  opacity: 1;
 }
 
 .sidebar button[data-tooltip]::before {
@@ -133,6 +153,10 @@
   transform: translateY(-3px);
 }
 
+.folderHeading .addAction[data-tooltip]::before {
+  max-width: 132px;
+}
+
 .chatMenu button[data-tooltip]::before {
   top: 50%;
   left: calc(100% + 7px);
@@ -148,7 +172,6 @@
 
 .sidebar button[data-tooltip]:hover::before,
 .sidebar button[data-tooltip]:focus-visible::before {
-  opacity: 1;
   transform: translate(0, -50%);
 }
 
@@ -159,7 +182,6 @@
 
 .chatMenu button[data-tooltip]:hover::before,
 .chatMenu button[data-tooltip]:focus-visible::before {
-  opacity: 1;
   transform: translate(0, -50%);
 }
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { MONTHLY_PREMIUM, type BillingInterval } from "@/lib/billing-plans";
 import { subscriptionRewardCredits } from "@/lib/subscription-rewards";
-import { FREE_CHAT_LIMIT, FREE_MODEL_LIMIT, FREE_PROJECT_LIMIT, PREMIUM_CHAT_LIMIT, PREMIUM_MODEL_LIMIT, PREMIUM_PROJECT_LIMIT } from "@/lib/workspace-limits";
+import { FREE_CHAT_LIMIT, FREE_MODEL_LIMIT, FREE_PROJECT_LIMIT, PREMIUM_CHAT_LIMIT, PREMIUM_PROJECT_LIMIT } from "@/lib/workspace-limits";
 import { BUSINESS_DETAILS } from "@/lib/legal";
 import styles from "../page.module.css";
 
@@ -20,7 +20,7 @@ type PricingProps = {
 
 function planFeatures(interval: BillingInterval) {
   return [
-    { label: "Compare answers", free: `Up to ${FREE_MODEL_LIMIT} models`, premium: `Up to ${PREMIUM_MODEL_LIMIT} models` },
+    { label: "Compare answers", free: `Up to ${FREE_MODEL_LIMIT} models`, premium: "All models" },
     {
       label: "Workspace limits",
       free: <>{FREE_CHAT_LIMIT} chats<br />{FREE_PROJECT_LIMIT} project</>,

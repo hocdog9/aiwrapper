@@ -318,17 +318,20 @@ function ProviderCheckbox({ provider, settings, disabled, onChange, onUpgrade }:
   onChange: (settings: AppSettings) => void;
   onUpgrade?: () => void;
 }) {
+  const hintId = useId();
   const enabled = settings[provider].enabled;
   const count = PROVIDERS.filter(name => settings[name].enabled).length;
   const atLimit = !enabled && !!onUpgrade && count >= FREE_MODEL_LIMIT;
-  return <label className={styles.providerCheck}>
+  const hint = atLimit ? `Free allows ${FREE_MODEL_LIMIT} models. Upgrade to compare all three.` : undefined;
+  return <label className={styles.providerCheck} data-tooltip={hint}>
     <input type="checkbox" checked={enabled} disabled={disabled || (enabled && count === 1)}
-      title={atLimit ? "Upgrade to Premium to compare three models" : undefined}
+      aria-describedby={hint ? hintId : undefined}
       onChange={event => {
         if (atLimit) return onUpgrade?.();
         onChange({ ...settings, [provider]: { ...settings[provider], enabled: event.target.checked } });
       }} />
     {provider}
+    {hint && <span id={hintId} hidden>{hint}</span>}
   </label>;
 }
 
@@ -560,7 +563,7 @@ function ConsensusDetails({
             </span>
             <small>Choose each selected provider’s model automatically.</small>
           </label>}
-          {onUpgrade && <button type="button" className={styles.profileButton} onClick={upgradeFromRerun}>Upgrade for 3 models, Premium modes and Smart Routing</button>}
+          {onUpgrade && <button type="button" className={`${styles.profileButton} ${styles.upgradeButton}`} data-tooltip="Free allows two models and Standard mode." onClick={upgradeFromRerun}>Upgrade for 3 models, Premium modes and Smart Routing</button>}
           <div className={styles.rerunPickerFooter}>
             <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} onClick={() => { setRerunOpen(false); onRetry(rerunSettings); }}>
               <span aria-hidden="true">↻</span> Rerun
@@ -1166,6 +1169,11 @@ export default function Home() {
   const chatLimitReached = sessions.length + (workspace?.lockedChats ?? 0) >= workspaceLimits.chatLimit;
   const projectLimitReached = projects.length + (workspace?.lockedProjects ?? 0) >= workspaceLimits.projectLimit;
   const workspaceLimitLabel = workspaceLimits.premium ? "Premium" : "Free";
+  const chatHint = !chatLimitReached ? "New chat" : premium ? "Premium chat limit reached" :
+    `Free allows ${workspaceLimits.chatLimit} chats. Upgrade for more.`;
+  const projectHint = !projectLimitReached ? "New project folder" : premium ? "Premium project limit reached" :
+    `Free allows ${workspaceLimits.projectLimit} project. Upgrade for more.`;
+  const uploadHint = canUpload ? "Upload files" : "File uploads require Premium.";
   const formatWorkspaceLimit = (value: number) => Number.isFinite(value) ? value.toString() : "unlimited";
 
   const previousAccess = useRef<{ userId: string; premium: boolean } | null>(null);
@@ -2344,6 +2352,8 @@ export default function Home() {
           <p className={styles.statusLine}>{error || profileSyncError}</p>
         </div>}
         <nav className={styles.folderTree} aria-label="Chats and project folders">
+          <span hidden id="project-limit-hint">{projectHint}</span>
+          <span hidden id="chat-limit-hint">{chatHint}</span>
           {workspace && (workspace.lockedChats > 0 || workspace.lockedProjects > 0) && (
             <button type="button" className={styles.profileButton} onClick={openUpgrade}>
               {workspace.lockedChats} locked {workspace.lockedChats === 1 ? "chat" : "chats"} · {workspace.lockedProjects} locked {workspace.lockedProjects === 1 ? "project" : "projects"}
@@ -2352,7 +2362,7 @@ export default function Home() {
           )}
           <div className={styles.historyHeader}>
             <p className={styles.mutedLabel}>Projects</p>
-            <button type="button" className={`${styles.folderAction} ${styles.addAction} ${styles.newProjectButton}`} title={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} data-tooltip={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} aria-label="New project folder"
+            <button type="button" className={`${styles.folderAction} ${styles.addAction} ${styles.newProjectButton}`} data-tooltip={projectHint} aria-describedby={projectLimitReached ? "project-limit-hint" : undefined} aria-label="New project folder"
               disabled={!projectReady || projectBusy || isLoading || isReadingFiles || (premium && projectLimitReached)} onClick={() => void createProject()}>
               {folderIcon}<span aria-hidden="true">+</span>
             </button>
@@ -2370,8 +2380,8 @@ export default function Home() {
                 {folderIcon}<span>{project.name}</span><i className={styles.disclosureChevron} aria-hidden="true" />
               </button>
               <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={navigationBusy || !projectReady || (premium && chatLimitReached)}
-                title={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : `New chat in ${project.name}`}
-                data-tooltip={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat in project"}
+                data-tooltip={chatLimitReached ? chatHint : "New chat in project"}
+                aria-describedby={chatLimitReached ? "chat-limit-hint" : undefined}
                 aria-label={`New chat in ${project.name}`} onClick={() => startProjectChat(project.id)}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
                   <path d="M12 5v14M5 12h14" />
@@ -2391,7 +2401,7 @@ export default function Home() {
                 {!sessions.some(session => session.project_id === project.id) && <p className={styles.settingsNote}>Start a chat here or drop an existing chat into the project.</p>}
                 {activeProject?.id === project.id && <details className={styles.folderTools}>
                   <summary>Project files</summary>
-                  <button type="button" className={`${styles.profileButton} ${styles.projectUploadButton}`} disabled={chatMutationBusy} onClick={() => openFilePicker(projectFileInputRef.current)} aria-label={uploadLabel} title={uploadLabel}><UploadIcon /></button>
+                  <button type="button" className={`${styles.profileButton} ${styles.projectUploadButton}`} disabled={chatMutationBusy} onClick={() => openFilePicker(projectFileInputRef.current)} aria-label={uploadLabel} data-tooltip={uploadHint}><UploadIcon /></button>
                   {!canUpload && <p className={styles.settingsNote}>{UPLOADS_REQUIRE_PREMIUM}</p>}
                   <input hidden ref={projectFileInputRef} type="file" accept={FILE_ACCEPT} multiple onChange={event => {
                     void attachFiles(Array.from(event.target.files ?? []), project.id);
@@ -2408,7 +2418,7 @@ export default function Home() {
           <div className={`${styles.historyHeader} ${styles.personalChatsHeader} ${dropFolder === "personal" ? styles.folderDrop : ""}`}
             {...folderDropHandlers(null)}>
             <p className={styles.mutedLabel}>Chats</p>
-            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={premium && chatLimitReached} onClick={startNewChat} aria-label="New chat" title={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat"} data-tooltip={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat"}>
+            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={premium && chatLimitReached} onClick={startNewChat} aria-label="New chat" data-tooltip={chatHint} aria-describedby={chatLimitReached ? "chat-limit-hint" : undefined}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
               </svg>
@@ -2456,7 +2466,7 @@ export default function Home() {
           <div className={styles.chatMenuSectionHeader}>
             <h2 className={styles.chatMenuTitle}>Move chat to</h2>
             <button type="button" className={`${styles.folderAction} ${styles.addAction} ${styles.newProjectButton}`} disabled={chatMutationBusy || !projectReady}
-              aria-label="Create a new project and move this chat" data-tooltip="New project folder" onClick={() => void createProject(chatMenu)}>
+              aria-label="Create a new project and move this chat" data-tooltip={projectHint} aria-describedby={projectLimitReached ? "project-limit-hint" : undefined} onClick={() => void createProject(chatMenu)}>
               {folderIcon}<span aria-hidden="true">+</span>
             </button>
           </div>
@@ -2775,7 +2785,7 @@ export default function Home() {
                   <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={unlocked} /></p>
                 ) : (
                   <button type="button" className={`${styles.mutedLabel} ${styles.featureLockHeading} ${styles.upgradeFeature}`}
-                    onClick={openUpgrade} aria-label={`Upgrade to Premium for ${item.name}`}>
+                    onClick={openUpgrade} data-tooltip="This upgrade requires Premium." aria-label={`Upgrade to Premium for ${item.name}`}>
                     {item.name} <FeatureLockIcon unlocked={false} />
                   </button>
                 )}
@@ -3080,7 +3090,7 @@ export default function Home() {
           />
           <div className={styles.composerInlineActions}>
           <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isReadingFiles}
-            onClick={() => openFilePicker(fileInputRef.current)} aria-label={uploadLabel} title={uploadLabel}>
+            onClick={() => openFilePicker(fileInputRef.current)} aria-label={uploadLabel} data-tooltip={uploadHint}>
             <UploadIcon />
           </button>
           <details ref={modelPickerRef} className={styles.modelPicker} onToggle={event => { if (event.currentTarget.open) setModelRefresh(value => value + 1); }} onKeyDown={event => {
@@ -3122,7 +3132,7 @@ export default function Home() {
                 {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
                 </div>
               ))}
-              {!premium && <button type="button" className={styles.profileButton} onClick={openUpgrade}>Upgrade for 3 models, Premium modes and Smart Routing</button>}
+              {!premium && <button type="button" className={`${styles.profileButton} ${styles.upgradeButton}`} data-tooltip="Free allows two models and Standard mode." onClick={openUpgrade}>Upgrade for 3 models, Premium modes and Smart Routing</button>}
               {activeModeItems.includes(SMART_ROUTING_ITEM_ID) && <label className={styles.smartRoutingPickerRow}>
                 <span>
                   <input type="checkbox" checked={settings.smartRouting}

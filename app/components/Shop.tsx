@@ -373,6 +373,7 @@ export default function Shop({ userId, premium, isGuest, customModeOwned, ownedI
                 : item.id === "unlimited-projects" ? "Remove the 5-project Premium limit while your subscription is active."
                 : "Choose an appropriate available model version for each selected provider based on the current question and measured reliability. Your selected providers stay unchanged."}</p>}
           <button type="button" className={`${styles.profileButton} ${!owned || needsUpgrade ? styles.purchaseButton : ""}`}
+            data-tooltip={needsUpgrade ? "This upgrade requires Premium." : undefined}
             disabled={cosmeticBusy || (!needsUpgrade && !owned && (wallet?.balance ?? 0) < item.price)}
             onClick={() => {
               if (needsUpgrade) return onUpgrade();
