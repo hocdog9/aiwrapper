@@ -23,6 +23,7 @@ import { CUSTOM_MODE_ITEM_ID, SMART_ROUTING_ITEM_ID } from "../shop";
 import { classifySmartRoute, selectSmartModel, type ModelMeasurement } from "../smart-routing";
 import { hasCurrentLegalAcceptance } from "./legal-acceptance";
 import { hasFileAttachments, UPLOADS_REQUIRE_PREMIUM } from "../file-attachments";
+import { modelLimit } from "../workspace-limits";
 
 type ChatMessage = { role: string; content: string; images?: ImageAttachment[] };
 type ProviderChoice = { enabled?: boolean; model?: string; perspective?: ModelPerspective };
@@ -52,6 +53,10 @@ type ConsensusPayload = {
 
 function safeErrorResponse(error: string, status: number) {
   return NextResponse.json({ error }, { status });
+}
+
+function premiumRequired(error: string) {
+  return NextResponse.json({ error, upgradeRequired: true }, { status: 403 });
 }
 
 function mapDatabaseError(error: { message?: string; code?: string }): { message: string; status: number } {
@@ -204,22 +209,27 @@ export async function processConsensusRequest(request: NextRequest, onPhase?: (p
     if (controls.paused || controls.disabled.includes("user:" + context.user.id) ||
         (context.user.is_anonymous && controls.disabled.includes("guest"))) return safeErrorResponse(controls.message, 503);
 
-    const billingMode = await getBillingMode(context);
-    const { models: modelAllowlist, defaults } = await getModelOptions(context, billingMode);
     const smartRouting = requestSettings.smartRouting === true;
     const uploads = hasFileAttachments(cleaned.messages);
     const routedModels: Partial<Record<ProviderName, string>> = {};
     const selectedPerspectives = selectedProviders.map(provider => normalizeModelPerspective(requestSettings[provider]?.perspective));
     const { data: workspace, error: workspaceError } = await context.userClient.rpc("workspace_status", { p_conversation: conversationId });
     if (workspaceError || !workspace) return safeErrorResponse("Workspace access is temporarily unavailable.", 503);
-    if (!workspace.canChat) return safeErrorResponse("This chat is outside your plan limit. Open an available chat or upgrade to Premium.", 403);
-    if (context.user.is_anonymous || !workspace.premium) {
-      if (uploads) return safeErrorResponse(UPLOADS_REQUIRE_PREMIUM, 403);
-      if (smartRouting) return safeErrorResponse("Smart Routing requires an active Premium subscription.", 403);
+    if (!workspace.canChat) return premiumRequired("This chat is outside your plan limit. Open an available chat or upgrade to Premium.");
+    const premium = !context.user.is_anonymous && workspace.premium === true;
+    const limit = modelLimit(premium);
+    if (selectedProviders.length > limit) {
+      return premiumRequired(`Free includes up to ${limit} models per question. Upgrade to Premium to compare all three.`);
+    }
+    if (!premium) {
+      if (uploads) return premiumRequired(UPLOADS_REQUIRE_PREMIUM);
+      if (smartRouting) return premiumRequired("Smart Routing requires an active Premium subscription.");
       if (selectedPerspectives.some(mode => mode !== "standard")) {
-        return safeErrorResponse("Custom perspectives require an active Premium subscription. Choose Standard to continue.", 403);
+        return premiumRequired("Custom perspectives require an active Premium subscription. Choose Standard to continue.");
       }
     }
+    const billingMode = await getBillingMode(context);
+    const { models: modelAllowlist, defaults } = await getModelOptions(context, billingMode);
     if (smartRouting) {
       const ownership = await context.adminClient.from("shop_purchases").select("item_id")
         .eq("user_id", context.user.id).eq("item_id", SMART_ROUTING_ITEM_ID).maybeSingle();

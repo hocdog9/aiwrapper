@@ -35,7 +35,7 @@ import SettingsTabs from "./components/SettingsTabs";
 import Shop from "./components/Shop";
 import Pricing from "./components/Pricing";
 import AccountUsage from "./components/AccountUsage";
-import { getWorkspaceLimits } from "@/lib/workspace-limits";
+import { FREE_MODEL_LIMIT, getWorkspaceLimits, modelLimit } from "@/lib/workspace-limits";
 import { answerVotes } from "@/lib/share-card";
 import { GuestInitializationError, guestFailureCode, guestFailureMessage, restoreBrowserSession, type GuestInitializationPhase } from "@/lib/guest-session";
 import { COMPOSER_EXAMPLE_PROMPTS, nextComposerPromptIndex } from "@/lib/composer-prompts";
@@ -101,6 +101,7 @@ type ChatSession = {
 };
 
 type ProviderName = "GPT" | "Gemini" | "Claude";
+const PROVIDERS: ProviderName[] = ["GPT", "Gemini", "Claude"];
 type ModelCatalog = Record<ProviderName, string[]>;
 type UsageSummary = {
   plan: "free" | "premium";
@@ -273,10 +274,12 @@ function createChatSession(): ChatSession {
   };
 }
 
-function standardSettings(settings: AppSettings): AppSettings {
+function freeSettings(settings: AppSettings): AppSettings {
   const standard = { ...settings, smartRouting: false };
-  for (const provider of ["GPT", "Gemini", "Claude"] as const) {
-    standard[provider] = { ...settings[provider], perspective: "standard" };
+  // Keep saved Premium choices intact until the user changes the selection.
+  const selected = PROVIDERS.filter(provider => settings[provider].enabled).slice(0, FREE_MODEL_LIMIT);
+  for (const provider of PROVIDERS) {
+    standard[provider] = { ...settings[provider], enabled: selected.includes(provider), perspective: "standard" };
   }
   return standard;
 }
@@ -308,9 +311,29 @@ function normalizeSettings(settings: Partial<AppSettings>): AppSettings {
   };
 }
 
+function ProviderCheckbox({ provider, settings, disabled, onChange, onUpgrade }: {
+  provider: ProviderName;
+  settings: AppSettings;
+  disabled: boolean;
+  onChange: (settings: AppSettings) => void;
+  onUpgrade?: () => void;
+}) {
+  const enabled = settings[provider].enabled;
+  const count = PROVIDERS.filter(name => settings[name].enabled).length;
+  const atLimit = !enabled && !!onUpgrade && count >= FREE_MODEL_LIMIT;
+  return <label className={styles.providerCheck}>
+    <input type="checkbox" checked={enabled} disabled={disabled || (enabled && count === 1)}
+      title={atLimit ? "Upgrade to Premium to compare three models" : undefined}
+      onChange={event => {
+        if (atLimit) return onUpgrade?.();
+        onChange({ ...settings, [provider]: { ...settings[provider], enabled: event.target.checked } });
+      }} />
+    {provider}
+  </label>;
+}
+
 function getEnabledProviderLabel(settings: AppSettings): string {
-  const providers = (["GPT", "Gemini", "Claude"] as ProviderName[])
-    .filter((provider) => settings[provider].enabled);
+  const providers = PROVIDERS.filter(provider => settings[provider].enabled);
   return providers.length ? providers.join(", ") : "selected models";
 }
 
@@ -399,6 +422,7 @@ function ConsensusDetails({
   question,
   isGuest,
   onRequireAccount,
+  onUpgrade,
   customModeName,
   ownedModeItemIds,
   defaultOpen = false,
@@ -414,6 +438,7 @@ function ConsensusDetails({
   question: string;
   isGuest: boolean;
   onRequireAccount: () => void;
+  onUpgrade?: () => void;
   customModeName: string;
   ownedModeItemIds: string[];
   defaultOpen?: boolean;
@@ -422,7 +447,12 @@ function ConsensusDetails({
   const comparison = result.comparison;
   const [open, setOpen] = useState(defaultOpen);
   const [rerunOpen, setRerunOpen] = useState(false);
-  const [rerunSettings, setRerunSettings] = useState<AppSettings>(() => normalizeSettings(settings));
+  const [rerunChoices, setRerunSettings] = useState<AppSettings>(() => normalizeSettings(settings));
+  const rerunSettings = onUpgrade ? freeSettings(rerunChoices) : rerunChoices;
+  function upgradeFromRerun() {
+    setRerunOpen(false);
+    onUpgrade?.();
+  }
   const [shareOpen, setShareOpen] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [shareError, setShareError] = useState("");
@@ -502,17 +532,12 @@ function ConsensusDetails({
             <p className={styles.modelPickerTitle}>Models for this rerun</p>
             <button type="button" className={styles.settingsCloseButton} aria-label="Close rerun model picker" title="Close" onClick={() => setRerunOpen(false)}>×</button>
           </div>
-          {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => {
-            const enabledCount = (["GPT", "Gemini", "Claude"] as ProviderName[]).filter(item => rerunSettings[item].enabled).length;
+          {PROVIDERS.map(provider => {
             const options = modelCatalog[provider];
             return <div key={provider}>
               <div className={styles.modelPickerRow}>
-                <label className={styles.providerCheck}>
-                  <input type="checkbox" checked={rerunSettings[provider].enabled}
-                    disabled={!options.length || (rerunSettings[provider].enabled && enabledCount === 1)}
-                    onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], enabled: event.target.checked } }))} />
-                  {provider}
-                </label>
+                <ProviderCheckbox provider={provider} settings={rerunSettings} disabled={!options.length}
+                  onChange={setRerunSettings} onUpgrade={onUpgrade && upgradeFromRerun} />
                 <span className={styles.selectWrap}><select className={styles.settingsInput} value={rerunSettings[provider].model}
                   aria-label={`${provider} model for this rerun`} disabled={!rerunSettings[provider].enabled || rerunSettings.smartRouting}
                   onChange={event => setRerunSettings(current => ({ ...current, [provider]: { ...current[provider], model: event.target.value, manualModel: true } }))}>
@@ -535,6 +560,7 @@ function ConsensusDetails({
             </span>
             <small>Choose each selected provider’s model automatically.</small>
           </label>}
+          {onUpgrade && <button type="button" className={styles.profileButton} onClick={upgradeFromRerun}>Upgrade for 3 models, Premium modes and Smart Routing</button>}
           <div className={styles.rerunPickerFooter}>
             <button type="button" className={`${styles.profileButton} ${styles.purchaseButton}`} onClick={() => { setRerunOpen(false); onRetry(rerunSettings); }}>
               <span aria-hidden="true">↻</span> Rerun
@@ -712,6 +738,14 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(0);
   const accountOpen = showSettings && settingsTab === 1;
+  const focusPlans = useRef(false);
+  useEffect(() => {
+    if (!accountOpen || !focusPlans.current) return;
+    focusPlans.current = false;
+    const plans = document.getElementById("plans-title");
+    plans?.focus({ preventScroll: true });
+    plans?.scrollIntoView({ block: "start" });
+  }, [accountOpen]);
   const verifiedPlan = usageError || !usageSummary ? undefined : usageSummary.workspace?.premium ? "premium" : "free";
   const refreshUsageSummary = useCallback(async () => {
     usageRequest.current?.abort();
@@ -1125,7 +1159,7 @@ export default function Home() {
   const premium = !isGuest && !usageError && workspace?.premium === true;
   const workspaceLimits = getWorkspaceLimits(premium ? "premium" : "free", usageSummary?.subscriptionStatus, ownedCosmetics);
   const activeModeItems = premium ? ownedCosmetics : [];
-  const settings = useMemo(() => premium ? savedSettings : standardSettings(savedSettings), [premium, savedSettings]);
+  const settings = useMemo(() => premium ? savedSettings : freeSettings(savedSettings), [premium, savedSettings]);
   const canUpload = !isGuest && workspaceLimits.premium && !usageError &&
     Date.parse(usageSummary?.subscriptionPeriodEnd ?? usageSummary?.periodEnd ?? "") > Date.now();
   const uploadLabel = canUpload ? "Upload files" : UPLOADS_REQUIRE_PREMIUM;
@@ -1465,7 +1499,7 @@ export default function Home() {
           setSettings((current) => {
             const applyEconomy = payload.useEconomyDefaults && !current.economyDefaultsApplied;
             const nextSettings = { ...current, economyDefaultsApplied: true };
-            for (const provider of ["GPT", "Gemini", "Claude"] as ProviderName[]) {
+            for (const provider of PROVIDERS) {
               const available = payload.models?.[provider] ?? [];
               if (!payload.loaded?.[provider]) continue;
               if (!available.length) {
@@ -1476,9 +1510,8 @@ export default function Home() {
               const preferred = payload.defaults?.[provider] ?? available[0];
               nextSettings[provider] = { ...current[provider], model: preferred };
             }
-            const providers: ProviderName[] = ["GPT", "Gemini", "Claude"];
-            if (!providers.some(provider => nextSettings[provider].enabled)) {
-              const first = providers.find(provider => payload.models?.[provider].length);
+            if (!PROVIDERS.some(provider => nextSettings[provider].enabled)) {
+              const first = PROVIDERS.find(provider => payload.models?.[provider].length);
               if (first) nextSettings[first] = { ...nextSettings[first], enabled: true };
             }
             return nextSettings;
@@ -1526,9 +1559,9 @@ export default function Home() {
   async function runRequest(requestMessages: ChatTurn[], sessionId: string, requestId: string, requestSettings: AppSettings = settings, retryOf?: string): Promise<ChatTurn[]> {
     const controller = new AbortController();
     generationController.current = controller;
-    if (!premium) requestSettings = standardSettings(requestSettings);
+    if (!premium) requestSettings = freeSettings(requestSettings);
     setGenerationPhase("providers");
-    setGenerationModelCount((["GPT", "Gemini", "Claude"] as ProviderName[]).filter(p => requestSettings[p].enabled).length);
+    setGenerationModelCount(PROVIDERS.filter(p => requestSettings[p].enabled).length);
     try {
       const response = await authenticatedFetch("/api/chat", {
         signal: controller.signal,
@@ -1537,7 +1570,7 @@ export default function Home() {
         body: JSON.stringify({ messages: prepareProjectMessages(requestMessages, projectForChat(projects, sessions.find(session => session.id === sessionId))?.files, canUpload), settings: requestSettings, requestId, conversationId: sessionId, retryOf }),
       });
 
-      const { payload, ok } = await readGenerationResponse<ResponsePayload & { error?: string }>(response, phase => {
+      const { payload, ok } = await readGenerationResponse<ResponsePayload & { error?: string; upgradeRequired?: boolean }>(response, phase => {
         if (!controller.signal.aborted && generationController.current === controller) setGenerationPhase(phase);
       });
       if (controller.signal.aborted || generationController.current !== controller) return requestMessages;
@@ -1548,6 +1581,7 @@ export default function Home() {
 
       if (!ok) {
         await refreshUsageSummary();
+        if (payload.upgradeRequired) openUpgrade();
         const providerErrors = payload.errors?.length
           ? `\n${payload.errors.map((item) => `${item.provider}: ${item.message}`).join("\n")}`
           : "";
@@ -1656,12 +1690,32 @@ export default function Home() {
     }
   }
 
+  function changeProviders(next: AppSettings) {
+    if (premium) return setSettings(next);
+    setSettings(current => {
+      const updated = { ...current };
+      for (const provider of PROVIDERS) {
+        updated[provider] = { ...current[provider], enabled: next[provider].enabled };
+      }
+      return updated;
+    });
+  }
+
+  function openUpgrade() {
+    focusPlans.current = true;
+    setChatMenu(null);
+    setSettingsTab(1);
+    setShowSettings(true);
+  }
+
+  function openFilePicker(picker: HTMLInputElement | null) {
+    if (!canUpload) return openUpgrade();
+    picker?.click();
+  }
+
   async function attachFiles(files: File[], projectId?: string) {
     if (!files.length || readingFilesRef.current) return;
-    if (!canUpload) {
-      setAttachmentError(UPLOADS_REQUIRE_PREMIUM);
-      return;
-    }
+    if (!canUpload) return openUpgrade();
     readingFilesRef.current = true;
     setIsReadingFiles(true);
     setAttachmentError(null);
@@ -1724,7 +1778,11 @@ export default function Home() {
       validateAttachments(replyContent, pastedImages, attachedDocuments);
       prepareProjectMessages([...chat, { role: "user", content: attachmentPrompt(replyContent, attachedDocuments), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) }], activeProject?.files, canUpload);
     }
-    catch (error) { setAttachmentError(error instanceof Error ? error.message : "Invalid attachments."); return; }
+    catch (error) {
+      if (error instanceof Error && error.message === UPLOADS_REQUIRE_PREMIUM) return openUpgrade();
+      setAttachmentError(error instanceof Error ? error.message : "Invalid attachments.");
+      return;
+    }
 
     const userTurn: ChatTurn = { ...(replyTo ? { replyTo } : {}), role: "user", content: attachmentPrompt(replyContent, attachedDocuments), displayContent: trimmed, attachedFileNames: attachedDocuments.map(file => file.name), images: pastedImages, referenceDocuments: attachedDocuments.filter(file => file.pages).map(file => ({ name: file.name, pages: file.pages! })) };
     const title = (trimmed || attachedDocuments[0]?.name || pastedImages[0]?.name || "Image question").slice(0, 42);
@@ -1808,11 +1866,11 @@ export default function Home() {
   }
 
   function openProject(projectId: string | null) {
-    setSelectedProjectId(projectId);
     const existing = sessions.find(session => (session.project_id ?? null) === projectId);
     if (existing) setActiveChatId(existing.id);
     else {
       if (chatLimitReached) {
+        if (!premium) return openUpgrade();
         setProjectError(`${workspaceLimitLabel} includes ${formatWorkspaceLimit(workspaceLimits.chatLimit)} chats. ${workspaceLimits.premium ? "Unlock Unlimited chats in Rewards." : "Upgrade to Premium to create more."}`);
         return;
       }
@@ -1820,6 +1878,7 @@ export default function Home() {
       setSessions(current => [session, ...current]);
       setActiveChatId(session.id);
     }
+    setSelectedProjectId(projectId);
     setLastRequest(null);
     setInput("");
     setError(null);
@@ -1828,10 +1887,12 @@ export default function Home() {
   async function createProject(chatToMove?: string) {
     if (projectBusy || isLoading || isReadingFiles) return;
     if (projectLimitReached) {
+      if (!premium) return openUpgrade();
       setProjectError(`${workspaceLimitLabel} includes ${formatWorkspaceLimit(workspaceLimits.projectLimit)} project${workspaceLimits.projectLimit === 1 ? "" : "s"}. ${workspaceLimits.premium ? "Unlock Unlimited projects in Rewards." : "Upgrade to Premium to create more."}`);
       return;
     }
     if (!chatToMove && chatLimitReached) {
+      if (!premium) return openUpgrade();
       setProjectError(`${workspaceLimitLabel} includes ${formatWorkspaceLimit(workspaceLimits.chatLimit)} chats. Move an existing chat into the new project${workspaceLimits.premium ? ", or unlock Unlimited chats in Rewards." : ", or upgrade to Premium."}`);
       return;
     }
@@ -1917,6 +1978,7 @@ export default function Home() {
 
   function startNewChat() {
     if (chatLimitReached) {
+      if (!premium) return openUpgrade();
       setError(`${workspaceLimitLabel} includes ${formatWorkspaceLimit(workspaceLimits.chatLimit)} chats. ${workspaceLimits.premium ? "Unlock Unlimited chats in Rewards." : "Upgrade to Premium to create more."}`);
       return;
     }
@@ -1933,6 +1995,7 @@ export default function Home() {
 
   function startProjectChat(projectId: string) {
     if (chatLimitReached) {
+      if (!premium) return openUpgrade();
       setProjectError(`${workspaceLimitLabel} includes ${formatWorkspaceLimit(workspaceLimits.chatLimit)} chats. ${workspaceLimits.premium ? "Unlock Unlimited chats in Rewards." : "Upgrade to Premium to create more."}`);
       return;
     }
@@ -2282,7 +2345,7 @@ export default function Home() {
         </div>}
         <nav className={styles.folderTree} aria-label="Chats and project folders">
           {workspace && (workspace.lockedChats > 0 || workspace.lockedProjects > 0) && (
-            <button type="button" className={styles.profileButton} onClick={() => { setSettingsTab(1); setShowSettings(true); }}>
+            <button type="button" className={styles.profileButton} onClick={openUpgrade}>
               {workspace.lockedChats} locked {workspace.lockedChats === 1 ? "chat" : "chats"} · {workspace.lockedProjects} locked {workspace.lockedProjects === 1 ? "project" : "projects"}
               <br />View plans
             </button>
@@ -2290,7 +2353,7 @@ export default function Home() {
           <div className={styles.historyHeader}>
             <p className={styles.mutedLabel}>Projects</p>
             <button type="button" className={`${styles.folderAction} ${styles.addAction} ${styles.newProjectButton}`} title={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} data-tooltip={projectLimitReached ? `${workspaceLimitLabel} project limit reached` : "New project folder"} aria-label="New project folder"
-              disabled={!projectReady || projectBusy || isLoading || isReadingFiles || projectLimitReached} onClick={() => void createProject()}>
+              disabled={!projectReady || projectBusy || isLoading || isReadingFiles || (premium && projectLimitReached)} onClick={() => void createProject()}>
               {folderIcon}<span aria-hidden="true">+</span>
             </button>
           </div>
@@ -2306,7 +2369,7 @@ export default function Home() {
                 }}>
                 {folderIcon}<span>{project.name}</span><i className={styles.disclosureChevron} aria-hidden="true" />
               </button>
-              <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={navigationBusy || !projectReady || chatLimitReached}
+              <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={navigationBusy || !projectReady || (premium && chatLimitReached)}
                 title={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : `New chat in ${project.name}`}
                 data-tooltip={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat in project"}
                 aria-label={`New chat in ${project.name}`} onClick={() => startProjectChat(project.id)}>
@@ -2328,7 +2391,7 @@ export default function Home() {
                 {!sessions.some(session => session.project_id === project.id) && <p className={styles.settingsNote}>Start a chat here or drop an existing chat into the project.</p>}
                 {activeProject?.id === project.id && <details className={styles.folderTools}>
                   <summary>Project files</summary>
-                  <button type="button" className={`${styles.profileButton} ${styles.projectUploadButton}`} disabled={chatMutationBusy || !canUpload} onClick={() => projectFileInputRef.current?.click()} aria-label={uploadLabel} title={uploadLabel}><UploadIcon /></button>
+                  <button type="button" className={`${styles.profileButton} ${styles.projectUploadButton}`} disabled={chatMutationBusy} onClick={() => openFilePicker(projectFileInputRef.current)} aria-label={uploadLabel} title={uploadLabel}><UploadIcon /></button>
                   {!canUpload && <p className={styles.settingsNote}>{UPLOADS_REQUIRE_PREMIUM}</p>}
                   <input hidden ref={projectFileInputRef} type="file" accept={FILE_ACCEPT} multiple onChange={event => {
                     void attachFiles(Array.from(event.target.files ?? []), project.id);
@@ -2345,7 +2408,7 @@ export default function Home() {
           <div className={`${styles.historyHeader} ${styles.personalChatsHeader} ${dropFolder === "personal" ? styles.folderDrop : ""}`}
             {...folderDropHandlers(null)}>
             <p className={styles.mutedLabel}>Chats</p>
-            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={chatLimitReached} onClick={startNewChat} aria-label="New chat" title={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat"} data-tooltip={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat"}>
+            <button type="button" className={`${styles.folderAction} ${styles.addAction}`} disabled={premium && chatLimitReached} onClick={startNewChat} aria-label="New chat" title={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat"} data-tooltip={chatLimitReached ? `${workspaceLimitLabel} chat limit reached` : "New chat"}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
               </svg>
@@ -2411,6 +2474,7 @@ export default function Home() {
               selected={settingsTab}
               onSelect={setSettingsTab}
               shop={<Shop key={userId ?? "guest"} userId={userId} isGuest={isGuest} customModeOwned={ownedCosmetics.includes(CUSTOM_MODE_ITEM_ID)} ownedItemIds={ownedCosmetics} premium={premium} request={authenticatedFetch}
+                onUpgrade={openUpgrade}
                 onRequireAccount={() => { setShowAccountForm(true); if (authMode !== "verify") switchAuthMode("signup"); setSettingsTab(1); }}
                 onPurchased={(itemId, _balance, openSettings) => {
                   setOwnedCosmetics(current => current.includes(itemId) ? current : [...current, itemId]);
@@ -2562,23 +2626,13 @@ export default function Home() {
           {isGuest && <p className={styles.settingsNote}>Guest settings last until you reload this page. Sign in to save your preferences.</p>}
           <section className={styles.settingsContent} aria-labelledby="model-choices-title">
             <h3 id="model-choices-title" className={styles.settingsSectionLabel}>Models</h3>
-          <p className={styles.settingsNote}>Choose a model and mode for each provider. Standard stays neutral. Premium modes can change answer depth or apply a specialized viewpoint while remaining factual and balanced. Changes apply to your next message.</p>
-          {(["GPT", "Gemini", "Claude"] as ProviderName[]).map((provider) => {
+          <p className={styles.settingsNote}>Choose up to {modelLimit(premium)} models per question. Standard stays neutral. Premium modes can change answer depth or apply a specialized viewpoint while remaining factual and balanced. Changes apply to your next message.</p>
+          {PROVIDERS.map((provider) => {
             const modelIds = modelCatalog[provider];
             return (
             <div key={provider} className={styles.providerSetting}>
-              <label className={styles.providerCheck}>
-                <input
-                  type="checkbox"
-                  checked={settings[provider].enabled}
-                  disabled={!modelIds.length || (settings[provider].enabled && Object.values(settings).filter((value) => typeof value === "object" && value.enabled).length <= 1) || isLoading}
-                  onChange={(event) => setSettings((current) => ({
-                    ...current,
-                    [provider]: { ...current[provider], enabled: event.target.checked },
-                  }))}
-                />
-                {provider}
-              </label>
+              <ProviderCheckbox provider={provider} settings={settings} disabled={!modelIds.length || isLoading}
+                onChange={changeProviders} onUpgrade={premium ? undefined : openUpgrade} />
               <div className={styles.providerControls}>
               <span className={styles.selectWrap}>
               <select
@@ -2717,7 +2771,14 @@ export default function Home() {
             const configurable = item.id === SMART_ROUTING_ITEM_ID || item.id === CUSTOM_MODE_ITEM_ID;
             return (
               <div key={item.id} className={`${styles.loadingCosmeticSetting} ${!unlocked ? styles.lockedFeature : configurable ? styles.expandedPerformanceSetting : ""}`}>
-                <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={unlocked} /></p>
+                {premium ? (
+                  <p className={`${styles.mutedLabel} ${styles.featureLockHeading}`}>{item.name} <FeatureLockIcon unlocked={unlocked} /></p>
+                ) : (
+                  <button type="button" className={`${styles.mutedLabel} ${styles.featureLockHeading} ${styles.upgradeFeature}`}
+                    onClick={openUpgrade} aria-label={`Upgrade to Premium for ${item.name}`}>
+                    {item.name} <FeatureLockIcon unlocked={false} />
+                  </button>
+                )}
                 {unlocked && item.id === SMART_ROUTING_ITEM_ID && <>
                   <p className={styles.settingsNote}>Automatically choose an available model version for each provider you select. Routing uses the question type plus your measured provider reliability; it never changes the selected providers.</p>
                   <label className={styles.providerCheck}>
@@ -2832,6 +2893,7 @@ export default function Home() {
                     isGuest={isGuest}
                     customModeName={customMode?.name ?? "Custom"}
                     ownedModeItemIds={activeModeItems}
+                    onUpgrade={premium ? undefined : openUpgrade}
                     onRequireAccount={() => { if (authMode !== "verify") switchAuthMode("signup"); setShowAccountForm(true); setSettingsTab(1); setShowSettings(true); }}
                     defaultOpen={settings.consensusDropdownDefaultOpen}
                   >
@@ -3017,8 +3079,8 @@ export default function Home() {
             }}
           />
           <div className={styles.composerInlineActions}>
-          <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isReadingFiles || !canUpload}
-            onClick={() => fileInputRef.current?.click()} aria-label={uploadLabel} title={uploadLabel}>
+          <button type="button" className={`${styles.profileButton} ${styles.composerUploadButton}`} disabled={isReadingFiles}
+            onClick={() => openFilePicker(fileInputRef.current)} aria-label={uploadLabel} title={uploadLabel}>
             <UploadIcon />
           </button>
           <details ref={modelPickerRef} className={styles.modelPicker} onToggle={event => { if (event.currentTarget.open) setModelRefresh(value => value + 1); }} onKeyDown={event => {
@@ -3034,18 +3096,11 @@ export default function Home() {
                 <p className={styles.modelPickerTitle}>Models for your next message</p>
                 <button type="button" className={styles.settingsCloseButton} aria-label="Close model picker" title="Close" onClick={() => { if (modelPickerRef.current) modelPickerRef.current.open = false; }}>×</button>
               </div>
-              {(["GPT", "Gemini", "Claude"] as ProviderName[]).map(provider => (
+              {PROVIDERS.map(provider => (
                 <div key={provider}>
                 <div className={styles.modelPickerRow}>
-                <label className={styles.providerCheck}>
-                  <input type="checkbox" checked={settings[provider].enabled}
-                    disabled={!modelCatalog[provider].length || settings[provider].enabled &&
-                      ((["GPT", "Gemini", "Claude"] as ProviderName[]).filter(p => settings[p].enabled).length === 1)}
-                    onChange={event => setSettings(current => ({
-                      ...current, [provider]: { ...current[provider], enabled: event.target.checked },
-                    }))} />
-                  {provider}
-                </label>
+                <ProviderCheckbox provider={provider} settings={settings} disabled={!modelCatalog[provider].length}
+                  onChange={changeProviders} onUpgrade={premium ? undefined : openUpgrade} />
                 <span className={styles.selectWrap}>
                 <select className={styles.settingsInput} aria-label={`${provider} model for your next message`}
                   value={settings[provider].model} disabled={settings.smartRouting || !settings[provider].enabled}
@@ -3067,6 +3122,7 @@ export default function Home() {
                 {modelDiscoveryErrors[provider] && <p className={styles.authError}>{modelDiscoveryErrors[provider]}</p>}
                 </div>
               ))}
+              {!premium && <button type="button" className={styles.profileButton} onClick={openUpgrade}>Upgrade for 3 models, Premium modes and Smart Routing</button>}
               {activeModeItems.includes(SMART_ROUTING_ITEM_ID) && <label className={styles.smartRoutingPickerRow}>
                 <span>
                   <input type="checkbox" checked={settings.smartRouting}

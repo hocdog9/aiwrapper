@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { MONTHLY_PREMIUM, type BillingInterval } from "@/lib/billing-plans";
 import { subscriptionRewardCredits } from "@/lib/subscription-rewards";
-import { FREE_CHAT_LIMIT, FREE_PROJECT_LIMIT, PREMIUM_CHAT_LIMIT, PREMIUM_PROJECT_LIMIT } from "@/lib/workspace-limits";
+import { FREE_CHAT_LIMIT, FREE_MODEL_LIMIT, FREE_PROJECT_LIMIT, PREMIUM_CHAT_LIMIT, PREMIUM_MODEL_LIMIT, PREMIUM_PROJECT_LIMIT } from "@/lib/workspace-limits";
 import { BUSINESS_DETAILS } from "@/lib/legal";
 import styles from "../page.module.css";
 
@@ -20,7 +20,7 @@ type PricingProps = {
 
 function planFeatures(interval: BillingInterval) {
   return [
-    { label: "Compare answers across models", free: true, premium: true },
+    { label: "Compare answers", free: `Up to ${FREE_MODEL_LIMIT} models`, premium: `Up to ${PREMIUM_MODEL_LIMIT} models` },
     {
       label: "Workspace limits",
       free: <>{FREE_CHAT_LIMIT} chats<br />{FREE_PROJECT_LIMIT} project</>,
@@ -46,7 +46,7 @@ export default function Pricing({ plan, billingInterval, subscriptionActive, bil
   const existingAnnual = plan === "premium" && billingInterval === "year";
   return <section className={styles.pricing} aria-labelledby="plans-title">
     <div className={styles.pricingHeading}>
-      <h3 id="plans-title" className={styles.settingsSectionLabel}>Plans</h3>
+      <h3 id="plans-title" tabIndex={-1} className={styles.settingsSectionLabel}>Plans</h3>
       <p className={styles.settingsNote}>Subscriptions are billed by {BUSINESS_DETAILS.legalOperator} through Stripe.</p>
     </div>
     <table className={styles.planComparison} aria-labelledby="plans-title">

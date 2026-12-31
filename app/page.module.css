@@ -1574,6 +1574,8 @@ select.settingsInput {
 .lockedFeature { order: 1; }
 .loadingCosmeticSetting .mutedLabel { margin: 0; }
 .featureLockHeading { display: inline-flex; align-items: center; gap: 7px; width: fit-content; }
+.upgradeFeature { background: transparent; border: 0; padding: 4px 0; cursor: pointer; text-align: left; }
+.upgradeFeature:hover { color: var(--accent-color); }
 .featureLockIcon { flex-shrink: 0; opacity: .72; }
 .featureLockIcon[data-unlocked="true"] { color: var(--accent-color); opacity: 1; }
 .customLoaderPreview { display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid #94a3b840; border-radius: 12px; background: #94a3b812; }
@@ -2347,9 +2349,11 @@ button.replyQuote { width: 100%; cursor: pointer; }
 .shopCard .profileButton svg { flex-shrink: 0; }
 .shopCard .profileButton:disabled { cursor: not-allowed; }
 .purchaseButton { border-color: #16a34a; background: #16a34a; color: #fff; font-weight: 650; }
-.purchaseButton:hover:not(:disabled) { border-color: #15803d; background: #15803d; color: #fff; }
+.purchaseButton:hover:not(:disabled),
+.stripeButton:hover:not(:disabled) { border-color: #15803d; background: #15803d; color: #fff; }
 .dark .purchaseButton { border-color: #22c55e; background: #22c55e; color: #052e16; }
-.dark .purchaseButton:hover:not(:disabled) { border-color: #4ade80; background: #4ade80; color: #052e16; }
+.dark .purchaseButton:hover:not(:disabled),
+.dark .stripeButton:hover:not(:disabled) { border-color: #4ade80; background: #4ade80; color: #052e16; }
 .purchaseCelebration { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; pointer-events: none; background: rgba(15,23,42,.08); }
 .confettiBurst { position: relative; width: 48px; height: 48px; }
 .confettiBurst i { --confetti-angle: 0deg; position: absolute; left: 20px; top: 20px; width: 8px; height: 12px; border-radius: 2px; background: #22c55e; animation: confetti-pop .85s cubic-bezier(.2,.8,.2,1) both; transform: rotate(var(--confetti-angle)) translateY(0); }

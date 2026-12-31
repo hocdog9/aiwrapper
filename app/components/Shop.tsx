@@ -78,25 +78,12 @@ function FeaturePreview({ item }: { item: ShopItem }) {
   </div>;
 }
 
-function ModeShopActions({ item, owned, busy, disabled, accountRequired, onRequireAccount, onPurchase, onOwned }: {
-  item: ShopItem;
-  owned: boolean;
-  busy: boolean;
-  disabled: boolean;
-  accountRequired: boolean;
-  onRequireAccount: () => void;
-  onPurchase: () => void;
-  onOwned: () => void;
-}) {
+function ModeDescription({ item }: { item: ShopItem }) {
   const mode = PURCHASABLE_MODEL_PERSPECTIVES.find(candidate => MODEL_PERSPECTIVE_ITEM_IDS[candidate] === item.id);
   if (!mode) return null;
   return <>
     <p className={styles.settingsNote}>{MODEL_PERSPECTIVE_DETAILS[mode].contribution}</p>
     <p className={styles.settingsNote}>“{MODEL_PERSPECTIVE_DETAILS[mode].question}”</p>
-    <button type="button" className={`${styles.profileButton} ${!owned ? styles.purchaseButton : ""}`} disabled={busy || disabled}
-      onClick={accountRequired ? onRequireAccount : owned ? onOwned : onPurchase}>
-      {busy ? "Purchasing…" : accountRequired ? "Create an account" : owned ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
-    </button>
   </>;
 }
 
@@ -157,11 +144,12 @@ function EarningsSourceChart({ events }: { events: ShopCreditEvent[] }) {
   </div>;
 }
 
-export default function Shop({ userId, premium, isGuest, customModeOwned, ownedItemIds, request, onRequireAccount, onPurchased }: {
+export default function Shop({ userId, premium, isGuest, customModeOwned, ownedItemIds, request, onRequireAccount, onUpgrade, onPurchased }: {
   userId: string | null; premium: boolean; isGuest: boolean; customModeOwned: boolean;
   ownedItemIds: string[];
   request: (path: string, init?: RequestInit) => Promise<Response>;
   onRequireAccount: () => void;
+  onUpgrade: () => void;
   onPurchased: (itemId: string, balance: number, openSettings?: boolean) => void;
 }) {
   const [wallet, setWallet] = useState<ShopWallet | null>(userId ? null : EMPTY_SHOP_WALLET);
@@ -368,33 +356,33 @@ export default function Shop({ userId, premium, isGuest, customModeOwned, ownedI
     </section>
     <section id={`${tabId}-shop-panel`} role="tabpanel" aria-labelledby={`${tabId}-shop-tab`} hidden={section !== "shop"} className={styles.rewardsShopPanel}>
       <p className={styles.settingsNote}>Performance upgrades expand your Premium workspace and add specialized model viewpoints.</p>
-      <div className={styles.shopGrid}>{PERFORMANCE_SHOP_ITEMS.map(item => <article key={item.id} className={styles.shopCard} data-state={item.state}>
-        <FeaturePreview item={item} />
-        <h4>{item.name}</h4>
-        <div className={styles.shopMetaRow}>
-          <p className={styles.settingsNote}>{item.category}</p>
-          <span className={styles.shopPrice}><CreditIcon />{item.price} credits</span>
-        </div>
-        {item.id === CUSTOM_MODE_ITEM_ID ? <>
-          <p className={styles.settingsNote}>Create one named response mode and add it to each provider’s mode list.</p>
-          <button type="button" className={`${styles.profileButton} ${!customModeOwned ? styles.purchaseButton : ""}`} disabled={cosmeticBusy || (!isGuest && (!premium || (!customModeOwned && (wallet?.balance ?? 0) < item.price)))}
-            onClick={() => isGuest ? onRequireAccount() : customModeOwned ? onPurchased(item.id, wallet?.balance ?? 0, true) : void purchaseItem(item.id)}>
-            {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : customModeOwned ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
+      <div className={styles.shopGrid}>{PERFORMANCE_SHOP_ITEMS.map(item => {
+        const owned = item.id === CUSTOM_MODE_ITEM_ID ? customModeOwned : ownedItemIds.includes(item.id);
+        const needsUpgrade = isGuest || !premium;
+        return <article key={item.id} className={styles.shopCard} data-state={item.state}>
+          <FeaturePreview item={item} />
+          <h4>{item.name}</h4>
+          <div className={styles.shopMetaRow}>
+            <p className={styles.settingsNote}>{item.category}</p>
+            <span className={styles.shopPrice}><CreditIcon />{item.price} credits</span>
+          </div>
+          {item.id === CUSTOM_MODE_ITEM_ID ?
+            <p className={styles.settingsNote}>Create one named response mode and add it to each provider’s mode list.</p>
+            : item.category === "Model mode" ? <ModeDescription item={item} />
+            : <p className={styles.settingsNote}>{item.id === "unlimited-chats" ? "Remove the 25-chat Premium limit while your subscription is active."
+                : item.id === "unlimited-projects" ? "Remove the 5-project Premium limit while your subscription is active."
+                : "Choose an appropriate available model version for each selected provider based on the current question and measured reliability. Your selected providers stay unchanged."}</p>}
+          <button type="button" className={`${styles.profileButton} ${!owned || needsUpgrade ? styles.purchaseButton : ""}`}
+            disabled={cosmeticBusy || (!needsUpgrade && !owned && (wallet?.balance ?? 0) < item.price)}
+            onClick={() => {
+              if (needsUpgrade) return onUpgrade();
+              if (owned) return onPurchased(item.id, wallet?.balance ?? 0, item.category === "Model mode");
+              void purchaseItem(item.id);
+            }}>
+            {cosmeticBusy ? "Purchasing…" : needsUpgrade ? "Upgrade to Premium" : owned ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
           </button>
-        </> : item.category === "Model mode" ? <ModeShopActions item={item} owned={ownedItemIds.includes(item.id)} busy={cosmeticBusy}
-          disabled={!isGuest && (!premium || (!ownedItemIds.includes(item.id) && (wallet?.balance ?? 0) < item.price))} accountRequired={isGuest}
-          onRequireAccount={onRequireAccount} onOwned={() => onPurchased(item.id, wallet?.balance ?? 0, true)} onPurchase={() => void purchaseItem(item.id)} />
-          : item.category === "Workspace" || item.category === "Routing" ? <>
-            <p className={styles.settingsNote}>{item.id === "unlimited-chats" ? "Remove the 25-chat Premium limit while your subscription is active."
-              : item.id === "unlimited-projects" ? "Remove the 5-project Premium limit while your subscription is active."
-              : "Choose an appropriate available model version for each selected provider based on the current question and measured reliability. Your selected providers stay unchanged."}</p>
-            <button type="button" className={`${styles.profileButton} ${!ownedItemIds.includes(item.id) ? styles.purchaseButton : ""}`}
-              disabled={cosmeticBusy || (!isGuest && (!premium || (!ownedItemIds.includes(item.id) && (wallet?.balance ?? 0) < item.price)))}
-              onClick={() => isGuest ? onRequireAccount() : ownedItemIds.includes(item.id) ? onPurchased(item.id, wallet?.balance ?? 0) : void purchaseItem(item.id)}>
-              {cosmeticBusy ? "Purchasing…" : isGuest ? "Create an account" : ownedItemIds.includes(item.id) ? "Owned" : <>Buy · <CreditIcon />{item.price} credits</>}
-            </button>
-          </> : null}
-      </article>)}</div>
+        </article>;
+      })}</div>
       {purchaseStatus && <p className={styles.authError} role="alert">{purchaseStatus}</p>}
     </section>
   </section>;

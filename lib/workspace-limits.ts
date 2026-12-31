@@ -2,6 +2,12 @@ export const FREE_CHAT_LIMIT = 3;
 export const FREE_PROJECT_LIMIT = 1;
 export const PREMIUM_CHAT_LIMIT = 25;
 export const PREMIUM_PROJECT_LIMIT = 5;
+export const FREE_MODEL_LIMIT = 2;
+export const PREMIUM_MODEL_LIMIT = 3;
+
+export function modelLimit(premium: boolean) {
+  return premium ? PREMIUM_MODEL_LIMIT : FREE_MODEL_LIMIT;
+}
 
 export const UNLIMITED_CHATS_ITEM_ID = "unlimited-chats";
 export const UNLIMITED_PROJECTS_ITEM_ID = "unlimited-projects";

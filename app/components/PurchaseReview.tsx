@@ -27,7 +27,7 @@ export function PurchaseReview({ kind, busy, submit, cancel }: {
     <p>Terms version {details.termsVersion} · Refund policy version {details.refundVersion}</p>
     <p>To decline, choose Change selection. You can review the final amount before paying.</p>
     <button className={styles.profileButton} type="button" disabled={busy} onClick={cancel}>Change selection</button>
-    <button className={styles.profileButton} type="button" disabled={!checked || busy} onClick={submit}>{busy ? "Opening Stripe…" : "Continue to Stripe"}</button>
+    <button className={`${styles.profileButton} ${styles.stripeButton}`} type="button" disabled={!checked || busy} onClick={submit}>{busy ? "Opening Stripe…" : "Continue to Stripe"}</button>
   </section>;
 }
 
